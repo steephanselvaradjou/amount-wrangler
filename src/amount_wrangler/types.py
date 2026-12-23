@@ -103,7 +103,7 @@ def strict_mode(on: bool = True) -> Iterator[None]:
 _MAX_DIGITS = 10_000
 
 
-def _exact_add(a: Decimal, b: Decimal) -> Decimal:
+def exact_add(a: Decimal, b: Decimal) -> Decimal:
     """``a + b`` with no rounding. Python's default context keeps only 28 digits."""
     lowest = min(int(a.as_tuple().exponent), int(b.as_tuple().exponent))
     digits = max(a.adjusted(), b.adjusted()) - lowest + 2
@@ -277,7 +277,7 @@ def _comparable(a: Amount, other: object) -> tuple[Decimal, Decimal]:
 def _combine(a: Amount, b: Amount, verb: str) -> Amount:
     currency, options, basis, notes = _agree(a, b, verb)
     right = b.value if verb == "add" else b.value.copy_negate()
-    result = _exact_add(a.value, right)
+    result = exact_add(a.value, right)
     known = [q for q in (a.quantum, b.quantum) if q is not None]
     return Amount(
         result, result, a.kind, currency, options, basis,

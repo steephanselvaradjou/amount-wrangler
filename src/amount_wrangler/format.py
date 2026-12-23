@@ -40,15 +40,14 @@ def format_amount(amount: Amount, style: str | None = None, *, digits: int | Non
     rounded = amount.approximate
     shown = []
     ends = [amount.low, amount.high] if amount.is_range else [amount.low]
+    # Both ends of a range in the smaller one's scale: "₹1 to ₹1 lakh" could mean 1 lakh twice.
+    smallest = min(abs(end) for end in ends)
+    places, unit = 0, "%" if amount.kind is Kind.PERCENT else ""
+    if not unit:
+        steps = _STEPS[style]
+        places, unit = next((s for s in steps if smallest >= Decimal(10) ** s[0]), (0, ""))
     for value in ends:
-        size, unit = abs(value), ""
-        if amount.kind is Kind.PERCENT:
-            unit = "%"
-        else:
-            for places, name in _STEPS[style]:
-                if size >= Decimal(10) ** places:
-                    size, unit = shift(size, -places), name
-                    break
+        size, name = shift(abs(value), -places) if places else abs(value), unit
         if digits is not None:
             precision = max(size.adjusted(), 0) + digits + 2
             cut = size.quantize(
@@ -57,11 +56,14 @@ def format_amount(amount: Amount, style: str | None = None, *, digits: int | Non
             rounded = rounded or cut != size
             size = shift(cut, 0) if cut else Decimal(0)
         number = _group(f"{size:f}", style)
-        if unit == " Cr" and "," in number and len(number.partition(".")[2]) == 2:
-            unit = " crore"  # 12,345.25 Cr could be a bank credit
+        decimals = len(number.partition(".")[2])
+        if name == " Cr" and "," in number and decimals == 2:
+            name = " crore"  # 12,345.25 Cr could be a bank credit
+        if not name and decimals == 3:
+            number += "0"  # 1.234 could be 1234 to a European reader
         mark = _mark(amount)
         sign = "-" if value < 0 and size else ""
-        shown.append(f"{sign}{mark}{number}{unit}")
+        shown.append(f"{sign}{mark}{number}{name}")
     return ("~" if rounded else "") + " to ".join(shown)
 
 
@@ -76,7 +78,7 @@ def _group(number: str, style: str) -> str:
     if style == "international":
         return f"{int(whole):,}{dot}{fraction}"
     head, tail = whole[:-3], whole[-3:]
-    pairs = []
+    pairs: list[str] = []
     while head:
         pairs.insert(0, head[-2:])
         head = head[:-2]

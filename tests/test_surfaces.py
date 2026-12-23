@@ -1,0 +1,111 @@
+"""Formatting, the command line, the agent tool and the MCP server."""
+
+import builtins
+import json
+import subprocess
+import sys
+
+import pytest
+
+import amount_wrangler
+from amount_wrangler import Amount, format_amount, parse_amount, tool
+from amount_wrangler.__main__ import main
+
+
+@pytest.mark.parametrize(("text", "style", "want"), [
+    ("₹5.2 Cr", "indian", "₹5.2 Cr"), ("₹5.2 Cr", "international", "₹52 million"),
+    ("₹80 lakh", "indian", "₹80 lakh"), ("₹1.5 lakh crore", "indian", "₹1.5 lakh Cr"),
+    ("₹1.5 lakh crore", "international", "₹1.5 trillion"), ("₹99,999", "indian", "₹99,999"),
+    ("US$1,234.50", None, "US$1,234.50"), ("$2.5B", None, "$2.5 billion"),
+    ("Rs 5 lakh", "indian", "Rs 5 lakh"), ("SGD 5m", None, "SGD 5 million"),
+    ("(₹1,200)", None, "-₹1,200"), ("~₹5 Cr", None, "~₹5 Cr"), ("12.5%", None, "12.5%"),
+    ("₹5-6 lakh", None, "₹5 lakh to ₹6 lakh"), ("₹12,345.25 crore", None, "₹12,345.25 crore"),
+    ("₹90 lakh - 1.2 Cr", None, "₹90 lakh to ₹120 lakh"),
+    ("₹500 to ₹50,000", None, "₹500 to ₹50,000"), ("KWD 1.2340", None, "KWD 1.2340"),
+])
+def test_format(text, style, want):
+    assert format_amount(parse_amount(text), style) == want
+
+
+def test_format_digits():
+    a = parse_amount("₹12,34,56,789")
+    assert format_amount(a) == str(a) == "₹12.3456789 Cr"
+    assert format_amount(a, digits=2) == "~₹12.35 Cr"
+    assert amount_wrangler.format(a, style="international", digits=1) == "~₹123.5 million"
+    assert format_amount(Amount.of(-1), digits=0) == "-1"
+    for wrong in ({"style": "roman"}, {"digits": -1}, {"digits": 1.5}):
+        with pytest.raises(ValueError):
+            format_amount(a, **wrong)
+
+
+def test_star_import_keeps_the_builtin():
+    names = {}
+    exec("from amount_wrangler import *", names)
+    assert "format" not in names and builtins.format(5, "03") == "005"
+    assert all(hasattr(amount_wrangler, n) for n in amount_wrangler.__all__)
+
+
+def test_command_line(capsys):
+    assert main(["₹5.2 Cr"]) == 0
+    assert capsys.readouterr().out == "52000000 INR  (₹5.2 Cr)\n"
+    assert main(["₹5.2 Cr", "80 lakh", "--to", "million"]) == 0
+    assert capsys.readouterr().out == "52\n8\n"
+    assert main(["48,213.60", "--header", "(₹ in crore)", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["value"] == "482136000000"
+    assert main(["5L", "₹5L"]) == 1
+    out = capsys.readouterr()
+    assert "litres" in out.err and "500000 INR" in out.out
+    assert main(["5%", "--to", "crore"]) == 1
+    for wrong in (["5", "--to", "dozen"], ["5", "--currency", "XXX"], []):
+        with pytest.raises(SystemExit) as stop:
+            main(wrong)
+        assert stop.value.code == 2
+
+
+def test_command_line_as_a_program():
+    done = subprocess.run(
+        [sys.executable, "-m", "amount_wrangler", "₹5.2 Cr"], capture_output=True, check=True
+    )
+    assert done.stdout.decode("utf-8").startswith("52000000 INR  (₹5.2 Cr)")
+
+
+def test_tool():
+    answer = tool.call({"text": "2,871", "header": "(US$ in millions, except per share data)",
+                        "label": "Operating income"})
+    assert answer["status"] == "ok" and answer["value"] == "2871000000"
+    assert answer["indian"] == "US$287.1 Cr" and answer["international"] == "US$2.871 billion"
+    assert tool.call({"text": "5L"})["readings"] == ["500000", "5 litres"]
+    assert tool.call({"text": "₹5-6 lakh"})["low"] == "500000"
+    assert "currency" not in tool.call({"text": "5%", "header": None})
+    for wrong in ({}, {"text": 5}, {"text": "5", "scale": "x"}, {"text": "5", "basis": "nett"},
+                  {"text": "5", "default_currency": "XXX"}):
+        with pytest.raises(tool.ToolInputError):
+            tool.call(wrong)
+    schema = tool.definition()["input_schema"]
+    assert schema["required"] == ["text"]
+    for text in ("₹5 Cr", "5L", "$5", "5-6k", "5%"):
+        assert set(tool.call({"text": text})) <= set(tool.OUTPUT_SCHEMA["properties"])
+
+
+def test_mcp_server_over_stdio():
+    pytest.importorskip("mcp")
+    import anyio
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+
+    async def talk():
+        server = StdioServerParameters(
+            command=sys.executable, args=["-m", "amount_wrangler.mcp_server"]
+        )
+        with anyio.fail_after(40):
+            async with stdio_client(server) as (read, write), ClientSession(read, write) as s:
+                await s.initialize()
+                tools = await s.list_tools()
+                good = await s.call_tool("parse_amount", {"text": "5.2", "header": "₹ in crore"})
+                bad = await s.call_tool("parse_amount", {"text": 5})
+                return tools, good, bad
+
+    tools, good, bad = anyio.run(talk)
+    assert [t.name for t in tools.tools] == ["parse_amount"]
+    assert json.loads(good.content[0].text)["value"] == "52000000"
+    assert bad.is_error

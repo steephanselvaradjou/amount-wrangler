@@ -27,10 +27,24 @@ _TOKEN = re.compile(
 )
 _EXCEPT = re.compile(r"\b(?:except(?:ing)?(?:\s+for)?|excluding|other\s+than)\b", re.IGNORECASE)
 _UNLESS = re.compile(
-    r"\b(?:unless|except\s+(?:where|when|as|if|otherwise))\b[^);|]*", re.IGNORECASE
+    r"\b(?:unless|except\s+(?:where|when|as|if|otherwise))\b"
+    r"(?:(?!\bexcept|\bexcluding)[^),;|])*",
+    re.IGNORECASE,
+)
+#: A clause that goes back to stating the scale: "in ₹ crore", "₹ in lakhs", "figures in millions".
+_RESUMES = re.compile(
+    r"(?!.*\b(?:per|shares?|EPS)\b)\s*(?:(?:all\s+)?(?:amounts?|figures?)\s+(?:are\s+)?)?"
+    r"(?:in\b|[₹$€£]|(?:Rs|INR|USD|EUR|GBP|rupees|dollars)\b)",
+    re.IGNORECASE,
 )
 #: "Cr" is not here: alone it may be credit. These are scales wherever they stand.
 _STRONG = {w for w in SCALE_WORDS if w not in ("cr", "k")}
+#: After "₹ in", these say the numbers are written out in full.
+_IN_FULL = {"full", "units", "unit", "actuals", "actual", "absolute", "whole", "figures"}
+_COUNTS = {
+    "one", "two", "five", "ten", "tens", "twenty", "fifty", "hundred", "hundreds", "million",
+    "millions", "crore", "crores", "lakh", "lakhs", "thousand", "thousands",
+}
 
 
 def detect_scale(text: str) -> Scale | None:
@@ -46,14 +60,21 @@ def detect_scale(text: str) -> Scale | None:
     cut = _EXCEPT.search(main)
     if cut:
         rest = re.split(r"[);|]", main[cut.end():], maxsplit=1)
-        exceptions = (rest[0].strip(" ,.:"),) if rest[0].strip(" ,.:") else ()
-        main = main[: cut.start()] + (" ) " + rest[1] if len(rest) > 1 else "")
+        # "All amounts, except per share data, in ₹ crore": the scale comes after.
+        first, *others = rest[0].split(",")
+        scales = [part for part in others if _RESUMES.match(part)]
+        left_out = ",".join([first, *(part for part in others if part not in scales)])
+        exceptions = (left_out.strip(" ,.:"),) if left_out.strip(" ,.:") else ()
+        main = " ".join([main[: cut.start()], *scales, *(f") {part}" for part in rest[1:])])
 
     tokens = _split_glued([(str(m.lastgroup), m.group()) for m in _TOKEN.finditer(main)])
     places: dict[int, str] = {}
     options: tuple[str, ...] = ()
     doubtful: str | None = None
     i = 0
+    #: Set where a unit is stated but not understood. Taking it as "no scale" would be a
+    #: silent error of the size of the scale.
+    unread: str | None = None
     while i < len(tokens):
         kind, word = tokens[i][0], tokens[i][1].rstrip(".")
         previous = tokens[i - 1] if i else ("", "")
@@ -67,19 +88,44 @@ def detect_scale(text: str) -> Scale | None:
             continue
         if kind == "word":
             step, power, weak = _scale_at(tokens, i)
-            # "above ₹10 lakh" is an amount and "per million" a rate; neither is a scale.
-            if step and previous[0] != "num" and previous[1].lower() not in ("per", "/", "-"):
-                by_currency = previous[0] == "cur" or bool(currency_of(previous[1]))
-                after_in = previous[1].lower() == "in"
-                if not weak or by_currency:
-                    places[power] = word
-                elif after_in and (options or word not in UNIT_LETTERS):
-                    places[power] = word
-                elif after_in or (
-                    previous[1] == "(" and tokens[i + step:i + step + 1] == [("other", ")")]
-                    and word != "B"
-                ) or len(tokens) == step:
-                    doubtful = word
+            after = i + max(step, 1)
+            following = tokens[after][1] if after < len(tokens) else ""
+            before = previous[1].lower().rstrip(".")
+            if not step:
+                if before == "in" and i > 1 and _is_currency(tokens[i - 2]):
+                    if word.lower() not in _IN_FULL:
+                        unread = word
+                elif (
+                    _is_currency(previous) and following == ")" and tokens[i - 2][1] == "("
+                    and word.lower() not in _IN_FULL | {"only", "net", "gross", "each"}
+                ):
+                    unread = word  # (₹ Lkhs)
+            elif previous[0] == "num":
+                # "above ₹10 lakh" is an amount; "₹ in 100 crore" is a scale nobody else uses.
+                if i > 1 and tokens[i - 2][1].lower() == "in":
+                    unread = f"{previous[1]} {word}"
+            elif before == "per" or (before == "-" and i > 1 and tokens[i - 2][0] == "num"):
+                pass  # a rate, or "10-K"
+            elif before == "/":
+                # "₹/million" is a rate and "Rs/Lakhs" a scale. "Dr/Cr" is neither.
+                if i > 1 and _is_currency(tokens[i - 2]):
+                    unread = f"/{word}"
+            elif before in _COUNTS:
+                unread = f"{before} {word}"
+            elif not weak or _is_currency(previous):
+                places[power] = word
+            elif _is_currency(("", following)) and word not in ("T", "t", "L", "l"):
+                places[power] = word  # k€, M USD
+            elif _is_currency(("", following)):
+                unread = word  # T€ is thousands in German, not trillions
+            elif (options and before in ("in", "(", "")) or (
+                before == "in" and word not in UNIT_LETTERS
+            ):
+                places[power] = word
+            elif before == "in" or (
+                before == "(" and following == ")" and word != "B"
+            ) or len(tokens) == step:
+                doubtful = word
             i += max(step, 1)
             continue
         if kind == "thousands" and (
@@ -89,6 +135,8 @@ def detect_scale(text: str) -> Scale | None:
             places[3] = "'000"
         i += 1
 
+    if unread:
+        raise AmbiguousAmount(f"{text!r} states a unit that is not understood: {unread!r}")
     if len(places) > 1:
         raise AmbiguousAmount(
             f"{text!r} states more than one scale ({', '.join(places.values())})"
@@ -108,6 +156,10 @@ def detect_scale(text: str) -> Scale | None:
     )
 
 
+def _is_currency(token: tuple[str, str]) -> bool:
+    return bool(currency_of(token[1]))
+
+
 def _split_glued(tokens: list[tuple[str, str]]) -> list[tuple[str, str]]:
     """``USDm`` is a code and a scale."""
     out = []
@@ -118,6 +170,11 @@ def _split_glued(tokens: list[tuple[str, str]]) -> list[tuple[str, str]]:
             and (bare[3:].lower() in SCALE_WORDS or bare[3:] in {*SCALE_LETTERS, *UNIT_LETTERS})
         ):
             out += [("word", bare[:3]), ("word", bare[3:])]
+        elif (
+            kind == "word" and len(bare) in (4, 5) and bare[-3:] in CODES
+            and bare[:-3] in {"k", "K", "m", "M", "T", "t", "bn", "Mn", "mn"}
+        ):
+            out += [("word", bare[:-3]), ("word", bare[-3:])]  # mUSD, TEUR
         else:
             out.append((kind, word))
     return out
@@ -134,6 +191,10 @@ def _scale_at(tokens: list[tuple[str, str]], i: int) -> tuple[int, int, bool]:
             return (3 if after[0] == "of" else 2), both, False
     if word.lower() in _STRONG:
         return 1, SCALE_WORDS[word.lower()], False
+    if word.lower() == "hundreds":
+        return 1, 2, False
+    if word.lower() == "hundred":
+        return 1, 2, True
     if word.lower() in ("cr", "k"):
         return 1, SCALE_WORDS[word.lower()], True
     if word in SCALE_LETTERS:
@@ -146,9 +207,11 @@ def _scale_at(tokens: list[tuple[str, str]], i: int) -> tuple[int, int, bool]:
 # ---- exceptions ----------------------------------------------------------------------------
 
 _PER_SHARE = re.compile(
-    r"\bper[\s-]+(?:[\w.]+[\s-]+){0,3}?(?:shares?|units?|ads|adrs?)\b|\b(?:EPS|DPS|EPU)\b",
+    r"/\s?share\b|\bper[\s-]+(?:[\w.]+[\s-]+){0,3}?(?:shares?|units?|ads|adrs?)\b|\b(?:EPS|DPS|EPU)\b",
     re.IGNORECASE,
 )
+#: The rows under an "Earnings per share" heading: the heading is what says so, not the label.
+_UNDER_HEADING = re.compile(r"\W*(?:basic|diluted)(?:\W+(?:and|&)?\W*diluted)?\W*", re.IGNORECASE)
 _SHARES = re.compile(r"(?<!per )(?<!per-)\b(?:shares?|share counts?)\b", re.IGNORECASE)
 _SHARE_COUNT = re.compile(
     r"\bshares?\b.*\b(?:outstanding|issued|count)\b|\b(?:number|no\.?|nos\.?)\s+of\b"
@@ -157,10 +220,11 @@ _SHARE_COUNT = re.compile(
 )
 _SHARE_MONEY = re.compile(
     r"\b(?:capital|premium|proceeds|purchases?|repurchases?|buy-?\s?backs?|payments?|value"
-    r"|application|cost|price|equity)\b",
+    r"|application|cost|price|equity|based|compensation|expenses?|reserves?|issue of"
+    r"|(?:profits?|loss(?:es)?|income))\b",
     re.IGNORECASE,
 )
-_FILLER = {"data", "amounts", "amount", "information", "figures", "and", "the", "for", "or"}
+_FILLER = {"data", "amount", "information", "figure", "and", "the", "for", "or"}
 
 
 def covers(scale: Scale, label: str) -> tuple[bool, bool]:
@@ -168,6 +232,11 @@ def covers(scale: Scale, label: str) -> tuple[bool, bool]:
     label = tidy(label)
     left_out = " ".join(scale.exceptions)
     per_share = bool(_PER_SHARE.search(label))
+    if scale.multiplier > 1 and _UNDER_HEADING.fullmatch(label):
+        raise AmbiguousAmount(
+            f"{label!r} is usually earnings per share or a number of shares: "
+            "pass the heading above it as part of the label"
+        )
     if per_share:
         if _PER_SHARE.search(left_out):
             return False, True
@@ -187,9 +256,15 @@ def covers(scale: Scale, label: str) -> tuple[bool, bool]:
         raise AmbiguousAmount(
             f"{label!r} may be a number of shares, which the header {scale.text!r} leaves out"
         )
-    words = set(re.findall(r"[a-z]+", label.lower()))
+    words = _stems(label)
     for phrase in re.split(r",|&|\band\b", _PER_SHARE.sub(" ", left_out).lower()):
-        needed = set(re.findall(r"[a-z]+", phrase)) - _FILLER - {"share", "shares"}
+        needed = _stems(phrase) - _FILLER - {"share"}
         if needed and needed <= words:
             return False, False
     return True, True
+
+
+def _stems(text: str) -> set[str]:
+    """The words, with a plural "s" off, so "ratios" covers "Current ratio"."""
+    return {w[:-1] if len(w) > 3 and w.endswith("s") else w
+            for w in re.findall(r"[a-z]+", text.lower())}

@@ -8,8 +8,8 @@ import re
 SCALE_WORDS: dict[str, int] = {
     "thousand": 3, "thousands": 3, "k": 3,
     "lakh": 5, "lakhs": 5, "lac": 5, "lacs": 5,
-    "million": 6, "millions": 6, "mn": 6, "mln": 6,
-    "crore": 7, "crores": 7, "cr": 7,
+    "million": 6, "millions": 6, "mn": 6, "mln": 6, "mio": 6,
+    "crore": 7, "crores": 7, "cr": 7, "crs": 7,
     "billion": 9, "billions": 9, "bn": 9,
     "trillion": 12, "trillions": 12, "tn": 12, "trn": 12,
 }
@@ -66,11 +66,12 @@ SYMBOLS: dict[str, tuple[str, ...]] = {
     "US$": ("USD",), "A$": ("AUD",), "AU$": ("AUD",), "C$": ("CAD",), "CA$": ("CAD",),
     "S$": ("SGD",), "SG$": ("SGD",), "HK$": ("HKD",), "NZ$": ("NZD",),
 }
-CODES = frozenset(
-    "INR USD EUR GBP AUD CAD SGD HKD NZD JPY CNY CHF AED SAR QAR KWD BHD OMR PKR NPR LKR BDT "
-    "MUR SCR MYR THB IDR PHP VND KRW TWD ZAR NGN KES EGP BRL MXN SEK NOK DKK PLN CZK HUF "
-    "ILS RUB".split()
-)
+CODES = frozenset({
+    "INR", "USD", "EUR", "GBP", "AUD", "CAD", "SGD", "HKD", "NZD", "JPY", "CNY", "CHF",
+    "AED", "SAR", "QAR", "KWD", "BHD", "OMR", "PKR", "NPR", "LKR", "BDT", "MUR", "SCR",
+    "MYR", "THB", "IDR", "PHP", "VND", "KRW", "TWD", "ZAR", "NGN", "KES", "EGP", "BRL",
+    "MXN", "SEK", "NOK", "DKK", "PLN", "CZK", "HUF", "ILS", "RUB",
+})
 CURRENCY_WORDS: dict[str, tuple[str, ...]] = {
     "rs": RUPEES, "rupee": RUPEES, "rupees": RUPEES, "dollar": DOLLARS, "dollars": DOLLARS,
     "euro": ("EUR",), "euros": ("EUR",),
@@ -100,6 +101,7 @@ _NAMED_PATTERNS = [
     (re.compile(r"\b" + name.replace(" ", r"\s+") + r"\b", re.IGNORECASE), code)
     for name, code in _NAMED.items()
 ]
+_NAMED_HINT = re.compile(r"dollar|rupee|sterling", re.IGNORECASE)
 
 #: One spelling for characters that differ only in how they were typed.
 _SAME = str.maketrans({
@@ -112,6 +114,7 @@ _SAME = str.maketrans({
 def tidy(text: str) -> str:
     """``text`` with dashes, quotes, invisible characters and currency names made uniform."""
     text = re.sub(r"\bU\.\s?S\.(?:\s?A\.)?", "US", text.translate(_SAME))
-    for pattern, code in _NAMED_PATTERNS:
-        text = pattern.sub(code, text)
+    if _NAMED_HINT.search(text):
+        for pattern, code in _NAMED_PATTERNS:
+            text = pattern.sub(code, text)
     return text.strip()

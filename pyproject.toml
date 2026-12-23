@@ -1,0 +1,82 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "amount-wrangler"
+dynamic = ["version"]
+description = "Turns messy business amounts (₹5.2 Cr, $52 million, a cell under '₹ in crore') into exact values, and refuses to combine amounts that don't mean the same thing."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Steephan Selvaradjou" }]
+keywords = [
+    "amount", "money", "currency", "parser", "lakh", "crore", "million", "billion", "scale",
+    "indian-numbering", "inr", "decimal", "finance", "analytics", "data-quality", "agents", "mcp",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Financial and Insurance Industry",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Office/Business :: Financial",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Typing :: Typed",
+]
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "hypothesis>=6", "ruff>=0.6", "mypy>=1.11"]
+# The MCP server only: the SDK brings a web stack with it.
+mcp = ["mcp>=2.1,<3"]
+
+[project.scripts]
+amount-wrangler = "amount_wrangler.__main__:main"
+amount-wrangler-mcp = "amount_wrangler.mcp_server:main"
+
+[project.urls]
+Homepage = "https://github.com/steephanselvaradjou/amount-wrangler"
+Changelog = "https://github.com/steephanselvaradjou/amount-wrangler/blob/main/CHANGELOG.md"
+Issues = "https://github.com/steephanselvaradjou/amount-wrangler/issues"
+Source = "https://github.com/steephanselvaradjou/amount-wrangler"
+
+[tool.hatch.version]
+path = "src/amount_wrangler/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/amount_wrangler"]
+
+[tool.hatch.build.targets.sdist]
+only-include = ["src", "tests", "benchmark", "README.md", "CHANGELOG.md", "LICENSE", "pyproject.toml"]
+exclude = ["**/.hypothesis", "**/__pycache__", "**/*.pyc"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "README.md"]
+addopts = "-q --doctest-glob=README.md"
+pythonpath = ["benchmark"]
+doctest_encoding = "utf-8"
+
+[tool.ruff]
+line-length = 100
+src = ["src"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+"benchmark/build_corpus.py" = ["E501"]
+
+[tool.ruff.lint.isort]
+combine-as-imports = true
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+files = ["src/amount_wrangler"]

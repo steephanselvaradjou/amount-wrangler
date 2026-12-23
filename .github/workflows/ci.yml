@@ -1,0 +1,105 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Nothing here writes to the repo; least privilege by default.
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      # With the MCP extra, so mypy checks the server against the SDK's real types.
+      - run: pip install -e ".[dev,mcp]"
+      - run: ruff check src tests benchmark
+      - run: mypy
+
+  # Every version on Linux, the oldest and newest on Windows, the newest on macOS.
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+        include:
+          - os: windows-latest
+            python-version: "3.10"
+          - os: windows-latest
+            python-version: "3.14"
+          # Named, not macos-latest: jobs for that label sat 15 minutes without a runner and
+          # were cancelled, which failed runs whose tests had all passed.
+          - os: macos-15
+            python-version: "3.14"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: python -m pip install --upgrade pip
+      # The MCP extra everywhere, so the server is started over stdio on every platform:
+      # Windows pipes are where a stdio server is most likely to break.
+      - run: pip install -e ".[dev,mcp]"
+      - run: pytest -q
+
+  # The core alone, as most installs have it. The MCP tests skip; everything else has to
+  # pass with the SDK absent, which the matrix above can no longer show.
+  core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: pip install -e ".[dev]"
+      - run: pytest -q
+
+  # Coverage once, with the MCP extra so the server counts too, uploaded to Codecov for the
+  # README badge. Signed in with GitHub's OIDC token, so no secret is stored here; until the
+  # repository is switched on at codecov.io the upload fails, and is allowed to.
+  coverage:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: pip install -e ".[dev,mcp]" pytest-cov
+      - run: pytest -q --cov=amount_wrangler --cov-report=xml --cov-report=term
+      - uses: codecov/codecov-action@v5
+        with:
+          files: coverage.xml
+          use_oidc: true
+          fail_ci_if_error: false
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: pip install build twine
+      - run: python -m build
+      - run: twine check dist/*
