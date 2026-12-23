@@ -1,0 +1,399 @@
+"""The value types, the errors, and the rules for what may be combined with what."""
+
+from __future__ import annotations
+
+import warnings
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass, field, replace
+from decimal import Context, Decimal, Inexact
+from enum import Enum
+
+from .vocab import exponent_of
+
+__all__ = [
+    "Kind", "Basis", "Amount", "Scale", "total", "strict_mode",
+    "AmountError", "ParseError", "NotAnAmount", "AmbiguousAmount", "MismatchError",
+    "CurrencyMismatch", "BasisMismatch", "TypeMismatch", "RangeNotSupported",
+    "UnspecifiedWarning",
+]
+
+
+class Kind(str, Enum):
+    """An amount and a percentage never mix."""
+
+    AMOUNT = "amount"
+    PERCENT = "percent"
+
+
+class Basis(str, Enum):
+    """Declared by the caller or written in the text; never inferred from a value."""
+
+    GROSS = "gross"
+    NET = "net"
+    UNSPECIFIED = "unspecified"
+
+
+# ---- errors --------------------------------------------------------------------------------
+
+
+class AmountError(ValueError):
+    """Every error this library raises on purpose."""
+
+
+class ParseError(AmountError):
+    """The text gave no single answer."""
+
+
+class NotAnAmount(ParseError):
+    """The text is not one amount."""
+
+
+class AmbiguousAmount(ParseError):
+    """The text has more than one sensible reading. ``readings`` says what they are."""
+
+    def __init__(self, message: str, readings: tuple[str, ...] = ()) -> None:
+        super().__init__(message)
+        self.readings = readings
+
+
+class MismatchError(AmountError):
+    """Two amounts that do not mean the same thing."""
+
+
+class CurrencyMismatch(MismatchError):
+    pass
+
+
+class BasisMismatch(MismatchError):
+    pass
+
+
+class TypeMismatch(MismatchError, TypeError):
+    pass
+
+
+class RangeNotSupported(AmountError):
+    """A range has no single value, so it cannot be added or ordered."""
+
+
+class UnspecifiedWarning(UserWarning):
+    """Something left unstated was assumed to match. Strict mode raises instead."""
+
+
+# ---- strictness ----------------------------------------------------------------------------
+
+_STRICT: ContextVar[bool] = ContextVar("amount_wrangler_strict", default=False)
+
+
+@contextmanager
+def strict_mode(on: bool = True) -> Iterator[None]:
+    """Inside the block, combining stated with unstated raises instead of warning."""
+    token = _STRICT.set(on)
+    try:
+        yield
+    finally:
+        _STRICT.reset(token)
+
+
+# ---- exact decimal arithmetic --------------------------------------------------------------
+
+#: Adding 1E+999999 to 0.01 exactly would need a million digits. Nothing real comes near.
+_MAX_DIGITS = 10_000
+
+
+def _exact_add(a: Decimal, b: Decimal) -> Decimal:
+    """``a + b`` with no rounding. Python's default context keeps only 28 digits."""
+    lowest = min(int(a.as_tuple().exponent), int(b.as_tuple().exponent))
+    digits = max(a.adjusted(), b.adjusted()) - lowest + 2
+    if digits > _MAX_DIGITS:
+        raise AmountError("these amounts are too far apart in size to add exactly")
+    return Context(prec=max(digits, 1), traps=[Inexact]).add(a, b)
+
+
+def shift(number: Decimal, places: int) -> Decimal:
+    """``number`` times ten to the ``places``, exact and written out in full."""
+    if not number:
+        return Decimal(0)
+    sign, digits, exponent = number.as_tuple()
+    text = f"{Decimal((sign, digits, int(exponent) + places)):f}"
+    if places and "." in text:
+        text = text.rstrip("0").rstrip(".")
+    return Decimal(text)
+
+
+def _decimal(value: Decimal | int, name: str) -> Decimal:
+    if isinstance(value, bool) or not isinstance(value, (Decimal, int)):
+        raise TypeError(
+            f"{name} must be a Decimal or an int, not {type(value).__name__}"
+            + (": a float has already lost the exact value" if isinstance(value, float) else "")
+        )
+    number = Decimal(value)
+    if not number.is_finite():
+        raise ValueError(f"{name} must be a finite number, got {value}")
+    return number
+
+
+# ---- Amount --------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class Amount:
+    """One amount, one percentage, or a range of either.
+
+    ``low`` and ``high`` are equal unless a range was written. ``==`` compares what the amount
+    means, so ``5.2 Cr`` equals ``52 million``; how it was written (``quantum``, ``text``) and
+    how sure the reading is (``confidence``, ``notes``) do not count.
+    """
+
+    low: Decimal
+    high: Decimal
+    kind: Kind = Kind.AMOUNT
+    #: ISO code, or None when it was not written or is shared by several countries.
+    currency: str | None = None
+    #: What a shared mark could be: ``$`` gives USD, SGD, AUD and others.
+    currency_options: tuple[str, ...] = ()
+    basis: Basis = Basis.UNSPECIFIED
+    approximate: bool = False
+    #: Size of the last digit written: 1000000 for "5.0 Cr", 10000000 for "5 Cr".
+    quantum: Decimal | None = field(default=None, compare=False)
+    #: 1.0 when everything was written, 0.8 when something was assumed, 0.5 when part is open.
+    confidence: float = field(default=1.0, compare=False)
+    #: What was assumed or left open, in words.
+    notes: tuple[str, ...] = field(default=(), compare=False)
+    text: str = field(default="", compare=False)
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "low", _decimal(self.low, "low"))
+        object.__setattr__(self, "high", _decimal(self.high, "high"))
+        object.__setattr__(self, "kind", Kind(self.kind))
+        object.__setattr__(self, "basis", Basis(self.basis))
+        if self.low > self.high:
+            raise ValueError(f"low {self.low} is above high {self.high}")
+        if self.currency is not None and self.currency_options:
+            raise ValueError("give a currency or its options, not both")
+        if self.kind is Kind.PERCENT and (self.currency or self.currency_options):
+            raise ValueError("a percentage has no currency")
+
+    @classmethod
+    def of(
+        cls, value: Decimal | int, currency: str | None = None,
+        basis: Basis | str = Basis.UNSPECIFIED, kind: Kind | str = Kind.AMOUNT,
+    ) -> Amount:
+        """An amount from a number you already have."""
+        number = _decimal(value, "value")
+        return cls(number, number, Kind(kind), currency, basis=Basis(basis))
+
+    @property
+    def is_range(self) -> bool:
+        return self.low != self.high
+
+    @property
+    def value(self) -> Decimal:
+        """The number. A range has two, so it raises: use ``low`` and ``high``."""
+        if self.is_range:
+            raise RangeNotSupported(
+                f"{self._short()} is a range with no single value; use .low and .high"
+            )
+        return self.low
+
+    def to(self, scale: str) -> Decimal:
+        """The value counted in ``scale``: ``₹5.2 Cr`` to ``"million"`` is ``Decimal('52')``."""
+        name = scale.strip().lower()
+        if self.kind is Kind.PERCENT:
+            if name in ("%", "percent"):
+                return self.value
+            if name in ("bps", "bp", "basis points"):
+                return shift(self.value, 2)
+            raise TypeMismatch(f"a percentage cannot be counted in {scale!r}")
+        places = exponent_of(scale)
+        if places is None:
+            raise ValueError(f"unknown scale {scale!r}: use lakh, crore, million, billion, ...")
+        return shift(self.value, -places)
+
+    # ---- combining --------------------------------------------------------------------
+
+    def __add__(self, other: object) -> Amount:
+        return _combine(self, _amount(other, "add"), "add")
+
+    def __radd__(self, other: object) -> Amount:
+        # sum() starts from the int 0.
+        if type(other) is int and other == 0:
+            return self
+        return _combine(_amount(other, "add"), self, "add")
+
+    def __sub__(self, other: object) -> Amount:
+        right = _amount(other, "subtract")
+        return _combine(self, right, "subtract")
+
+    def __neg__(self) -> Amount:
+        value = self.value
+        return replace(self, low=-value if value else value, high=-value if value else value)
+
+    def __abs__(self) -> Amount:
+        return -self if self.value < 0 else self
+
+    def __lt__(self, other: object) -> bool:
+        a, b = _comparable(self, other)
+        return a < b
+
+    def __le__(self, other: object) -> bool:
+        a, b = _comparable(self, other)
+        return a <= b
+
+    def __gt__(self, other: object) -> bool:
+        a, b = _comparable(self, other)
+        return a > b
+
+    def __ge__(self, other: object) -> bool:
+        a, b = _comparable(self, other)
+        return a >= b
+
+    def __str__(self) -> str:
+        from .format import format_amount
+
+        return format_amount(self)
+
+    def _short(self) -> str:
+        return repr(self.text) if self.text else str(self)
+
+
+def _amount(other: object, verb: str) -> Amount:
+    if isinstance(other, Amount):
+        return other
+    raise TypeMismatch(
+        f"cannot {verb} a plain {type(other).__name__} and an amount: "
+        "wrap the number with Amount.of(...) so its currency and basis are stated"
+    )
+
+
+def _comparable(a: Amount, other: object) -> tuple[Decimal, Decimal]:
+    b = _amount(other, "compare")
+    _agree(a, b, "compare")
+    return a.value, b.value
+
+
+def _combine(a: Amount, b: Amount, verb: str) -> Amount:
+    currency, options, basis, notes = _agree(a, b, verb)
+    right = b.value if verb == "add" else b.value.copy_negate()
+    result = _exact_add(a.value, right)
+    known = [q for q in (a.quantum, b.quantum) if q is not None]
+    return Amount(
+        result, result, a.kind, currency, options, basis,
+        approximate=a.approximate or b.approximate,
+        # A sum is only as fine as its coarsest part.
+        quantum=max(known) if known else None,
+        confidence=min(a.confidence, b.confidence, 0.8 if notes else 1.0),
+        notes=tuple(dict.fromkeys((*a.notes, *b.notes, *notes))),
+    )
+
+
+def _agree(
+    a: Amount, b: Amount, verb: str
+) -> tuple[str | None, tuple[str, ...], Basis, list[str]]:
+    """What both amounts agree on, or the mismatch. Whatever only one of them states is taken
+    to hold for the other, with a note and a warning, or an error in strict mode."""
+    if a.kind is not b.kind:
+        raise TypeMismatch(f"cannot {verb} a percentage and an amount")
+    for one in (a, b):
+        if one.is_range:
+            raise RangeNotSupported(f"cannot {verb} the range {one._short()}")
+    notes: list[str] = []
+
+    first = (a.currency,) if a.currency else a.currency_options
+    second = (b.currency,) if b.currency else b.currency_options
+    if first and second:
+        shared = tuple(c for c in first if c in second)
+        if not shared:
+            raise CurrencyMismatch(
+                f"cannot {verb} {_names(first)} and {_names(second)} amounts"
+            )
+        if set(first) != set(second):
+            _assume(notes, CurrencyMismatch,
+                    f"{_names(max(first, second, key=len))} was taken as {_names(shared)}")
+    else:
+        shared = first or second
+        if shared:
+            _assume(notes, CurrencyMismatch,
+                    f"one amount has no currency; it was taken as {_names(shared)}")
+
+    basis = a.basis
+    if a.basis is not b.basis:
+        if Basis.UNSPECIFIED not in (a.basis, b.basis):
+            raise BasisMismatch(
+                f"cannot {verb} {a.basis.value} and {b.basis.value} amounts"
+            )
+        basis = b.basis if a.basis is Basis.UNSPECIFIED else a.basis
+        _assume(notes, BasisMismatch,
+                f"one amount does not say gross or net; it was taken as {basis.value}")
+
+    for note in notes:
+        # Up through _agree, _combine or _comparable, and the operator, to the caller's line.
+        warnings.warn(note, UnspecifiedWarning, stacklevel=4)
+    if len(shared) == 1:
+        return shared[0], (), basis, notes
+    return None, shared, basis, notes
+
+
+def _assume(notes: list[str], error: type[MismatchError], note: str) -> None:
+    if _STRICT.get():
+        raise error(f"strict mode: {note}")
+    notes.append(note)
+
+
+def _names(codes: tuple[str, ...]) -> str:
+    if len(codes) == 1:
+        return codes[0]
+    return f"an open currency ({', '.join(codes[:3])}{', ...' if len(codes) > 3 else ''})"
+
+
+def total(amounts: Iterable[Amount], *, strict: bool | None = None) -> Amount:
+    """The sum, refusing amounts that do not mean the same thing."""
+    items = list(amounts)
+    if not items:
+        raise ValueError("nothing to add up: an empty total has no currency or basis")
+    with strict_mode(_STRICT.get() if strict is None else strict):
+        result = _amount(items[0], "add")
+        for item in items[1:]:
+            result = result + item
+    return result
+
+
+# ---- Scale ---------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class Scale:
+    """What a table header says about the numbers under it: ``(₹ in crore)``."""
+
+    multiplier: int
+    currency: str | None = None
+    currency_options: tuple[str, ...] = ()
+    #: What the header leaves out, as written: ``("per share data",)``.
+    exceptions: tuple[str, ...] = ()
+    text: str = field(default="", compare=False)
+
+    def __post_init__(self) -> None:
+        digits = str(self.multiplier)
+        if type(self.multiplier) is not int or digits.strip("0") != "1" or digits[0] != "1":
+            raise ValueError(f"multiplier must be 1, 10, 100, ..., got {self.multiplier!r}")
+
+    @property
+    def places(self) -> int:
+        """The power of ten: 7 for crore."""
+        return len(str(self.multiplier)) - 1
+
+    def apply(
+        self, cell: str | int | Decimal, *, label: str | None = None,
+        basis: Basis | str | None = None, default_currency: str | None = None,
+    ) -> Amount:
+        """Read one cell under this header. ``label`` is the row's name, which decides
+        whether an exception such as "except per share data" covers it."""
+        from .parse import parse_amount
+
+        if not isinstance(cell, str):
+            cell = f"{_decimal(cell, 'cell'):f}"
+        return parse_amount(
+            cell, scale=self, label=label, basis=basis, default_currency=default_currency
+        )
