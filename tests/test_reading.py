@@ -84,6 +84,15 @@ def test_labels_written_other_ways():
     assert parse_amount("42", scale=HEADER, label=" ").confidence < 1
 
 
+def test_a_row_that_is_not_money_matters_only_when_the_header_is_needed():
+    lakhs = detect_scale("Amount in (Lakhs)")
+    assert lakhs.apply("21.4%", label="Tax rate (%)").value == D("21.4")
+    assert lakhs.apply("₹45 crore", label="Number of deals").value == 450_000_000
+    for label in ("Tax rate (%)", "Number of employees", "Debt equity ratio"):
+        with pytest.raises(AmbiguousAmount):
+            lakhs.apply("21", label=label)
+
+
 def test_an_amount_written_in_full_is_not_scaled():
     assert diagnose("₹5,00,000/-", scale="(₹ in crore)").status == "unclear"
     assert parse_amount("₹5,00,000/-", scale="Amount (₹)").value == 500_000

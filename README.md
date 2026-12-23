@@ -79,7 +79,9 @@ Pass the row's `label`: it is how "except per share data" is applied. Without it
 scaled, with a note that it was not checked. A row called only `Diluted` is unclear: pass
 the heading above it too, as in `Earnings per share: Diluted`. A cell with its own scale (`45 lakh` under
 `₹ in crore`) keeps it. A cell in another currency than its header raises `CurrencyMismatch`.
-A header whose unit is not understood raises; it is never taken as "no scale".
+A header whose unit is not understood raises; it is never taken as "no scale". So does a row
+that is not an amount of money, such as `Debt equity ratio` or `Face value`, unless its cell is clear
+without the header (`45%`).
 
 ## Amounts that don't mean the same thing
 
@@ -185,6 +187,11 @@ held-out cases were written from the rules by an author who saw neither, but bot
 assisted, so they may share blind spots: later probing by hand still found header wordings that
 neither set had covered. If you find a wrong answer, please
 [report it](https://github.com/steephanselvaradjou/amount-wrangler/issues).
+
+**Real reports found what those sets did not.** 28 published reports and 31 NSE filings, read after
+0.1.0, gave 80 more cases, chosen because their headers and rows vary or are awkward. Version 0.1.0
+got 13 of them wrong. They are fixed and now part of the tests, which says nothing about the next
+unusual header: check the ones you use with `diagnose`. No US filings were in that check.
 
 **It is not a claim about AI models.** In a small test before this library was written, Claude
 Sonnet answered 58 of 60 such questions as expected, and the other two are open to debate. The
