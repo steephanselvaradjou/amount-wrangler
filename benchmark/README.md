@@ -1,0 +1,67 @@
+# Benchmark
+
+`corpus.jsonl` holds amounts as people write them, with the answers worked out by hand from
+the rules below, before the parser existed. `heldout.jsonl` was written from the same rules
+by an author who had not seen the parser or the corpus.
+
+    python benchmark/run.py                     # amount-wrangler, and any other reader installed
+    python benchmark/run.py --file heldout.jsonl
+
+## What the answers mean
+
+One case is one string holding one amount, sometimes with the table header it sits under.
+A reader can do three things with it: give the right answer, say it is unclear, or give a
+wrong answer without saying so. Only the last does damage, so it is counted separately.
+
+## Rules
+
+**Value.** The full number in base units: `5.2 Cr` is `52000000`. A percentage is the number
+of percent: `12.5%` is `12.5`, `25 bps` is `0.25`.
+
+**Scales.** k/K/thousand 10^3; lakh/lac/L 10^5; M/Mn/MM/million 10^6; crore/cr/Cr 10^7;
+B/Bn/billion 10^9; tn/trillion 10^12; thousand crore 10^10; lakh crore 10^12.
+Parts in falling order add up: `1 crore 25 lakh`.
+
+**Unclear value: no answer.** The text has two sensible readings with different values:
+
+- `5L`, `5m`, `5T`, `5b`, `5mm`: a lone letter that is also a physical unit, with no currency.
+  With a currency it is a scale: `₹5L`, `$5m`. `50k`, `5M`, `5B`, `5MM` are scales on their own.
+- `1.234`: a decimal, or a thousand written with a dot. The same for `$1.234`, `€1.234`,
+  `USD 1.234`. Clear when something settles it: a rupee or pound sign, a scale word
+  (`1.234 million`), a percent sign, a table header with a scale, a leading zero (`0.234`),
+  four or more digits before the dot (`1234.567`), or a comma as well (`1,234.567`).
+- `12,50`: a decimal comma, or a mistyped group.
+- `1,23,456.00 Cr`: digits grouped *and* exactly two decimals, then the short form Cr. That is
+  how a bank statement writes a credit, and also how a report writes crores. The full word
+  `crore` is always clear, and so is `₹5.2 Cr`, `₹482.50 Cr` or `₹5,200 Cr`.
+- `90-1.2 Cr`: a range whose first number cannot share the scale of the second.
+- `2 crore 50`: a trailing number with no scale.
+
+**Not an amount: no answer.** Empty text, words, dates, `nil`, one-sided bounds (`over 5 Cr`,
+`5 Cr+`), broken grouping (`1,0000`), a debit (`500 Dr`), units, two unrelated amounts,
+two different currencies, digits that are not 0-9.
+
+"Unclear" and "not an amount" count the same: the right answer is to give none.
+
+**Currency.** `₹` is INR, `€` EUR, `£` GBP, `US$` USD, and ISO codes are themselves. `$` alone
+and `Rs` alone are shared by several countries: the value is still given, and the currency is
+reported as open (`"currency": null, "currency_open": true`). With no mark at all the currency
+is `null`. A default currency setting settles both.
+
+**Negatives.** `(1,200)` and `-1,200` are -1200. **Approximate:** `~`, `≈`, `approx`, `about`,
+`around`, `roughly`, `nearly`, `circa` before the amount, or `approx` after it.
+
+**Ranges.** `50-60k` is 50,000 to 60,000: the scale is shared. `₹50,000 - 1 lakh` is not shared.
+
+**Headers.** `(₹ in crore)` scales every plain number below it and gives it a currency. It does
+not touch a percentage. A cell with its own scale keeps it. A cell whose currency contradicts
+the header has no answer. `except per share data` leaves out rows whose label is per share.
+
+## Case format
+
+    {"id": "...", "category": "...", "text": "₹5.2 Cr",
+     "header": "optional", "label": "optional row label", "default_currency": "optional",
+     "expect": {"low": "52000000", "high": "52000000", "kind": "amount" | "percent",
+                "currency": "INR" | null, "currency_open": false, "approximate": false}}
+
+`"expect": null` means the right answer is to give none.
