@@ -21,6 +21,9 @@ Singapore and Hong Kong, and 31 results filed with the NSE. **All of these chang
 
 ### Added
 
+- `amount_wrangler.pandas.read_column` reads a pandas column using its header or its name, and
+  lists the cells it did not read. Needs `amount-wrangler[pandas]`; the core still has no
+  dependencies.
 - `benchmark/filings.jsonl`: headers, rows and cells as printed in those reports.
 
 ## 0.1.0 — 2026-12-23

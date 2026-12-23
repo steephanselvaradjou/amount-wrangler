@@ -27,6 +27,7 @@ sensible readings it says so instead of picking one.
 ```bash
 pip install amount-wrangler          # Python 3.10+, no dependencies
 pip install "amount-wrangler[mcp]"   # with the MCP server for AI agents
+pip install "amount-wrangler[pandas]"
 ```
 
 ## What it reads
@@ -82,6 +83,35 @@ the heading above it too, as in `Earnings per share: Diluted`. A cell with its o
 A header whose unit is not understood raises; it is never taken as "no scale". So does a row
 that is not an amount of money, such as `Debt equity ratio` or `Face value`, unless its cell is clear
 without the header (`45%`).
+
+## pandas columns
+
+```python
+import pandas as pd
+from amount_wrangler.pandas import read_column
+
+df = pd.DataFrame({
+    "Item": ["Revenue", "Finance costs", "Tax", "Basic EPS", "Other income"],
+    "FY2025": ["48,213.60", "(1,203.75)", "-", "42.18", "61,2.45"],
+})
+result = read_column(df["FY2025"], "(₹ in crore, except per share data)", labels=df["Item"])
+print(result)
+```
+
+```text
+3 read, 1 blank, 1 not read
+  note: left empty, not read as 0: a dash, 'nil' or the like in 1 cell
+  4: '61,2.45' refused: '61,2.45' has digits grouped neither the Indian way (1,00,000) nor the international way (100,000)
+```
+
+`result.values` is a column of `Decimal` with the same index, and `None` where nothing was read.
+`result.issues` lists the cells that were not read, and those where something was assumed. A
+dash is left empty, not read as 0.
+
+Without a header, the column's own name is used, as in `df["Revenue (₹ in crore)"]`. If the name
+and the header disagree, it raises. `values` raises too if the column mixes currencies, gross
+with net, or percentages with amounts, because plain numbers would hide it; `result.amounts` still
+has every cell.
 
 ## Amounts that don't mean the same thing
 
