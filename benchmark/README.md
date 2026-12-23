@@ -2,7 +2,9 @@
 
 `corpus.jsonl` holds amounts as people write them, with the answers worked out by hand from
 the rules below, before the parser existed. `heldout.jsonl` was written from the same rules
-by an author who had not seen the parser or the corpus.
+by an author who had not seen the parser or the corpus. `filings.jsonl` holds headers, row labels
+and cells as printed in published reports, collected after 0.1.0; the parser was corrected where
+it got them wrong, so its score there shows that they are fixed, not how it does on new ones.
 
     python benchmark/run.py                     # amount-wrangler, and any other reader installed
     python benchmark/run.py --file heldout.jsonl
@@ -60,8 +62,11 @@ unless it is not one of the mark's currencies: `$` with INR as the default stays
 not touch a percentage. A cell with its own scale keeps it, and takes only the currency.
 A `$` or `Rs` on one side is settled by a full currency on the other. A cell whose currency contradicts
 the header has no answer. `except per share data` leaves out rows whose label is per share;
-those keep the currency. A per share row under a header that says nothing about per share data
-has no answer. `12,50` stays unclear under any header, and a lone dash is not an amount.
+those keep the currency. `except share data` leaves out per share rows and numbers of shares. A
+per share row under a header that says nothing about per share data has no answer, and neither has
+a ratio, a percentage without its sign, a face value or a number of things: the header is about
+amounts of money. A cell that needs no header (`45%`, `₹4 crore`) is clear in any row.
+A unit that is not understood, and figures "rounded to the nearest thousand", have no answer. `12,50` stays unclear under any header, and a lone dash is not an amount.
 
 ## Case format
 

@@ -114,6 +114,7 @@ _SAME = str.maketrans({
 def tidy(text: str) -> str:
     """``text`` with dashes, quotes, invisible characters and currency names made uniform."""
     text = re.sub(r"\bU\.\s?S\.(?:\s?A\.)?", "US", text.translate(_SAME))
+    text = re.sub(r"\b(US|HK|NZ) \$", r"\1$", text)
     if _NAMED_HINT.search(text):
         for pattern, code in _NAMED_PATTERNS:
             text = pattern.sub(code, text)

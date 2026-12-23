@@ -1,4 +1,4 @@
-"""Write corpus.jsonl from the cases below.
+"""Write corpus.jsonl and filings.jsonl from the cases below.
 
     python benchmark/build_corpus.py
 
@@ -718,6 +718,101 @@ Growth (%) >>>> 12.5% | 12.5% | -
 """
 
 
+#: Headers, row labels and cells as printed in reports published in 2024-2026 by Reliance, Tata
+#: Steel, Tata Industries, L&T, Indian Oil, BirlaNu, Sayaji Hotels, Balaji Phosphates, Amal, NSE
+#: and BSE filers, HM Treasury, UKGI, Marks & Spencer, Deutsche Bahn, Liebherr, Citibank Pakistan,
+#: and companies listed in Australia, Singapore and Hong Kong. The parser existed when these were
+#: collected, and was corrected where it got them wrong. The odd letter before "crore" is what a
+#: rupee sign turns into when a PDF is converted to text.
+FILINGS: dict[str, str] = {}
+
+FILINGS["filing-header"] = """
+Amount in (Lakhs) >>>> 5.2 | 5.2e5 | -
+(I in crore) >>>> 5.2 | 5.2e7 | -
+(H in crore) >>>> 5.2 | 5.2e7 | -
+(K in crore) >>>> 5.2 | 5.2e7 | -
+(J in crore) >>>> 57,472.08 | 5.747208e11 | -
+(I crore) >>>> 5.2 | 5.2e7 | -
+X Crores >>>> 597.58 | 5.9758e9 | -
+(X Crores, except ratios) >>>> (597.58) | -5.9758e9 | -
+( in crore) >>>> 5.2 | 5.2e7 | -
+(` lakh) >>>> 5.2 | 5.2e5 | -
+(` In lakhs) >>>> 5.2 | 5.2e5 | -
+Lakhs) >>>> 5.2 | 5.2e5 | -
+(₹ in Lakhs, otherwise stated) >>>> 5.2 | 5.2e5 | INR
+(All amount in ₹. Lakhs unless otherwise stated) >>>> 5.2 | 5.2e5 | INR
+(All amount in . Lakhs unless otherwise stated) >>>> 5.2 | 5.2e5 | -
+(Currency: Indian rupees in lakhs) >>>> 5.2 | 5.2e5 | INR
+(In INR Lakhs) >>>> 5.2 | 5.2e5 | INR
+INR in lakhs >>>> 5.2 | 5.2e5 | INR
+(Amount in Rs. Lakhs) >>>> 5.2 | 5.2e5 | ?
+Rs. (In Lakhs) >>>> 5.2 | 5.2e5 | ?
+(Rs.in Lakhs) >>>> 5.2 | 5.2e5 | ?
+(in Rs. In Lakhs) >>>> 5.2 | 5.2e5 | ?
+Amount Unspent (Rs. In Lakhs) >>>> 5.2 | 5.2e5 | ?
+(in USD $ in Lakhs) >>>> 5.2 | 5.2e5 | USD
+(US $ million) >>>> 5.2 | 5.2e6 | USD
+(Rupees in `000) >>>> 5,200 | 5.2e6 | ?
+------------------ (Rupees in '000) ------------------ >>>> 5,200 | 5.2e6 | ?
+---------------------- Rupees in 000-------------------------- >>>> 5,200 | 5.2e6 | ?
+$‘000 Franking >>>> 5,200 | 5.2e6 | ?
+$’000 $’000 >>>> 5,200 | 5.2e6 | ?
+Transaction costs ($ Millions) >>>> 5.2 | 5.2e6 | ?
+S$'000 S$'000 S$'000 >>>> 5,200 | 5.2e6 | SGD
+S$' million >>>> 5.2 | 5.2e6 | SGD
+HK$’000 >>>> 5,200 | 5.2e6 | HKD
+Profit attributable to the owners of the Company (S$'000) >>>> 5,200 | 5.2e6 | SGD
+In £m >>>> 5.2 | 5.2e6 | GBP
+In £bn >>>> 5.2 | 5.2e9 | GBP
+£ ‘000 >>>> 5,200 | 5.2e6 | GBP
+(in £000’s) >>>> 5,200 | 5.2e6 | GBP
+Summary table, 2025-26, all figures presented in £000’s >>>> 5,200 | 5.2e6 | GBP
+Net insurance contract assets/(liabilities) (£m) >>>> (5.2) | -5.2e6 | GBP
+£’000 per FTE >>>> 52 | 5.2e4 | GBP
+Contractual assets / € million >>>> 52 | 5.2e7 | EUR
+Equity and liabilities in € m >>>> 52 | 5.2e7 | EUR
+('000 TONNES) >>>> 52 | 5.2e4 | -
+Foreign currencies in Million >>>> 52 | 5.2e7 | -
+(in Rs.) >>>> 5.20 | 5.2 | ?
+(Figure in Rupees) >>>> 5,200 | 5200 | ?
+Nominal value of equity shares (in INR) >>>> 10 | 10 | INR
+Diluted (in Rs.) >>>> 5.20 | 5.2 | ?
+(f) Basic earnings per share (in INR) [(a)/(b)] >>>> 5.20 | 5.2 | INR
+(g) Diluted earnings per share (in INR) [(a)/(d)] >>>> 5.20 | 5.2 | INR
+Details of CSR amount spent against other than ongoing projects: Rs. in Lacs >>>> 5.2 | 5.2e5 | ?
+(Rs./Lakhs) >>>> 5.2 | x
+Contractual assets/ million >>>> 5.2 | x
+₹ crore US$ billion* >>>> 5.2 | x
+(USD in Lakhs) (Rs. In Lakhs) >>>> 5.2 | x
+(Indian Rupees Ten Lakhs only) >>>> 5.2 | x
+(four crores seventy lakh) >>>> 5.2 | x
+(fifty-seven crores) >>>> 5.2 | x
+rounded off to the nearest thousand dollars >>>> 5,200 | x
+The financial information presented is rounded to the nearest £m. >>>> 5.2 | x
+"""
+
+FILINGS["filing-row"] = """
+Amount in (Lakhs) >> Revenue from operations >> 1,234.5 | 1.2345e8 | -
+Amount in (Lakhs) >> Paid-up equity share capital >> 1,234.5 | 1.2345e8 | -
+Amount in (Lakhs) >> Share of profit (loss) of associates and joint ventures accounted for using equity method >> 12 | 1.2e6 | -
+Amount in (Lakhs) >> Payments to acquire or redeem entity's shares >> 12 | 1.2e6 | -
+Amount in (Lakhs) >> Net cash flows from (used in) operations >> (12) | -1.2e6 | -
+Amount in (Lakhs) >> Face value of equity share capital >> 10 | x
+Amount in (Lakhs) >> Debt equity ratio >> 0.45 | x
+Amount in (Lakhs) >> Interest service coverage ratio >> 4.5 | x
+Amount in (Lakhs) >> Basic earnings (loss) per share from continuing operations >> 4.5 | x
+Amount in (Lakhs) >> Diluted earnings (loss) per share from continuing and discontinued operations >> 4.5 | x
+(X Crores, except ratios) >> Debt equity ratio >> 0.45 | 0.45 | -
+(X Crores, except ratios) >> Total income >> 45 | 4.5e8 | -
+(All amounts in Indian Rupees in Lakhs, except for share data or as otherwise stated) >> Diluted earnings per share >> 4.5 | 4.5 | INR
+(All amounts in Indian Rupees in Lakhs, except for share data or as otherwise stated) >> Total income >> 4.5 | 4.5e5 | INR
+(All amounts in Indian Rupees in Lakhs, except for share data or as otherwise stated) >> Shares outstanding at the end of the year >> 75,00,000 | 7500000 | -
+(All amounts in Indian Rupees in Lakhs, except for share data or as otherwise stated) >> Bonus Shares issued >> 45 | x
+(All amounts in Indian Rupees in Lakhs, except for share data or as otherwise stated) >> Face value of equity share capital >> 10 | x
+(All amounts in Indian Rupees in Lakhs, except for share data or as otherwise stated) >> Shares issued on exercise of employee share options >> 45 | x
+"""
+
+
 def plain(number: str) -> str:
     text = f"{Decimal(number):f}"
     return text.rstrip("0").rstrip(".") if "." in text else text
@@ -737,9 +832,9 @@ def expect(answer: str, currency: str) -> dict | None:
     }
 
 
-def build() -> list[dict]:
+def build(source: dict[str, str]) -> list[dict]:
     rows = []
-    for category, block in CASES.items():
+    for category, block in source.items():
         for i, line in enumerate(block.strip("\n").split("\n"), 1):
             text, answer, *rest = line.split(" | ") if line != " | x" else ("", "x")
             case: dict = {"id": f"{category}-{i:03}", "category": category}
@@ -758,12 +853,13 @@ def build() -> list[dict]:
 
 
 if __name__ == "__main__":
-    cases = build()
-    keys = [tuple(c.get(k) for k in ("text", "header", "label", "default_currency"))
-            for c in cases]
-    repeated = {k for k in keys if keys.count(k) > 1}
-    assert not repeated, repeated
-    out = Path(__file__).with_name("corpus.jsonl")
-    lines = [json.dumps(c, ensure_ascii=False) for c in cases]
-    out.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
-    print(f"{len(cases)} cases in {len(CASES)} categories")
+    for name, source in (("corpus.jsonl", CASES), ("filings.jsonl", FILINGS)):
+        cases = build(source)
+        keys = [tuple(c.get(k) for k in ("text", "header", "label", "default_currency"))
+                for c in cases]
+        repeated = {k for k in keys if keys.count(k) > 1}
+        assert not repeated, repeated
+        out = Path(__file__).with_name(name)
+        lines = [json.dumps(c, ensure_ascii=False) for c in cases]
+        out.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+        print(f"{name}: {len(cases)} cases in {len(source)} categories")

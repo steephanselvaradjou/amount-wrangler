@@ -38,13 +38,18 @@ _RESUMES = re.compile(
     re.IGNORECASE,
 )
 #: "Cr" is not here: alone it may be credit. These are scales wherever they stand.
+_CR = ("Cr", "cr", "CR")
 _STRONG = {w for w in SCALE_WORDS if w not in ("cr", "k")}
 #: After "₹ in", these say the numbers are written out in full.
 _IN_FULL = {"full", "units", "unit", "actuals", "actual", "absolute", "whole", "figures"}
 _COUNTS = {
-    "one", "two", "five", "ten", "tens", "twenty", "fifty", "hundred", "hundreds", "million",
-    "millions", "crore", "crores", "lakh", "lakhs", "thousand", "thousands",
+    "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "tens",
+    "eleven", "twelve", "fifteen", "twenty", "thirty", "forty", "fifty", "sixty", "seventy",
+    "eighty", "ninety", "hundred", "hundreds", "million", "millions", "crore", "crores", "lakh",
+    "lakhs", "thousand", "thousands",
 }
+#: Row markers and the sums made of them, "(f)" and "[(a)/(b)]": "(b)" is not billions.
+_MARKERS = re.compile(r"^\s*\(?[a-z]\)\s+(?=\w)|\([a-z]\)(?:\s*[-+/*x]\s*\([a-z]\))+")
 
 
 def detect_scale(text: str) -> Scale | None:
@@ -55,11 +60,11 @@ def detect_scale(text: str) -> Scale | None:
     """
     if not isinstance(text, str):
         raise TypeError(f"detect_scale reads text, not {type(text).__name__}")
-    main = _UNLESS.sub(" ", tidy(text))
+    main = _UNLESS.sub(" ", _MARKERS.sub(" ", tidy(text)))
     exceptions: tuple[str, ...] = ()
     cut = _EXCEPT.search(main)
     if cut:
-        rest = re.split(r"[);|]", main[cut.end():], maxsplit=1)
+        rest = re.split(r"[);:|]", main[cut.end():], maxsplit=1)
         # "All amounts, except per share data, in ₹ crore": the scale comes after.
         first, *others = rest[0].split(",")
         scales = [part for part in others if _RESUMES.match(part)]
@@ -107,18 +112,22 @@ def detect_scale(text: str) -> Scale | None:
             elif before == "per" or (before == "-" and i > 1 and tokens[i - 2][0] == "num"):
                 pass  # a rate, or "10-K"
             elif before == "/":
-                # "₹/million" is a rate and "Rs/Lakhs" a scale. "Dr/Cr" is neither.
-                if i > 1 and _is_currency(tokens[i - 2]):
+                # "₹/million" is a rate, "Rs/Lakhs" a scale, "assets/ million" one that has lost
+                # its currency sign. "Dr/Cr" is neither.
+                if not weak or (i > 1 and _is_currency(tokens[i - 2])):
                     unread = f"/{word}"
             elif before in _COUNTS:
                 unread = f"{before} {word}"
+            elif any(t[1].lower() == "nearest" for t in tokens[max(i - 2, 0):i]):
+                # The figures may be cut to thousands, or written out and only rounded to them.
+                doubtful = word
             elif not weak or _is_currency(previous):
                 places[power] = word
             elif _is_currency(("", following)) and word not in ("T", "t", "L", "l"):
                 places[power] = word  # k€, M USD
             elif _is_currency(("", following)):
                 unread = word  # T€ is thousands in German, not trillions
-            elif (options and before in ("in", "(", "")) or (
+            elif (options and (before in ("in", "") or (before == "(" and word[:2] in _CR))) or (
                 before == "in" and word not in UNIT_LETTERS
             ):
                 places[power] = word
@@ -143,8 +152,8 @@ def detect_scale(text: str) -> Scale | None:
         )
     if doubtful and not places:
         raise AmbiguousAmount(
-            f"{doubtful!r} in {text!r} may not be a scale: "
-            "write the full word, or a currency beside it"
+            f"{doubtful!r} in {text!r} may not be the scale of the figures: "
+            "if it is, pass it as a full word, such as \"crore\""
         )
     if not places and not options:
         return None
@@ -214,7 +223,7 @@ _PER_SHARE = re.compile(
 _UNDER_HEADING = re.compile(r"\W*(?:basic|diluted)(?:\W+(?:and|&)?\W*diluted)?\W*", re.IGNORECASE)
 _SHARES = re.compile(r"(?<!per )(?<!per-)\b(?:shares?|share counts?)\b", re.IGNORECASE)
 _SHARE_COUNT = re.compile(
-    r"\bshares?\b.*\b(?:outstanding|issued|count)\b|\b(?:number|no\.?|nos\.?)\s+of\b"
+    r"\bshares?\b.*\b(?:outstanding|count)\b|\b(?:number|no\.?|nos\.?)\s+of\b"
     r"|\bweighted\b.*\bshares?\b|^\W*(?:basic|diluted)?\s*shares?\W*$",
     re.IGNORECASE,
 )
@@ -222,6 +231,12 @@ _SHARE_MONEY = re.compile(
     r"\b(?:capital|premium|proceeds|purchases?|repurchases?|buy-?\s?backs?|payments?|value"
     r"|application|cost|price|equity|based|compensation|expenses?|reserves?|issue of"
     r"|(?:profits?|loss(?:es)?|income))\b",
+    re.IGNORECASE,
+)
+#: Rows that are not amounts of money at all, so a scale for amounts does not reach them.
+_NOT_MONEY = re.compile(
+    r"\bratios?\b|\bpercentages?\b|%|\b(?:number|no\.|nos\.)\s+of\b"
+    r"|\b(?:face|par|nominal)\s+value\b",
     re.IGNORECASE,
 )
 _FILLER = {"data", "amount", "information", "figure", "and", "the", "for", "or"}
@@ -238,7 +253,8 @@ def covers(scale: Scale, label: str) -> tuple[bool, bool]:
             "pass the heading above it as part of the label"
         )
     if per_share:
-        if _PER_SHARE.search(left_out):
+        # "except share data" is meant to cover per share data too.
+        if _PER_SHARE.search(left_out) or re.search(r"\bshares?\b", left_out, re.IGNORECASE):
             return False, True
         if scale.multiplier > 1:
             raise AmbiguousAmount(
@@ -247,10 +263,10 @@ def covers(scale: Scale, label: str) -> tuple[bool, bool]:
             )
         return True, True
     if not left_out:
-        return True, True
+        return _money_row(scale, label)
     if _SHARES.search(_PER_SHARE.sub(" ", left_out)) and _SHARES.search(label):
         if _SHARE_MONEY.search(label) and not _SHARE_COUNT.search(label):
-            return True, True
+            return _money_row(scale, label)
         if _SHARE_COUNT.search(label):
             return False, False
         raise AmbiguousAmount(
@@ -261,6 +277,15 @@ def covers(scale: Scale, label: str) -> tuple[bool, bool]:
         needed = _stems(phrase) - _FILLER - {"share"}
         if needed and needed <= words:
             return False, False
+    return _money_row(scale, label)
+
+
+def _money_row(scale: Scale, label: str) -> tuple[bool, bool]:
+    if scale.multiplier > 1 and _NOT_MONEY.search(label):
+        raise AmbiguousAmount(
+            f"{label!r} is not an amount of money, or is one of a single share: the scale in "
+            f"{scale.text!r} may not reach it"
+        )
     return True, True
 
 
