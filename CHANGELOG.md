@@ -1,5 +1,28 @@
 # Changelog
 
+## Unreleased
+
+Corrections from reading 28 published reports from India, Pakistan, the UK, Germany, Australia,
+Singapore and Hong Kong, and 31 results filed with the NSE. **All of these change answers.**
+
+### Fixed
+
+- Rows that are not amounts of money are no longer scaled by the header. Under `Amount in (Lakhs)`,
+  `Debt equity ratio` and `Face value of equity share capital` came out 100,000 times too large.
+  They now raise `AmbiguousAmount`, unless the cell is clear without the header, as `45%` is.
+- `(f) Basic earnings per share (in INR) [(a)/(b)]` is in rupees. "(b)" was read as billions.
+- `except for share data` leaves out per share rows as well. They were unclear.
+- `Shares issued` under a header that leaves out shares is unclear: it can be a number or an
+  amount. It was taken as a number.
+- `other than ongoing projects: Rs. in Lacs` is in lakhs. The scale was lost after "other than".
+- `assets/ million`, `seven million` and "rounded to the nearest thousand" raise. The first was
+  taken as no scale, the others as a scale.
+- `US $` with a space is US dollars.
+
+### Added
+
+- `benchmark/filings.jsonl`: headers, rows and cells as printed in those reports.
+
 ## 0.1.0 — 2026-12-23
 
 First version.

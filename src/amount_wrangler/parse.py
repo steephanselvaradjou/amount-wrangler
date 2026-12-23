@@ -88,6 +88,9 @@ class _Context:
     default_currency: str | None
     decimal_mark: str | None
     cr: str | None
+    #: Set when the header may not cover this row. It matters only if the header is needed: a
+    #: cell with its own scale or a percent sign is clear without it.
+    row_unclear: AmbiguousAmount | None = None
     notes: list[tuple[str, float]] = field(default_factory=list)
 
     def note(self, text: str, confidence: float = 0.8) -> None:
@@ -162,7 +165,11 @@ def _for_row(scale: Scale, label: str | None, context: _Context) -> Scale:
                 "pass label= to check that this row is not one of them"
             )
         return scale
-    covered, keeps_currency = covers(scale, label)
+    try:
+        covered, keeps_currency = covers(scale, label)
+    except AmbiguousAmount as exc:
+        context.row_unclear = exc
+        return scale
     if covered:
         return scale
     context.note(f"{label!r} is left out of the header's scale", 1.0)
@@ -474,6 +481,8 @@ def _single(side: _Side, text: str, context: _Context) -> Amount:
 def _under_header(value: Decimal, quantum: Decimal, context: _Context) -> tuple[Decimal, Decimal]:
     if context.scale is None:
         return value, quantum
+    if context.row_unclear is not None:
+        raise context.row_unclear
     return shift(value, context.scale.places), shift(quantum, context.scale.places)
 
 
