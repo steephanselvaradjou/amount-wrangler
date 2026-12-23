@@ -34,6 +34,7 @@ Parts in falling order add up: `1 crore 25 lakh`.
 - `1,23,456.00 Cr`: digits grouped *and* exactly two decimals, then the short form Cr. That is
   how a bank statement writes a credit, and also how a report writes crores. The full word
   `crore` is always clear, and so is `₹5.2 Cr`, `₹482.50 Cr` or `₹5,200 Cr`.
+  A rupee sign does not settle it: `₹1,23,456.00 Cr` is unclear too.
 - `90-1.2 Cr`: a range whose first number cannot share the scale of the second.
 - `2 crore 50`: a trailing number with no scale.
 
@@ -45,8 +46,10 @@ two different currencies, digits that are not 0-9.
 
 **Currency.** `₹` is INR, `€` EUR, `£` GBP, `US$` USD, and ISO codes are themselves. `$` alone
 and `Rs` alone are shared by several countries: the value is still given, and the currency is
-reported as open (`"currency": null, "currency_open": true`). With no mark at all the currency
-is `null`. A default currency setting settles both.
+reported as open (`"currency": null, "currency_open": true`). `US$`, `S$`, `A$`, `C$`, `HK$` and `NZ$`
+are clear; the words "dollars" and "rupees" are as open as the symbols. With no mark at all the
+currency is `null`. A default currency setting fills in a missing one and settles an open one,
+unless it is not one of the mark's currencies: `$` with INR as the default stays open.
 
 **Negatives.** `(1,200)` and `-1,200` are -1200. **Approximate:** `~`, `≈`, `approx`, `about`,
 `around`, `roughly`, `nearly`, `circa` before the amount, or `approx` after it.
@@ -54,8 +57,11 @@ is `null`. A default currency setting settles both.
 **Ranges.** `50-60k` is 50,000 to 60,000: the scale is shared. `₹50,000 - 1 lakh` is not shared.
 
 **Headers.** `(₹ in crore)` scales every plain number below it and gives it a currency. It does
-not touch a percentage. A cell with its own scale keeps it. A cell whose currency contradicts
-the header has no answer. `except per share data` leaves out rows whose label is per share.
+not touch a percentage. A cell with its own scale keeps it, and takes only the currency.
+A `$` or `Rs` on one side is settled by a full currency on the other. A cell whose currency contradicts
+the header has no answer. `except per share data` leaves out rows whose label is per share;
+those keep the currency. A per share row under a header that says nothing about per share data
+has no answer. `12,50` stays unclear under any header, and a lone dash is not an amount.
 
 ## Case format
 

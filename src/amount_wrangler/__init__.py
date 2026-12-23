@@ -11,7 +11,6 @@ not mean the same thing.
 """
 
 from .format import format_amount
-from .format import format_amount as format  # noqa: A004 -- amount_wrangler.format(...)
 from .header import detect_scale
 from .parse import Diagnostic, diagnose, parse_amount
 from .types import (
@@ -34,6 +33,9 @@ from .types import (
 )
 
 __version__ = "0.1.0"
+
+#: ``amount_wrangler.format(...)``, the same function under its short name.
+format = format_amount
 
 # ``format`` is left out, so ``import *`` does not replace the built-in.
 __all__ = [

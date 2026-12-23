@@ -24,6 +24,7 @@ from .types import (
     Kind,
     NotAnAmount,
     Scale,
+    exact_add,
     shift,
 )
 from .vocab import (
@@ -154,7 +155,7 @@ def parse_amount(
 
 def _for_row(scale: Scale, label: str | None, context: _Context) -> Scale:
     """The header as it applies to this row."""
-    if label is None:
+    if label is None or not label.strip():
         if scale.exceptions and scale.multiplier > 1:
             context.note(
                 f"the header leaves out {' and '.join(scale.exceptions)}: "
@@ -201,6 +202,10 @@ def _read(text: str, context: _Context) -> Amount:
     tokens, basis = _take_basis(tokens)
     tokens, approximate = _take_approximate(tokens)
     if tokens and tokens[-1].text in ("/-", "/="):  # ₹500/-: "and no paise"
+        if context.scale is not None and context.scale.multiplier > 1:
+            raise AmbiguousAmount(
+                f"{text!r} is written out in full, but its header states a scale"
+            )
         tokens = tokens[:-1]
     sides = [_side(part, text) for part in _split(tokens, text)]
     amount = _range(sides[0], sides[1], text, context) if len(sides) == 2 else _single(
@@ -406,8 +411,8 @@ def _cr(number: Number, word: str, alone: bool, text: str, context: _Context) ->
     if context.cr == "credit":
         context.note("Cr was read as a credit", 1.0)
         return 0
-    if context.cr is None and alone and number.decimals == 2:
-        if number.grouped:
+    if context.cr is None and alone and (number.decimals == 2 or word == "CR"):
+        if number.grouped and number.decimals == 2:
             raise AmbiguousAmount(
                 f"Cr in {text!r} is crore, or credit as bank statements write it: "
                 'pass cr="crore" or cr="credit"',
@@ -443,12 +448,9 @@ def _value(side: _Side, money: bool, settled: bool, text: str, context: _Context
         last = places
         parts.append(value)
         quantum = shift(Decimal(1), places - number.decimals)
-    # At most a few dozen digits: exact as integers of the finest quantum would be slower.
     total = parts[0]
     for part in parts[1:]:
-        from .types import _exact_add
-
-        total = _exact_add(total, part)
+        total = exact_add(total, part)
     return (-total if side.negative and total else total), quantum
 
 

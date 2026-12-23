@@ -1,0 +1,167 @@
+"""Settings, notes, diagnose, and inputs found by probing after both case files were written."""
+
+from decimal import Decimal as D
+
+import pytest
+
+from amount_wrangler import (
+    AmbiguousAmount,
+    AmountError,
+    Basis,
+    BasisMismatch,
+    CurrencyMismatch,
+    NotAnAmount,
+    Scale,
+    detect_scale,
+    diagnose,
+    parse_amount,
+)
+
+
+def places(header):
+    scale = detect_scale(header)
+    return None if scale is None else scale.places
+
+
+@pytest.mark.parametrize(("header", "want"), [
+    ("₹ in Crs", 7), ("Rs. Crs", 7), ("INR mio", 6), ("INR (Cr)", 7), ("USD - millions", 6),
+    ("k€", 3), ("m€", 6), ("mUSD", 6), ("USDbn", 9), ("₹ in hundreds", 2), ("₹ in units", 0),
+    ("In Hundred Thousands", 5), ("₹ in hundred crore", 9), ("Revenue\n(₹ in\ncrore)", 7),
+    ("Cost per million tokens ($)", 0), ("Sales (₹) in FY25", 0), ("(Rs. only)", 0),
+    ("above ₹10 lakh", 0), ("Form 10-K", None), ("Dr/Cr", None), ("Grade B", None), ("", None),
+    ("Total (B)", None), ("Revenue 2000", None), ("10 lakh", None),
+])
+def test_headers_found_by_probing(header, want):
+    assert places(header) == want
+
+
+@pytest.mark.parametrize("header", [
+    "₹ in 100 crore", "(₹ in ten lakhs)", "Rs/Lakhs", "₹/million", "TEUR", "T€", "₹ in lkhs",
+    "(₹ Lkhs)", "Revenue (Cr)", "Revenue (M)", "Volume in L", "Length in m", "Cr", "M",
+    "₹ in crore / USD in million", "₹ in crore and lakh",
+])
+def test_a_unit_that_is_not_understood_is_never_taken_as_none(header):
+    with pytest.raises(AmbiguousAmount):
+        detect_scale(header)
+
+
+@pytest.mark.parametrize("header", [
+    "(₹ in crore, unless otherwise stated, except per share data)",
+    "(₹ in crore, except per share data, unless otherwise stated)",
+    "(₹ in crore, except share and per share data)", "(₹ in crore except EPS)",
+    "All amounts, except per share data, in ₹ crore", "(except per share data, ₹ in crore)",
+    "₹ in crore (except for per share amounts)", "₹ in crore, other than EPS",
+])
+def test_per_share_rows_are_left_out(header):
+    assert detect_scale(header).apply("42.18", label="Basic EPS").value == D("42.18")
+    assert detect_scale(header).apply("42.18", label="Revenue").value == 421_800_000
+    unlabelled = detect_scale(header).apply("42.18")
+    assert unlabelled.confidence < 1 and "label=" in unlabelled.notes[0]
+
+
+HEADER = "(₹ in thousands, except share, ratios and per share data)"
+
+
+@pytest.mark.parametrize(("label", "value", "currency"), [
+    ("Shares outstanding", 42, None), ("Number of shares", 42, None),
+    ("Weighted average shares", 42, None), ("Current ratio", 42, None),
+    ("Dividend per equity share", 42, "INR"), ("Equity share capital", 42_000, "INR"),
+    ("Proceeds from issue of shares", 42_000, "INR"), ("Share-based compensation", 42_000, "INR"),
+    ("Share of profit of associates", 42_000, "INR"), ("Net income", 42_000, "INR"),
+])
+def test_which_rows_a_header_covers(label, value, currency):
+    amount = detect_scale(HEADER).apply("42", label=label)
+    assert (amount.value, amount.currency) == (value, currency)
+
+
+@pytest.mark.parametrize("label", ["Treasury shares", "Diluted", "Basic", "- Basic and diluted"])
+def test_a_row_that_could_be_either_is_unclear(label):
+    assert diagnose("42", scale=HEADER, label=label).status == "unclear"
+
+
+def test_labels_written_other_ways():
+    assert parse_amount("42.18", scale=HEADER, label="Earnings/share").value == D("42.18")
+    assert parse_amount("42", scale=HEADER, label=" ").confidence < 1
+
+
+def test_an_amount_written_in_full_is_not_scaled():
+    assert diagnose("₹5,00,000/-", scale="(₹ in crore)").status == "unclear"
+    assert parse_amount("₹5,00,000/-", scale="Amount (₹)").value == 500_000
+
+
+def test_scale():
+    assert detect_scale("Revenue (₹ in crore)") == Scale(10_000_000, currency="INR")
+    crore = Scale(10_000_000, "INR")
+    assert crore.apply(5).value == crore.apply(D("5.0")).value == 50_000_000
+    with pytest.raises(TypeError):
+        crore.apply(5.2)
+    for wrong in (0, 2, 20, 101, -10, 10.0, True):
+        with pytest.raises(ValueError, match="multiplier"):
+            Scale(wrong)
+    with pytest.raises(TypeError):
+        detect_scale(None)
+
+
+def test_header_and_cell_disagree():
+    with pytest.raises(CurrencyMismatch):
+        parse_amount("$5.2", scale="₹ in crore")
+    own = parse_amount("45 lakh", scale="₹ in crore")
+    assert own.value == 4_500_000 and "own scale" in own.notes[0]
+    assert "does not state a scale" in parse_amount("5", scale="Revenue").notes[0]
+
+
+def test_settings_settle_what_is_unclear():
+    assert parse_amount("1.234", decimal_mark=".").value == D("1.234")
+    assert parse_amount("1.234", decimal_mark=",").value == 1234
+    assert parse_amount("12,50", decimal_mark=",").value == D("12.5")
+    with pytest.raises(NotAnAmount):
+        parse_amount("12,50", decimal_mark=".")
+    statement = "₹1,23,456.00 Cr"
+    assert parse_amount(statement, cr="credit").value == 123_456
+    assert parse_amount(statement, cr="crore").value == 1_234_560_000_000
+    assert parse_amount("$5", default_currency="sgd").currency == "SGD"
+
+
+@pytest.mark.parametrize("settings", [
+    {"decimal_mark": ";"}, {"cr": "cradle"}, {"default_currency": "XXX"}, {"basis": "nett"},
+])
+def test_wrong_settings_raise_even_from_diagnose(settings):
+    for read in (parse_amount, diagnose):
+        with pytest.raises(ValueError) as caught:
+            read("5", **settings)
+        assert not isinstance(caught.value, AmountError)
+
+
+def test_basis_is_declared_or_written():
+    assert parse_amount("₹5 Cr").basis is Basis.UNSPECIFIED
+    for text in ("₹5 Cr net", "net ₹5 Cr", "₹5 Cr (net)"):
+        assert parse_amount(text).basis is Basis.NET
+    with pytest.raises(BasisMismatch):
+        parse_amount("₹5 Cr net", basis="gross")
+    with pytest.raises(NotAnAmount):  # net of what is not read, so nothing is
+        parse_amount("₹5 Cr net of GST")
+
+
+@pytest.mark.parametrize("text", [
+    "₹5.2 Cr,", "5 Cr!", "1,200-", "5 % p.a.", "1/2 crore", "5 crore plus", "1'000", "0x10",
+    "NZ$5 AUD", "5 million crore", "5 K Cr", "₹5₹", "5" * 201, "(" * 200, "5 lakh and", "5 pp",
+])
+def test_unread_text_is_never_skipped(text):
+    with pytest.raises(AmountError):
+        parse_amount(text)
+
+
+def test_diagnose():
+    fine = diagnose("₹5.2 Cr")
+    assert fine.status == "ok" and fine.amount.value == 52_000_000
+    unclear = diagnose("5L")
+    assert unclear.status == "unclear" and unclear.readings == ("500000", "5 litres")
+    assert "litres" in str(unclear)
+    assert diagnose("abc").status == "refused"
+    dollars = diagnose("$100")
+    assert dollars.status == "assumed" and dollars.amount.confidence == 0.5
+    assert "SGD" in dollars.notes[0]
+    assert diagnose("500.00 Cr").amount.confidence == 0.8
+    for value in (None, 5, 5.2, b"5"):
+        with pytest.raises(TypeError):
+            diagnose(value)
