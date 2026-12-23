@@ -1,0 +1,652 @@
+{"id": "indian-scale-001", "category": "indian-scale", "text": "₹5.2 Cr", "expect": {"low": "52000000", "high": "52000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-scale-002", "category": "indian-scale", "text": "₹5.2Cr", "expect": {"low": "52000000", "high": "52000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-scale-003", "category": "indian-scale", "text": "₹ 5.2 cr", "expect": {"low": "52000000", "high": "52000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-scale-004", "category": "indian-scale", "text": "₹5.2 CR", "expect": {"low": "52000000", "high": "52000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-scale-005", "category": "indian-scale", "text": "₹5.2 Cr.", "expect": {"low": "52000000", "high": "52000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-scale-006", "category": "indian-scale", "text": "₹5.2 crore", "expect": {"low": "52000000", "high": "52000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-scale-007", "category": "indian-scale", "text": "₹5.2 crores", "expect": {"low": "52000000", "high": "52000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-scale-008", "category": "indian-scale", "text": "₹5.2 Crores", "expect": {"low": "52000000", "high": "52000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-scale-009", "category": "indian-scale", "text": "5.2 CRORE", "expect": {"low": "52000000", "high": "52000000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "indian-scale-010", "category": "indian-scale", "text": "5.0 Cr", "expect": {"low": "50000000", "high": "50000000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "indian-scale-011", "category": "indian-scale", "text": "5 Cr", "expect": {"low": "50000000", "high": "50000000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "indian-scale-012", "category": "indian-scale", "text": "5cr", "expect": {"low": "50000000", "high": "50000000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "indian-scale-013", "category": "indian-scale", "text": "80 lakh", "expect": {"low": "8000000", "high": "8000000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "indian-scale-014", "category": "indian-scale", "text": "80 lakhs", "expect": {"low": "8000000", "high": "8000000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "indian-scale-015", "category": "indian-scale", "text": "80 Lakh", "expect": {"low": "8000000", "high": "8000000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "indian-scale-016", "category": "indian-scale", "text": "80 LAKHS", "expect": {"low": "8000000", "high": "8000000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "indian-scale-017", "category": "indian-scale", "text": "80 lac", "expect": {"low": "8000000", "high": "8000000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "indian-scale-018", "category": "indian-scale", "text": "80 lacs", "expect": {"low": "8000000", "high": "8000000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "indian-scale-019", "category": "indian-scale", "text": "80 Lacs", "expect": {"low": "8000000", "high": "8000000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "indian-scale-020", "category": "indian-scale", "text": "80lakh", "expect": {"low": "8000000", "high": "8000000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "indian-scale-021", "category": "indian-scale", "text": "₹80L", "expect": {"low": "8000000", "high": "8000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-scale-022", "category": "indian-scale", "text": "₹80 L", "expect": {"low": "8000000", "high": "8000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-scale-023", "category": "indian-scale", "text": "₹80l", "expect": {"low": "8000000", "high": "8000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-scale-024", "category": "indian-scale", "text": "₹5L", "expect": {"low": "500000", "high": "500000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-scale-025", "category": "indian-scale", "text": "INR 45 lacs", "expect": {"low": "4500000", "high": "4500000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-scale-026", "category": "indian-scale", "text": "INR 45 L", "expect": {"low": "4500000", "high": "4500000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-scale-027", "category": "indian-scale", "text": "45 lakh INR", "expect": {"low": "4500000", "high": "4500000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-scale-028", "category": "indian-scale", "text": "₹0.07 Cr", "expect": {"low": "700000", "high": "700000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-scale-029", "category": "indian-scale", "text": "₹0.5 lakh", "expect": {"low": "50000", "high": "50000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-scale-030", "category": "indian-scale", "text": "₹.5 lakh", "expect": {"low": "50000", "high": "50000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-scale-031", "category": "indian-scale", "text": "₹1.5 lakh crore", "expect": {"low": "1500000000000", "high": "1500000000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-scale-032", "category": "indian-scale", "text": "₹1.5 lakh cr", "expect": {"low": "1500000000000", "high": "1500000000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-scale-033", "category": "indian-scale", "text": "₹1.5 Lakh Crores", "expect": {"low": "1500000000000", "high": "1500000000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-scale-034", "category": "indian-scale", "text": "₹1.5 lac crore", "expect": {"low": "1500000000000", "high": "1500000000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-scale-035", "category": "indian-scale", "text": "₹1.5 L Cr", "expect": {"low": "1500000000000", "high": "1500000000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-scale-036", "category": "indian-scale", "text": "11.11 lakh crore", "expect": {"low": "11110000000000", "high": "11110000000000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "indian-scale-037", "category": "indian-scale", "text": "₹3 thousand crore", "expect": {"low": "30000000000", "high": "30000000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-scale-038", "category": "indian-scale", "text": "₹3.25 thousand crores", "expect": {"low": "32500000000", "high": "32500000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-scale-039", "category": "indian-scale", "text": "1 crore", "expect": {"low": "10000000", "high": "10000000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "indian-scale-040", "category": "indian-scale", "text": "1 lakh", "expect": {"low": "100000", "high": "100000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "indian-scale-041", "category": "indian-scale", "text": "₹482.50 Cr", "expect": {"low": "4825000000", "high": "4825000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-scale-042", "category": "indian-scale", "text": "₹5,200 Cr", "expect": {"low": "52000000000", "high": "52000000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-scale-043", "category": "indian-scale", "text": "₹9,74,864 Cr", "expect": {"low": "9748640000000", "high": "9748640000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-scale-044", "category": "indian-scale", "text": "₹9,74,864 crore", "expect": {"low": "9748640000000", "high": "9748640000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-scale-045", "category": "indian-scale", "text": "₹48,213.60 crore", "expect": {"low": "482136000000", "high": "482136000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-scale-046", "category": "indian-scale", "text": "₹12,345.6 Cr", "expect": {"low": "123456000000", "high": "123456000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-scale-047", "category": "indian-scale", "text": "₹1.23456789 crore", "expect": {"low": "12345678.9", "high": "12345678.9", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-scale-048", "category": "indian-scale", "text": "₹1.234567891 crore", "expect": {"low": "12345678.91", "high": "12345678.91", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-scale-049", "category": "indian-scale", "text": "₹100 crore", "expect": {"low": "1000000000", "high": "1000000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-scale-050", "category": "indian-scale", "text": "₹0.001 crore", "expect": {"low": "10000", "high": "10000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-scale-051", "category": "indian-scale", "text": "12.75 lakh", "expect": {"low": "1275000", "high": "1275000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "indian-scale-052", "category": "indian-scale", "text": "₹12.753 lakh", "expect": {"low": "1275300", "high": "1275300", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-scale-053", "category": "indian-scale", "text": "₹2.47 lakh", "expect": {"low": "247000", "high": "247000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-scale-054", "category": "indian-scale", "text": "₹2.47 crore", "expect": {"low": "24700000", "high": "24700000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "compound-001", "category": "compound", "text": "1 crore 25 lakh", "expect": {"low": "12500000", "high": "12500000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "compound-002", "category": "compound", "text": "₹1 crore 25 lakh", "expect": {"low": "12500000", "high": "12500000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "compound-003", "category": "compound", "text": "₹1 Cr 25 lakh", "expect": {"low": "12500000", "high": "12500000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "compound-004", "category": "compound", "text": "₹1 Cr 25 L", "expect": {"low": "12500000", "high": "12500000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "compound-005", "category": "compound", "text": "1 crore and 25 lakh", "expect": {"low": "12500000", "high": "12500000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "compound-006", "category": "compound", "text": "1 crore, 25 lakh", "expect": {"low": "12500000", "high": "12500000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "compound-007", "category": "compound", "text": "2 crore 30 lakh 50 thousand", "expect": {"low": "23050000", "high": "23050000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "compound-008", "category": "compound", "text": "₹3 lakh 40 thousand", "expect": {"low": "340000", "high": "340000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "compound-009", "category": "compound", "text": "5 lakh 5 thousand", "expect": {"low": "505000", "high": "505000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "compound-010", "category": "compound", "text": "12 crore 5 lakh", "expect": {"low": "120500000", "high": "120500000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "compound-011", "category": "compound", "text": "1 lakh crore 500 crore", "expect": {"low": "1005000000000", "high": "1005000000000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "compound-012", "category": "compound", "text": "2 billion 300 million", "expect": {"low": "2300000000", "high": "2300000000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "compound-013", "category": "compound", "text": "$1 million 200 thousand", "expect": {"low": "1200000", "high": "1200000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "compound-014", "category": "compound", "text": "1 crore 25.5 lakh", "expect": {"low": "12550000", "high": "12550000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "compound-015", "category": "compound", "text": "₹10 crore 99 lakh", "expect": {"low": "109900000", "high": "109900000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "compound-016", "category": "compound", "text": "2 crore 50", "expect": null}
+{"id": "compound-017", "category": "compound", "text": "1 crore 250 lakh", "expect": null}
+{"id": "compound-018", "category": "compound", "text": "25 lakh 1 crore", "expect": null}
+{"id": "compound-019", "category": "compound", "text": "5 lakh 5 lakh", "expect": null}
+{"id": "compound-020", "category": "compound", "text": "1 crore 25", "expect": null}
+{"id": "indian-grouping-001", "category": "indian-grouping", "text": "1,00,000", "expect": {"low": "100000", "high": "100000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "indian-grouping-002", "category": "indian-grouping", "text": "₹1,00,000", "expect": {"low": "100000", "high": "100000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-grouping-003", "category": "indian-grouping", "text": "₹ 1,00,000", "expect": {"low": "100000", "high": "100000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-grouping-004", "category": "indian-grouping", "text": "₹1,00,000.00", "expect": {"low": "100000", "high": "100000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-grouping-005", "category": "indian-grouping", "text": "₹1,00,000.50", "expect": {"low": "100000.5", "high": "100000.5", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-grouping-006", "category": "indian-grouping", "text": "12,34,567", "expect": {"low": "1234567", "high": "1234567", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "indian-grouping-007", "category": "indian-grouping", "text": "1,23,45,678", "expect": {"low": "12345678", "high": "12345678", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "indian-grouping-008", "category": "indian-grouping", "text": "12,34,56,789", "expect": {"low": "123456789", "high": "123456789", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "indian-grouping-009", "category": "indian-grouping", "text": "₹1,23,45,67,890", "expect": {"low": "1234567890", "high": "1234567890", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-grouping-010", "category": "indian-grouping", "text": "₹7,85,250", "expect": {"low": "785250", "high": "785250", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-grouping-011", "category": "indian-grouping", "text": "₹7,85,250/-", "expect": {"low": "785250", "high": "785250", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-grouping-012", "category": "indian-grouping", "text": "₹500/-", "expect": {"low": "500", "high": "500", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-grouping-013", "category": "indian-grouping", "text": "₹ 25,000/-", "expect": {"low": "25000", "high": "25000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-grouping-014", "category": "indian-grouping", "text": "₹14,98,00,000", "expect": {"low": "149800000", "high": "149800000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-grouping-015", "category": "indian-grouping", "text": "₹2,50,00,000", "expect": {"low": "25000000", "high": "25000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-grouping-016", "category": "indian-grouping", "text": "₹9,22,436.38", "expect": {"low": "922436.38", "high": "922436.38", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-grouping-017", "category": "indian-grouping", "text": "10,00,000", "expect": {"low": "1000000", "high": "1000000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "indian-grouping-018", "category": "indian-grouping", "text": "INR 1,00,000", "expect": {"low": "100000", "high": "100000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-grouping-019", "category": "indian-grouping", "text": "1,00,000 INR", "expect": {"low": "100000", "high": "100000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-grouping-020", "category": "indian-grouping", "text": "INR1,00,000", "expect": {"low": "100000", "high": "100000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-grouping-021", "category": "indian-grouping", "text": "₹99,999", "expect": {"low": "99999", "high": "99999", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-grouping-022", "category": "indian-grouping", "text": "₹1,000", "expect": {"low": "1000", "high": "1000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-grouping-023", "category": "indian-grouping", "text": "₹999", "expect": {"low": "999", "high": "999", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-grouping-024", "category": "indian-grouping", "text": "₹0", "expect": {"low": "0", "high": "0", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "indian-grouping-025", "category": "indian-grouping", "text": "₹1,00,00,00,000", "expect": {"low": "1000000000", "high": "1000000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "international-scale-001", "category": "international-scale", "text": "50k", "expect": {"low": "50000", "high": "50000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "international-scale-002", "category": "international-scale", "text": "50K", "expect": {"low": "50000", "high": "50000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "international-scale-003", "category": "international-scale", "text": "50 k", "expect": {"low": "50000", "high": "50000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "international-scale-004", "category": "international-scale", "text": "$50k", "expect": {"low": "50000", "high": "50000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "international-scale-005", "category": "international-scale", "text": "€50K", "expect": {"low": "50000", "high": "50000", "kind": "amount", "currency": "EUR", "currency_open": false, "approximate": false}}
+{"id": "international-scale-006", "category": "international-scale", "text": "50 thousand", "expect": {"low": "50000", "high": "50000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "international-scale-007", "category": "international-scale", "text": "2.5M", "expect": {"low": "2500000", "high": "2500000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "international-scale-008", "category": "international-scale", "text": "250M", "expect": {"low": "250000000", "high": "250000000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "international-scale-009", "category": "international-scale", "text": "$2.5M", "expect": {"low": "2500000", "high": "2500000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "international-scale-010", "category": "international-scale", "text": "$2.5m", "expect": {"low": "2500000", "high": "2500000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "international-scale-011", "category": "international-scale", "text": "$2.5 m", "expect": {"low": "2500000", "high": "2500000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "international-scale-012", "category": "international-scale", "text": "£2.5m", "expect": {"low": "2500000", "high": "2500000", "kind": "amount", "currency": "GBP", "currency_open": false, "approximate": false}}
+{"id": "international-scale-013", "category": "international-scale", "text": "€2.5m", "expect": {"low": "2500000", "high": "2500000", "kind": "amount", "currency": "EUR", "currency_open": false, "approximate": false}}
+{"id": "international-scale-014", "category": "international-scale", "text": "2.5 Mn", "expect": {"low": "2500000", "high": "2500000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "international-scale-015", "category": "international-scale", "text": "2.5 mn", "expect": {"low": "2500000", "high": "2500000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "international-scale-016", "category": "international-scale", "text": "2.5mn", "expect": {"low": "2500000", "high": "2500000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "international-scale-017", "category": "international-scale", "text": "2.5 MN", "expect": {"low": "2500000", "high": "2500000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "international-scale-018", "category": "international-scale", "text": "2.5 MM", "expect": {"low": "2500000", "high": "2500000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "international-scale-019", "category": "international-scale", "text": "2.5MM", "expect": {"low": "2500000", "high": "2500000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "international-scale-020", "category": "international-scale", "text": "$2.5MM", "expect": {"low": "2500000", "high": "2500000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "international-scale-021", "category": "international-scale", "text": "$2.5mm", "expect": {"low": "2500000", "high": "2500000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "international-scale-022", "category": "international-scale", "text": "2.5 million", "expect": {"low": "2500000", "high": "2500000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "international-scale-023", "category": "international-scale", "text": "2.5 Million", "expect": {"low": "2500000", "high": "2500000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "international-scale-024", "category": "international-scale", "text": "2 millions", "expect": {"low": "2000000", "high": "2000000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "international-scale-025", "category": "international-scale", "text": "$52 million", "expect": {"low": "52000000", "high": "52000000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "international-scale-026", "category": "international-scale", "text": "US$52 million", "expect": {"low": "52000000", "high": "52000000", "kind": "amount", "currency": "USD", "currency_open": false, "approximate": false}}
+{"id": "international-scale-027", "category": "international-scale", "text": "USD 3.75 mn", "expect": {"low": "3750000", "high": "3750000", "kind": "amount", "currency": "USD", "currency_open": false, "approximate": false}}
+{"id": "international-scale-028", "category": "international-scale", "text": "USD 3.75mn", "expect": {"low": "3750000", "high": "3750000", "kind": "amount", "currency": "USD", "currency_open": false, "approximate": false}}
+{"id": "international-scale-029", "category": "international-scale", "text": "USD3.75mn", "expect": {"low": "3750000", "high": "3750000", "kind": "amount", "currency": "USD", "currency_open": false, "approximate": false}}
+{"id": "international-scale-030", "category": "international-scale", "text": "3.75 mn USD", "expect": {"low": "3750000", "high": "3750000", "kind": "amount", "currency": "USD", "currency_open": false, "approximate": false}}
+{"id": "international-scale-031", "category": "international-scale", "text": "2.5B", "expect": {"low": "2500000000", "high": "2500000000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "international-scale-032", "category": "international-scale", "text": "$2.5B", "expect": {"low": "2500000000", "high": "2500000000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "international-scale-033", "category": "international-scale", "text": "$2.5b", "expect": {"low": "2500000000", "high": "2500000000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "international-scale-034", "category": "international-scale", "text": "€2.5bn", "expect": {"low": "2500000000", "high": "2500000000", "kind": "amount", "currency": "EUR", "currency_open": false, "approximate": false}}
+{"id": "international-scale-035", "category": "international-scale", "text": "2.5 Bn", "expect": {"low": "2500000000", "high": "2500000000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "international-scale-036", "category": "international-scale", "text": "2.5 BN", "expect": {"low": "2500000000", "high": "2500000000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "international-scale-037", "category": "international-scale", "text": "£2.5 billion", "expect": {"low": "2500000000", "high": "2500000000", "kind": "amount", "currency": "GBP", "currency_open": false, "approximate": false}}
+{"id": "international-scale-038", "category": "international-scale", "text": "2.5 billions", "expect": {"low": "2500000000", "high": "2500000000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "international-scale-039", "category": "international-scale", "text": "$1.2 trillion", "expect": {"low": "1200000000000", "high": "1200000000000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "international-scale-040", "category": "international-scale", "text": "US$1.2tn", "expect": {"low": "1200000000000", "high": "1200000000000", "kind": "amount", "currency": "USD", "currency_open": false, "approximate": false}}
+{"id": "international-scale-041", "category": "international-scale", "text": "$1.2T", "expect": {"low": "1200000000000", "high": "1200000000000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "international-scale-042", "category": "international-scale", "text": "US$ 1.2T", "expect": {"low": "1200000000000", "high": "1200000000000", "kind": "amount", "currency": "USD", "currency_open": false, "approximate": false}}
+{"id": "international-scale-043", "category": "international-scale", "text": "₹52 million", "expect": {"low": "52000000", "high": "52000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "international-scale-044", "category": "international-scale", "text": "₹52 mn", "expect": {"low": "52000000", "high": "52000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "international-scale-045", "category": "international-scale", "text": "₹845 billion", "expect": {"low": "845000000000", "high": "845000000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "international-scale-046", "category": "international-scale", "text": "₹12.8 trillion", "expect": {"low": "12800000000000", "high": "12800000000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "international-scale-047", "category": "international-scale", "text": "INR 3.1 million", "expect": {"low": "3100000", "high": "3100000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "international-scale-048", "category": "international-scale", "text": "1.234 million", "expect": {"low": "1234000", "high": "1234000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "international-scale-049", "category": "international-scale", "text": "$1.234 million", "expect": {"low": "1234000", "high": "1234000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "international-scale-050", "category": "international-scale", "text": "$1.234bn", "expect": {"low": "1234000000", "high": "1234000000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "international-scale-051", "category": "international-scale", "text": "$ 1,250.5 million", "expect": {"low": "1250500000", "high": "1250500000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "international-scale-052", "category": "international-scale", "text": "$ 18,402 thousand", "expect": {"low": "18402000", "high": "18402000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "international-scale-053", "category": "international-scale", "text": "€750 thousand", "expect": {"low": "750000", "high": "750000", "kind": "amount", "currency": "EUR", "currency_open": false, "approximate": false}}
+{"id": "international-scale-054", "category": "international-scale", "text": "£0.4m", "expect": {"low": "400000", "high": "400000", "kind": "amount", "currency": "GBP", "currency_open": false, "approximate": false}}
+{"id": "international-scale-055", "category": "international-scale", "text": "0.65M", "expect": {"low": "650000", "high": "650000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "international-grouping-001", "category": "international-grouping", "text": "100,000", "expect": {"low": "100000", "high": "100000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "international-grouping-002", "category": "international-grouping", "text": "1,000,000", "expect": {"low": "1000000", "high": "1000000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "international-grouping-003", "category": "international-grouping", "text": "1,234", "expect": {"low": "1234", "high": "1234", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "international-grouping-004", "category": "international-grouping", "text": "12,345", "expect": {"low": "12345", "high": "12345", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "international-grouping-005", "category": "international-grouping", "text": "123,456", "expect": {"low": "123456", "high": "123456", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "international-grouping-006", "category": "international-grouping", "text": "123,456,789", "expect": {"low": "123456789", "high": "123456789", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "international-grouping-007", "category": "international-grouping", "text": "1,234.56", "expect": {"low": "1234.56", "high": "1234.56", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "international-grouping-008", "category": "international-grouping", "text": "1,234.5", "expect": {"low": "1234.5", "high": "1234.5", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "international-grouping-009", "category": "international-grouping", "text": "1,234.567", "expect": {"low": "1234.567", "high": "1234.567", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "international-grouping-010", "category": "international-grouping", "text": "1234", "expect": {"low": "1234", "high": "1234", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "international-grouping-011", "category": "international-grouping", "text": "1234.5", "expect": {"low": "1234.5", "high": "1234.5", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "international-grouping-012", "category": "international-grouping", "text": "1234.56", "expect": {"low": "1234.56", "high": "1234.56", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "international-grouping-013", "category": "international-grouping", "text": "1234.567", "expect": {"low": "1234.567", "high": "1234.567", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "international-grouping-014", "category": "international-grouping", "text": "0.234", "expect": {"low": "0.234", "high": "0.234", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "international-grouping-015", "category": "international-grouping", "text": "0.5", "expect": {"low": "0.5", "high": "0.5", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "international-grouping-016", "category": "international-grouping", "text": ".75", "expect": {"low": "0.75", "high": "0.75", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "international-grouping-017", "category": "international-grouping", "text": "100", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "international-grouping-018", "category": "international-grouping", "text": "100.00", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "international-grouping-019", "category": "international-grouping", "text": "12.5", "expect": {"low": "12.5", "high": "12.5", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "international-grouping-020", "category": "international-grouping", "text": "12.50", "expect": {"low": "12.5", "high": "12.5", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "international-grouping-021", "category": "international-grouping", "text": "12.3456", "expect": {"low": "12.3456", "high": "12.3456", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "international-grouping-022", "category": "international-grouping", "text": "€1.234,56", "expect": {"low": "1234.56", "high": "1234.56", "kind": "amount", "currency": "EUR", "currency_open": false, "approximate": false}}
+{"id": "international-grouping-023", "category": "international-grouping", "text": "1.234,56 €", "expect": {"low": "1234.56", "high": "1234.56", "kind": "amount", "currency": "EUR", "currency_open": false, "approximate": false}}
+{"id": "international-grouping-024", "category": "international-grouping", "text": "€1.234.567", "expect": {"low": "1234567", "high": "1234567", "kind": "amount", "currency": "EUR", "currency_open": false, "approximate": false}}
+{"id": "international-grouping-025", "category": "international-grouping", "text": "1.234.567", "expect": {"low": "1234567", "high": "1234567", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "international-grouping-026", "category": "international-grouping", "text": "€12.345.678,90", "expect": {"low": "12345678.9", "high": "12345678.9", "kind": "amount", "currency": "EUR", "currency_open": false, "approximate": false}}
+{"id": "international-grouping-027", "category": "international-grouping", "text": "$1,000,000.00", "expect": {"low": "1000000", "high": "1000000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "international-grouping-028", "category": "international-grouping", "text": "US$1,234.56", "expect": {"low": "1234.56", "high": "1234.56", "kind": "amount", "currency": "USD", "currency_open": false, "approximate": false}}
+{"id": "international-grouping-029", "category": "international-grouping", "text": "£1,234.56", "expect": {"low": "1234.56", "high": "1234.56", "kind": "amount", "currency": "GBP", "currency_open": false, "approximate": false}}
+{"id": "international-grouping-030", "category": "international-grouping", "text": "€1,234.56", "expect": {"low": "1234.56", "high": "1234.56", "kind": "amount", "currency": "EUR", "currency_open": false, "approximate": false}}
+{"id": "international-grouping-031", "category": "international-grouping", "text": "$ 1,234", "expect": {"low": "1234", "high": "1234", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "international-grouping-032", "category": "international-grouping", "text": "$18,402", "expect": {"low": "18402", "high": "18402", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "currency-001", "category": "currency", "text": "₹100", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "currency-002", "category": "currency", "text": "100 ₹", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "currency-003", "category": "currency", "text": "INR 100", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "currency-004", "category": "currency", "text": "inr 100", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "currency-005", "category": "currency", "text": "100 INR", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "currency-006", "category": "currency", "text": "₹100 INR", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "currency-007", "category": "currency", "text": "Rs 100", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "currency-008", "category": "currency", "text": "Rs. 100", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "currency-009", "category": "currency", "text": "Rs.100", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "currency-010", "category": "currency", "text": "Rs100", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "currency-011", "category": "currency", "text": "RS 100", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "currency-012", "category": "currency", "text": "rs. 100", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "currency-013", "category": "currency", "text": "100 Rs", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "currency-014", "category": "currency", "text": "100 rupees", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "currency-015", "category": "currency", "text": "1 rupee", "expect": {"low": "1", "high": "1", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "currency-016", "category": "currency", "text": "Rs. 1,50,000/-", "expect": {"low": "150000", "high": "150000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "currency-017", "category": "currency", "text": "Rs 5.2 Cr", "expect": {"low": "52000000", "high": "52000000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "currency-018", "category": "currency", "text": "Rs. 5.2 crore", "expect": {"low": "52000000", "high": "52000000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "currency-019", "category": "currency", "text": "Rs 5L", "expect": {"low": "500000", "high": "500000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "currency-020", "category": "currency", "text": "Rs. 5 L", "expect": {"low": "500000", "high": "500000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "currency-021", "category": "currency", "text": "Rs. 12,34,56,789", "expect": {"low": "123456789", "high": "123456789", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "currency-022", "category": "currency", "text": "Rs. 5,000 INR", "expect": {"low": "5000", "high": "5000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "currency-023", "category": "currency", "text": "₨ 500", "expect": {"low": "500", "high": "500", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "currency-024", "category": "currency", "text": "$100", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "currency-025", "category": "currency", "text": "$ 100", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "currency-026", "category": "currency", "text": "100$", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "currency-027", "category": "currency", "text": "100 dollars", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "currency-028", "category": "currency", "text": "US$100", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": "USD", "currency_open": false, "approximate": false}}
+{"id": "currency-029", "category": "currency", "text": "US$ 100", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": "USD", "currency_open": false, "approximate": false}}
+{"id": "currency-030", "category": "currency", "text": "USD 100", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": "USD", "currency_open": false, "approximate": false}}
+{"id": "currency-031", "category": "currency", "text": "USD100", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": "USD", "currency_open": false, "approximate": false}}
+{"id": "currency-032", "category": "currency", "text": "100 USD", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": "USD", "currency_open": false, "approximate": false}}
+{"id": "currency-033", "category": "currency", "text": "usd 100", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": "USD", "currency_open": false, "approximate": false}}
+{"id": "currency-034", "category": "currency", "text": "USD $100", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": "USD", "currency_open": false, "approximate": false}}
+{"id": "currency-035", "category": "currency", "text": "$100 USD", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": "USD", "currency_open": false, "approximate": false}}
+{"id": "currency-036", "category": "currency", "text": "S$100", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": "SGD", "currency_open": false, "approximate": false}}
+{"id": "currency-037", "category": "currency", "text": "A$100", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": "AUD", "currency_open": false, "approximate": false}}
+{"id": "currency-038", "category": "currency", "text": "C$100", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": "CAD", "currency_open": false, "approximate": false}}
+{"id": "currency-039", "category": "currency", "text": "HK$100", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": "HKD", "currency_open": false, "approximate": false}}
+{"id": "currency-040", "category": "currency", "text": "NZ$100", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": "NZD", "currency_open": false, "approximate": false}}
+{"id": "currency-041", "category": "currency", "text": "SGD 100", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": "SGD", "currency_open": false, "approximate": false}}
+{"id": "currency-042", "category": "currency", "text": "AUD 2.5m", "expect": {"low": "2500000", "high": "2500000", "kind": "amount", "currency": "AUD", "currency_open": false, "approximate": false}}
+{"id": "currency-043", "category": "currency", "text": "$100 SGD", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": "SGD", "currency_open": false, "approximate": false}}
+{"id": "currency-044", "category": "currency", "text": "€100", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": "EUR", "currency_open": false, "approximate": false}}
+{"id": "currency-045", "category": "currency", "text": "100€", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": "EUR", "currency_open": false, "approximate": false}}
+{"id": "currency-046", "category": "currency", "text": "100 €", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": "EUR", "currency_open": false, "approximate": false}}
+{"id": "currency-047", "category": "currency", "text": "EUR 100", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": "EUR", "currency_open": false, "approximate": false}}
+{"id": "currency-048", "category": "currency", "text": "100 euros", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": "EUR", "currency_open": false, "approximate": false}}
+{"id": "currency-049", "category": "currency", "text": "£100", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": "GBP", "currency_open": false, "approximate": false}}
+{"id": "currency-050", "category": "currency", "text": "GBP 100", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": "GBP", "currency_open": false, "approximate": false}}
+{"id": "currency-051", "category": "currency", "text": "AED 2.5 million", "expect": {"low": "2500000", "high": "2500000", "kind": "amount", "currency": "AED", "currency_open": false, "approximate": false}}
+{"id": "currency-052", "category": "currency", "text": "PKR 5 lakh", "expect": {"low": "500000", "high": "500000", "kind": "amount", "currency": "PKR", "currency_open": false, "approximate": false}}
+{"id": "currency-053", "category": "currency", "text": "Rs 5 lakh PKR", "expect": {"low": "500000", "high": "500000", "kind": "amount", "currency": "PKR", "currency_open": false, "approximate": false}}
+{"id": "currency-054", "category": "currency", "text": "NPR 1,00,000", "expect": {"low": "100000", "high": "100000", "kind": "amount", "currency": "NPR", "currency_open": false, "approximate": false}}
+{"id": "currency-055", "category": "currency", "text": "LKR 500", "expect": {"low": "500", "high": "500", "kind": "amount", "currency": "LKR", "currency_open": false, "approximate": false}}
+{"id": "currency-056", "category": "currency", "text": "JPY 5,000", "expect": {"low": "5000", "high": "5000", "kind": "amount", "currency": "JPY", "currency_open": false, "approximate": false}}
+{"id": "currency-057", "category": "currency", "text": "CHF 2.5m", "expect": {"low": "2500000", "high": "2500000", "kind": "amount", "currency": "CHF", "currency_open": false, "approximate": false}}
+{"id": "currency-058", "category": "currency", "text": "₹100 USD", "expect": null}
+{"id": "currency-059", "category": "currency", "text": "€100 USD", "expect": null}
+{"id": "currency-060", "category": "currency", "text": "$100 INR", "expect": null}
+{"id": "currency-061", "category": "currency", "text": "₹5 lakh $", "expect": null}
+{"id": "negative-001", "category": "negative", "text": "(1,200)", "expect": {"low": "-1200", "high": "-1200", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "negative-002", "category": "negative", "text": "( 1,200 )", "expect": {"low": "-1200", "high": "-1200", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "negative-003", "category": "negative", "text": "(1,200.50)", "expect": {"low": "-1200.5", "high": "-1200.5", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "negative-004", "category": "negative", "text": "(₹1,200)", "expect": {"low": "-1200", "high": "-1200", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "negative-005", "category": "negative", "text": "₹(1,200)", "expect": {"low": "-1200", "high": "-1200", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "negative-006", "category": "negative", "text": "₹ (1,200)", "expect": {"low": "-1200", "high": "-1200", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "negative-007", "category": "negative", "text": "(₹1,20,500)", "expect": {"low": "-120500", "high": "-120500", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "negative-008", "category": "negative", "text": "($1,200)", "expect": {"low": "-1200", "high": "-1200", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "negative-009", "category": "negative", "text": "$(1,200)", "expect": {"low": "-1200", "high": "-1200", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "negative-010", "category": "negative", "text": "(US$1,200)", "expect": {"low": "-1200", "high": "-1200", "kind": "amount", "currency": "USD", "currency_open": false, "approximate": false}}
+{"id": "negative-011", "category": "negative", "text": "(1,200) INR", "expect": {"low": "-1200", "high": "-1200", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "negative-012", "category": "negative", "text": "(₹5.2 Cr)", "expect": {"low": "-52000000", "high": "-52000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "negative-013", "category": "negative", "text": "₹(5.2) Cr", "expect": {"low": "-52000000", "high": "-52000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "negative-014", "category": "negative", "text": "(5.2 crore)", "expect": {"low": "-52000000", "high": "-52000000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "negative-015", "category": "negative", "text": "(5.2) crore", "expect": {"low": "-52000000", "high": "-52000000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "negative-016", "category": "negative", "text": "($2.5m)", "expect": {"low": "-2500000", "high": "-2500000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "negative-017", "category": "negative", "text": "$(2.5)m", "expect": {"low": "-2500000", "high": "-2500000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "negative-018", "category": "negative", "text": "(80 lakh)", "expect": {"low": "-8000000", "high": "-8000000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "negative-019", "category": "negative", "text": "-1,200", "expect": {"low": "-1200", "high": "-1200", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "negative-020", "category": "negative", "text": "- 1,200", "expect": {"low": "-1200", "high": "-1200", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "negative-021", "category": "negative", "text": "−1,200", "expect": {"low": "-1200", "high": "-1200", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "negative-022", "category": "negative", "text": "–1,200", "expect": {"low": "-1200", "high": "-1200", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "negative-023", "category": "negative", "text": "-₹1,200", "expect": {"low": "-1200", "high": "-1200", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "negative-024", "category": "negative", "text": "₹-1,200", "expect": {"low": "-1200", "high": "-1200", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "negative-025", "category": "negative", "text": "- ₹1,200", "expect": {"low": "-1200", "high": "-1200", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "negative-026", "category": "negative", "text": "-₹5.2 Cr", "expect": {"low": "-52000000", "high": "-52000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "negative-027", "category": "negative", "text": "-$2.5M", "expect": {"low": "-2500000", "high": "-2500000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "negative-028", "category": "negative", "text": "-US$2.5M", "expect": {"low": "-2500000", "high": "-2500000", "kind": "amount", "currency": "USD", "currency_open": false, "approximate": false}}
+{"id": "negative-029", "category": "negative", "text": "-0.5", "expect": {"low": "-0.5", "high": "-0.5", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "negative-030", "category": "negative", "text": "+1,200", "expect": {"low": "1200", "high": "1200", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "negative-031", "category": "negative", "text": "+₹1,200", "expect": {"low": "1200", "high": "1200", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "negative-032", "category": "negative", "text": "(12.5%)", "expect": {"low": "-12.5", "high": "-12.5", "kind": "percent", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "negative-033", "category": "negative", "text": "-12.5%", "expect": {"low": "-12.5", "high": "-12.5", "kind": "percent", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "negative-034", "category": "negative", "text": "-25 bps", "expect": {"low": "-0.25", "high": "-0.25", "kind": "percent", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "negative-035", "category": "negative", "text": "(9,874.30)", "expect": {"low": "-9874.3", "high": "-9874.3", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "negative-036", "category": "negative", "text": "-(1,200)", "expect": null}
+{"id": "negative-037", "category": "negative", "text": "(1,200", "expect": null}
+{"id": "negative-038", "category": "negative", "text": "1,200)", "expect": null}
+{"id": "negative-039", "category": "negative", "text": "(-1,200)", "expect": null}
+{"id": "negative-040", "category": "negative", "text": "--1,200", "expect": null}
+{"id": "negative-041", "category": "negative", "text": "((1,200))", "expect": null}
+{"id": "approximate-001", "category": "approximate", "text": "~5 Cr", "expect": {"low": "50000000", "high": "50000000", "kind": "amount", "currency": null, "currency_open": false, "approximate": true}}
+{"id": "approximate-002", "category": "approximate", "text": "~ 5 Cr", "expect": {"low": "50000000", "high": "50000000", "kind": "amount", "currency": null, "currency_open": false, "approximate": true}}
+{"id": "approximate-003", "category": "approximate", "text": "~₹5 Cr", "expect": {"low": "50000000", "high": "50000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": true}}
+{"id": "approximate-004", "category": "approximate", "text": "₹~5 Cr", "expect": {"low": "50000000", "high": "50000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": true}}
+{"id": "approximate-005", "category": "approximate", "text": "≈₹5 Cr", "expect": {"low": "50000000", "high": "50000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": true}}
+{"id": "approximate-006", "category": "approximate", "text": "approx 5 Cr", "expect": {"low": "50000000", "high": "50000000", "kind": "amount", "currency": null, "currency_open": false, "approximate": true}}
+{"id": "approximate-007", "category": "approximate", "text": "approx. 5 Cr", "expect": {"low": "50000000", "high": "50000000", "kind": "amount", "currency": null, "currency_open": false, "approximate": true}}
+{"id": "approximate-008", "category": "approximate", "text": "approx. ₹5 Cr", "expect": {"low": "50000000", "high": "50000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": true}}
+{"id": "approximate-009", "category": "approximate", "text": "Approx ₹5 Cr", "expect": {"low": "50000000", "high": "50000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": true}}
+{"id": "approximate-010", "category": "approximate", "text": "approximately ₹5 crore", "expect": {"low": "50000000", "high": "50000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": true}}
+{"id": "approximate-011", "category": "approximate", "text": "around ₹5 crore", "expect": {"low": "50000000", "high": "50000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": true}}
+{"id": "approximate-012", "category": "approximate", "text": "Around 50k", "expect": {"low": "50000", "high": "50000", "kind": "amount", "currency": null, "currency_open": false, "approximate": true}}
+{"id": "approximate-013", "category": "approximate", "text": "about $2.5 million", "expect": {"low": "2500000", "high": "2500000", "kind": "amount", "currency": null, "currency_open": true, "approximate": true}}
+{"id": "approximate-014", "category": "approximate", "text": "roughly 80 lakh", "expect": {"low": "8000000", "high": "8000000", "kind": "amount", "currency": null, "currency_open": false, "approximate": true}}
+{"id": "approximate-015", "category": "approximate", "text": "nearly ₹1 lakh crore", "expect": {"low": "1000000000000", "high": "1000000000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": true}}
+{"id": "approximate-016", "category": "approximate", "text": "circa £2m", "expect": {"low": "2000000", "high": "2000000", "kind": "amount", "currency": "GBP", "currency_open": false, "approximate": true}}
+{"id": "approximate-017", "category": "approximate", "text": "₹5 Cr approx", "expect": {"low": "50000000", "high": "50000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": true}}
+{"id": "approximate-018", "category": "approximate", "text": "₹5 Cr approx.", "expect": {"low": "50000000", "high": "50000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": true}}
+{"id": "approximate-019", "category": "approximate", "text": "₹5 Cr (approx)", "expect": {"low": "50000000", "high": "50000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": true}}
+{"id": "approximate-020", "category": "approximate", "text": "₹5 Cr (approx.)", "expect": {"low": "50000000", "high": "50000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": true}}
+{"id": "approximate-021", "category": "approximate", "text": "~12%", "expect": {"low": "12", "high": "12", "kind": "percent", "currency": null, "currency_open": false, "approximate": true}}
+{"id": "approximate-022", "category": "approximate", "text": "about 50 bps", "expect": {"low": "0.5", "high": "0.5", "kind": "percent", "currency": null, "currency_open": false, "approximate": true}}
+{"id": "approximate-023", "category": "approximate", "text": "~50-60k", "expect": {"low": "50000", "high": "60000", "kind": "amount", "currency": null, "currency_open": false, "approximate": true}}
+{"id": "approximate-024", "category": "approximate", "text": "around ₹5-6 lakh", "expect": {"low": "500000", "high": "600000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": true}}
+{"id": "approximate-025", "category": "approximate", "text": "~1,00,000", "expect": {"low": "100000", "high": "100000", "kind": "amount", "currency": null, "currency_open": false, "approximate": true}}
+{"id": "approximate-026", "category": "approximate", "text": "over ₹5 Cr", "expect": null}
+{"id": "approximate-027", "category": "approximate", "text": "more than ₹5 Cr", "expect": null}
+{"id": "approximate-028", "category": "approximate", "text": "up to ₹5 Cr", "expect": null}
+{"id": "approximate-029", "category": "approximate", "text": "under 50k", "expect": null}
+{"id": "approximate-030", "category": "approximate", "text": "below ₹10 lakh", "expect": null}
+{"id": "approximate-031", "category": "approximate", "text": "at least $5M", "expect": null}
+{"id": "approximate-032", "category": "approximate", "text": "above ₹10 lakh", "expect": null}
+{"id": "approximate-033", "category": "approximate", "text": "₹5 Cr+", "expect": null}
+{"id": "approximate-034", "category": "approximate", "text": "50k+", "expect": null}
+{"id": "approximate-035", "category": "approximate", "text": ">₹5 Cr", "expect": null}
+{"id": "approximate-036", "category": "approximate", "text": "<5%", "expect": null}
+{"id": "approximate-037", "category": "approximate", "text": "less than 5%", "expect": null}
+{"id": "range-001", "category": "range", "text": "50-60k", "expect": {"low": "50000", "high": "60000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "range-002", "category": "range", "text": "50–60k", "expect": {"low": "50000", "high": "60000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "range-003", "category": "range", "text": "50—60k", "expect": {"low": "50000", "high": "60000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "range-004", "category": "range", "text": "50 - 60k", "expect": {"low": "50000", "high": "60000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "range-005", "category": "range", "text": "50 to 60k", "expect": {"low": "50000", "high": "60000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "range-006", "category": "range", "text": "50k-60k", "expect": {"low": "50000", "high": "60000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "range-007", "category": "range", "text": "50k to 60k", "expect": {"low": "50000", "high": "60000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "range-008", "category": "range", "text": "₹50-60k", "expect": {"low": "50000", "high": "60000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "range-009", "category": "range", "text": "₹50k-₹60k", "expect": {"low": "50000", "high": "60000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "range-010", "category": "range", "text": "5-10 lakh", "expect": {"low": "500000", "high": "1000000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "range-011", "category": "range", "text": "₹5-10 lakh", "expect": {"low": "500000", "high": "1000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "range-012", "category": "range", "text": "₹5 - ₹10 lakh", "expect": {"low": "500000", "high": "1000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "range-013", "category": "range", "text": "₹5 lakh - ₹10 lakh", "expect": {"low": "500000", "high": "1000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "range-014", "category": "range", "text": "₹5 lakh to 10 lakh", "expect": {"low": "500000", "high": "1000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "range-015", "category": "range", "text": "5 to 10 lakhs INR", "expect": {"low": "500000", "high": "1000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "range-016", "category": "range", "text": "between ₹5 lakh and ₹10 lakh", "expect": {"low": "500000", "high": "1000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "range-017", "category": "range", "text": "between 5 and 10 lakh", "expect": {"low": "500000", "high": "1000000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "range-018", "category": "range", "text": "from ₹5 lakh to ₹10 lakh", "expect": {"low": "500000", "high": "1000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "range-019", "category": "range", "text": "₹1.5-2 Cr", "expect": {"low": "15000000", "high": "20000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "range-020", "category": "range", "text": "1.5–2.5 crore", "expect": {"low": "15000000", "high": "25000000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "range-021", "category": "range", "text": "90 lakh - 1.2 Cr", "expect": {"low": "9000000", "high": "12000000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "range-022", "category": "range", "text": "₹90 lakh to ₹1.2 crore", "expect": {"low": "9000000", "high": "12000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "range-023", "category": "range", "text": "₹50,000 - 1 lakh", "expect": {"low": "50000", "high": "100000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "range-024", "category": "range", "text": "₹50,000 to ₹1 lakh", "expect": {"low": "50000", "high": "100000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "range-025", "category": "range", "text": "$10-15 million", "expect": {"low": "10000000", "high": "15000000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "range-026", "category": "range", "text": "$10m-$15m", "expect": {"low": "10000000", "high": "15000000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "range-027", "category": "range", "text": "US$10-15 mn", "expect": {"low": "10000000", "high": "15000000", "kind": "amount", "currency": "USD", "currency_open": false, "approximate": false}}
+{"id": "range-028", "category": "range", "text": "€1.5-2bn", "expect": {"low": "1500000000", "high": "2000000000", "kind": "amount", "currency": "EUR", "currency_open": false, "approximate": false}}
+{"id": "range-029", "category": "range", "text": "1,000-2,000", "expect": {"low": "1000", "high": "2000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "range-030", "category": "range", "text": "₹1,000 - ₹2,000", "expect": {"low": "1000", "high": "2000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "range-031", "category": "range", "text": "₹1,00,000 - ₹2,00,000", "expect": {"low": "100000", "high": "200000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "range-032", "category": "range", "text": "10-12%", "expect": {"low": "10", "high": "12", "kind": "percent", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "range-033", "category": "range", "text": "10% - 12%", "expect": {"low": "10", "high": "12", "kind": "percent", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "range-034", "category": "range", "text": "10 to 12 percent", "expect": {"low": "10", "high": "12", "kind": "percent", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "range-035", "category": "range", "text": "25-50 bps", "expect": {"low": "0.25", "high": "0.5", "kind": "percent", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "range-036", "category": "range", "text": "500k-1M", "expect": {"low": "500000", "high": "1000000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "range-037", "category": "range", "text": "900k to 1.2 million", "expect": {"low": "900000", "high": "1200000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "range-038", "category": "range", "text": "$1,500-2,500", "expect": {"low": "1500", "high": "2500", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "range-039", "category": "range", "text": "₹1,000-2,000 Cr", "expect": {"low": "10000000000", "high": "20000000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "range-040", "category": "range", "text": "90-1.2 Cr", "expect": null}
+{"id": "range-041", "category": "range", "text": "60k-50k", "expect": null}
+{"id": "range-042", "category": "range", "text": "60-50k", "expect": null}
+{"id": "range-043", "category": "range", "text": "₹5 lakh - $10 lakh", "expect": null}
+{"id": "range-044", "category": "range", "text": "5% - 10 lakh", "expect": null}
+{"id": "range-045", "category": "range", "text": "2019-2020", "expect": null}
+{"id": "range-046", "category": "range", "text": "2024-25", "expect": null}
+{"id": "range-047", "category": "range", "text": "12-05-2024", "expect": null}
+{"id": "range-048", "category": "range", "text": "5-10-15", "expect": null}
+{"id": "range-049", "category": "range", "text": "5 lakh - 10", "expect": null}
+{"id": "range-050", "category": "range", "text": "₹10 lakh to ₹5 lakh", "expect": null}
+{"id": "percent-001", "category": "percent", "text": "12.5%", "expect": {"low": "12.5", "high": "12.5", "kind": "percent", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "percent-002", "category": "percent", "text": "12.5 %", "expect": {"low": "12.5", "high": "12.5", "kind": "percent", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "percent-003", "category": "percent", "text": "12.50%", "expect": {"low": "12.5", "high": "12.5", "kind": "percent", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "percent-004", "category": "percent", "text": "12.5 percent", "expect": {"low": "12.5", "high": "12.5", "kind": "percent", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "percent-005", "category": "percent", "text": "12.5 per cent", "expect": {"low": "12.5", "high": "12.5", "kind": "percent", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "percent-006", "category": "percent", "text": "12.5 pct", "expect": {"low": "12.5", "high": "12.5", "kind": "percent", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "percent-007", "category": "percent", "text": "0%", "expect": {"low": "0", "high": "0", "kind": "percent", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "percent-008", "category": "percent", "text": "100%", "expect": {"low": "100", "high": "100", "kind": "percent", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "percent-009", "category": "percent", "text": "0.05%", "expect": {"low": "0.05", "high": "0.05", "kind": "percent", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "percent-010", "category": "percent", "text": "1,250%", "expect": {"low": "1250", "high": "1250", "kind": "percent", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "percent-011", "category": "percent", "text": "1.234%", "expect": {"low": "1.234", "high": "1.234", "kind": "percent", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "percent-012", "category": "percent", "text": "25 bps", "expect": {"low": "0.25", "high": "0.25", "kind": "percent", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "percent-013", "category": "percent", "text": "25bps", "expect": {"low": "0.25", "high": "0.25", "kind": "percent", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "percent-014", "category": "percent", "text": "25 BPS", "expect": {"low": "0.25", "high": "0.25", "kind": "percent", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "percent-015", "category": "percent", "text": "1 bp", "expect": {"low": "0.01", "high": "0.01", "kind": "percent", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "percent-016", "category": "percent", "text": "150 basis points", "expect": {"low": "1.5", "high": "1.5", "kind": "percent", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "percent-017", "category": "percent", "text": "12.5 bps", "expect": {"low": "0.125", "high": "0.125", "kind": "percent", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "percent-018", "category": "percent", "text": "1,250 bps", "expect": {"low": "12.5", "high": "12.5", "kind": "percent", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "percent-019", "category": "percent", "text": "+25 bps", "expect": {"low": "0.25", "high": "0.25", "kind": "percent", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "percent-020", "category": "percent", "text": "₹12%", "expect": null}
+{"id": "percent-021", "category": "percent", "text": "12% crore", "expect": null}
+{"id": "percent-022", "category": "percent", "text": "$5%", "expect": null}
+{"id": "percent-023", "category": "percent", "text": "5 lakh %", "expect": null}
+{"id": "percent-024", "category": "percent", "text": "12%%", "expect": null}
+{"id": "unclear-001", "category": "unclear", "text": "5L", "expect": null}
+{"id": "unclear-002", "category": "unclear", "text": "5 L", "expect": null}
+{"id": "unclear-003", "category": "unclear", "text": "5l", "expect": null}
+{"id": "unclear-004", "category": "unclear", "text": "80L", "expect": null}
+{"id": "unclear-005", "category": "unclear", "text": "5m", "expect": null}
+{"id": "unclear-006", "category": "unclear", "text": "5 m", "expect": null}
+{"id": "unclear-007", "category": "unclear", "text": "5T", "expect": null}
+{"id": "unclear-008", "category": "unclear", "text": "5 t", "expect": null}
+{"id": "unclear-009", "category": "unclear", "text": "5b", "expect": null}
+{"id": "unclear-010", "category": "unclear", "text": "5mm", "expect": null}
+{"id": "unclear-011", "category": "unclear", "text": "2.5 mm", "expect": null}
+{"id": "unclear-012", "category": "unclear", "text": "1.234", "expect": null}
+{"id": "unclear-013", "category": "unclear", "text": "12.345", "expect": null}
+{"id": "unclear-014", "category": "unclear", "text": "123.456", "expect": null}
+{"id": "unclear-015", "category": "unclear", "text": "$1.234", "expect": null}
+{"id": "unclear-016", "category": "unclear", "text": "€1.234", "expect": null}
+{"id": "unclear-017", "category": "unclear", "text": "1.234 €", "expect": null}
+{"id": "unclear-018", "category": "unclear", "text": "USD 1.234", "expect": null}
+{"id": "unclear-019", "category": "unclear", "text": "EUR 12.345", "expect": null}
+{"id": "unclear-020", "category": "unclear", "text": "12,50", "expect": null}
+{"id": "unclear-021", "category": "unclear", "text": "€12,50", "expect": null}
+{"id": "unclear-022", "category": "unclear", "text": "1,5", "expect": null}
+{"id": "unclear-023", "category": "unclear", "text": "0,75", "expect": null}
+{"id": "unclear-024", "category": "unclear", "text": "1,23,456.00 Cr", "expect": null}
+{"id": "unclear-025", "category": "unclear", "text": "₹1,23,456.00 Cr", "expect": null}
+{"id": "unclear-026", "category": "unclear", "text": "₹48,213.60 Cr", "expect": null}
+{"id": "unclear-027", "category": "unclear", "text": "75,000.00 Cr", "expect": null}
+{"id": "unclear-028", "category": "unclear", "text": "1,234.50 CR", "expect": null}
+{"id": "unclear-029", "category": "unclear", "text": "₹1.234", "expect": {"low": "1.234", "high": "1.234", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "unclear-030", "category": "unclear", "text": "£1.234", "expect": {"low": "1.234", "high": "1.234", "kind": "amount", "currency": "GBP", "currency_open": false, "approximate": false}}
+{"id": "not-an-amount-001", "category": "not-an-amount", "text": "", "expect": null}
+{"id": "not-an-amount-002", "category": "not-an-amount", "text": "abc", "expect": null}
+{"id": "not-an-amount-003", "category": "not-an-amount", "text": "nil", "expect": null}
+{"id": "not-an-amount-004", "category": "not-an-amount", "text": "N/A", "expect": null}
+{"id": "not-an-amount-005", "category": "not-an-amount", "text": "-", "expect": null}
+{"id": "not-an-amount-006", "category": "not-an-amount", "text": "₹", "expect": null}
+{"id": "not-an-amount-007", "category": "not-an-amount", "text": "crore", "expect": null}
+{"id": "not-an-amount-008", "category": "not-an-amount", "text": "Cr", "expect": null}
+{"id": "not-an-amount-009", "category": "not-an-amount", "text": "%", "expect": null}
+{"id": "not-an-amount-010", "category": "not-an-amount", "text": "lakh crore", "expect": null}
+{"id": "not-an-amount-011", "category": "not-an-amount", "text": "1,0000", "expect": null}
+{"id": "not-an-amount-012", "category": "not-an-amount", "text": "1,000,00", "expect": null}
+{"id": "not-an-amount-013", "category": "not-an-amount", "text": "12,34,56", "expect": null}
+{"id": "not-an-amount-014", "category": "not-an-amount", "text": ",100", "expect": null}
+{"id": "not-an-amount-015", "category": "not-an-amount", "text": "100,", "expect": null}
+{"id": "not-an-amount-016", "category": "not-an-amount", "text": "1,,000", "expect": null}
+{"id": "not-an-amount-017", "category": "not-an-amount", "text": "1.2.3", "expect": null}
+{"id": "not-an-amount-018", "category": "not-an-amount", "text": "1.23.456", "expect": null}
+{"id": "not-an-amount-019", "category": "not-an-amount", "text": "1..5", "expect": null}
+{"id": "not-an-amount-020", "category": "not-an-amount", "text": "1,23.456", "expect": null}
+{"id": "not-an-amount-021", "category": "not-an-amount", "text": "10,0,000", "expect": null}
+{"id": "not-an-amount-022", "category": "not-an-amount", "text": "0,123", "expect": null}
+{"id": "not-an-amount-023", "category": "not-an-amount", "text": "500 Dr", "expect": null}
+{"id": "not-an-amount-024", "category": "not-an-amount", "text": "1,23,456.00 Dr", "expect": null}
+{"id": "not-an-amount-025", "category": "not-an-amount", "text": "₹500 debit", "expect": null}
+{"id": "not-an-amount-026", "category": "not-an-amount", "text": "Cr 500", "expect": null}
+{"id": "not-an-amount-027", "category": "not-an-amount", "text": "5 kg", "expect": null}
+{"id": "not-an-amount-028", "category": "not-an-amount", "text": "5 km", "expect": null}
+{"id": "not-an-amount-029", "category": "not-an-amount", "text": "10 litres", "expect": null}
+{"id": "not-an-amount-030", "category": "not-an-amount", "text": "5 lakh units", "expect": null}
+{"id": "not-an-amount-031", "category": "not-an-amount", "text": "100 shares", "expect": null}
+{"id": "not-an-amount-032", "category": "not-an-amount", "text": "5 10", "expect": null}
+{"id": "not-an-amount-033", "category": "not-an-amount", "text": "₹5 lakh ₹10 lakh", "expect": null}
+{"id": "not-an-amount-034", "category": "not-an-amount", "text": "₹100 and $200", "expect": null}
+{"id": "not-an-amount-035", "category": "not-an-amount", "text": "1 234 567", "expect": null}
+{"id": "not-an-amount-036", "category": "not-an-amount", "text": "12 May 2024", "expect": null}
+{"id": "not-an-amount-037", "category": "not-an-amount", "text": "FY25", "expect": null}
+{"id": "not-an-amount-038", "category": "not-an-amount", "text": "Q1", "expect": null}
+{"id": "not-an-amount-039", "category": "not-an-amount", "text": "2024/25", "expect": null}
+{"id": "not-an-amount-040", "category": "not-an-amount", "text": "10:30", "expect": null}
+{"id": "not-an-amount-041", "category": "not-an-amount", "text": "1e5", "expect": null}
+{"id": "not-an-amount-042", "category": "not-an-amount", "text": "1.5e6", "expect": null}
+{"id": "not-an-amount-043", "category": "not-an-amount", "text": "५ लाख", "expect": null}
+{"id": "not-an-amount-044", "category": "not-an-amount", "text": "₹५००", "expect": null}
+{"id": "not-an-amount-045", "category": "not-an-amount", "text": "١٢٣", "expect": null}
+{"id": "not-an-amount-046", "category": "not-an-amount", "text": "5²", "expect": null}
+{"id": "not-an-amount-047", "category": "not-an-amount", "text": "½ crore", "expect": null}
+{"id": "not-an-amount-048", "category": "not-an-amount", "text": "5 lakh p.a.", "expect": null}
+{"id": "not-an-amount-049", "category": "not-an-amount", "text": "₹500/kg", "expect": null}
+{"id": "not-an-amount-050", "category": "not-an-amount", "text": "₹5 lakh per month", "expect": null}
+{"id": "not-an-amount-051", "category": "not-an-amount", "text": "#5", "expect": null}
+{"id": "not-an-amount-052", "category": "not-an-amount", "text": "5*", "expect": null}
+{"id": "not-an-amount-053", "category": "not-an-amount", "text": "five crore", "expect": null}
+{"id": "not-an-amount-054", "category": "not-an-amount", "text": "5 cores", "expect": null}
+{"id": "not-an-amount-055", "category": "not-an-amount", "text": "5 crorepati", "expect": null}
+{"id": "not-an-amount-056", "category": "not-an-amount", "text": "₹₹500", "expect": null}
+{"id": "not-an-amount-057", "category": "not-an-amount", "text": "infinity", "expect": null}
+{"id": "not-an-amount-058", "category": "not-an-amount", "text": "NaN", "expect": null}
+{"id": "default-currency-001", "category": "default-currency", "default_currency": "USD", "text": "$100", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": "USD", "currency_open": false, "approximate": false}}
+{"id": "default-currency-002", "category": "default-currency", "default_currency": "SGD", "text": "$100", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": "SGD", "currency_open": false, "approximate": false}}
+{"id": "default-currency-003", "category": "default-currency", "default_currency": "AUD", "text": "$2.5m", "expect": {"low": "2500000", "high": "2500000", "kind": "amount", "currency": "AUD", "currency_open": false, "approximate": false}}
+{"id": "default-currency-004", "category": "default-currency", "default_currency": "INR", "text": "Rs 5 lakh", "expect": {"low": "500000", "high": "500000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "default-currency-005", "category": "default-currency", "default_currency": "PKR", "text": "Rs 5 lakh", "expect": {"low": "500000", "high": "500000", "kind": "amount", "currency": "PKR", "currency_open": false, "approximate": false}}
+{"id": "default-currency-006", "category": "default-currency", "default_currency": "INR", "text": "5 lakh", "expect": {"low": "500000", "high": "500000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "default-currency-007", "category": "default-currency", "default_currency": "INR", "text": "1,00,000", "expect": {"low": "100000", "high": "100000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "default-currency-008", "category": "default-currency", "default_currency": "INR", "text": "₹100", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "default-currency-009", "category": "default-currency", "default_currency": "USD", "text": "₹100", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "default-currency-010", "category": "default-currency", "default_currency": "INR", "text": "$100", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "default-currency-011", "category": "default-currency", "default_currency": "USD", "text": "€100", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": "EUR", "currency_open": false, "approximate": false}}
+{"id": "default-currency-012", "category": "default-currency", "default_currency": "USD", "text": "12%", "expect": {"low": "12", "high": "12", "kind": "percent", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "default-currency-013", "category": "default-currency", "default_currency": "INR", "text": "5L", "expect": {"low": "500000", "high": "500000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "default-currency-014", "category": "default-currency", "default_currency": "USD", "text": "5m", "expect": {"low": "5000000", "high": "5000000", "kind": "amount", "currency": "USD", "currency_open": false, "approximate": false}}
+{"id": "default-currency-015", "category": "default-currency", "default_currency": "INR", "text": "1,23,456.00 Cr", "expect": null}
+{"id": "default-currency-016", "category": "default-currency", "default_currency": "USD", "text": "$50-60k", "expect": {"low": "50000", "high": "60000", "kind": "amount", "currency": "USD", "currency_open": false, "approximate": false}}
+{"id": "header-001", "category": "header", "header": "(₹ in crore)", "text": "5.2", "expect": {"low": "52000000", "high": "52000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-002", "category": "header", "header": "(₹ in crores)", "text": "5.2", "expect": {"low": "52000000", "high": "52000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-003", "category": "header", "header": "₹ in crore", "text": "48,213.60", "expect": {"low": "482136000000", "high": "482136000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-004", "category": "header", "header": "Revenue (₹ in crore)", "text": "48,213.60", "expect": {"low": "482136000000", "high": "482136000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-005", "category": "header", "header": "Revenue (₹ crore)", "text": "48,213.60", "expect": {"low": "482136000000", "high": "482136000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-006", "category": "header", "header": "Revenue (₹ Cr)", "text": "48,213.60", "expect": {"low": "482136000000", "high": "482136000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-007", "category": "header", "header": "Revenue (₹ Cr.)", "text": "5.2", "expect": {"low": "52000000", "high": "52000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-008", "category": "header", "header": "Revenue (Rs. Cr)", "text": "5.2", "expect": {"low": "52000000", "high": "52000000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "header-009", "category": "header", "header": "Revenue (INR Cr)", "text": "5.2", "expect": {"low": "52000000", "high": "52000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-010", "category": "header", "header": "Revenue ₹ Cr", "text": "5.2", "expect": {"low": "52000000", "high": "52000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-011", "category": "header", "header": "Revenue in ₹ crore", "text": "5.2", "expect": {"low": "52000000", "high": "52000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-012", "category": "header", "header": "Revenue (in ₹ Cr)", "text": "5.2", "expect": {"low": "52000000", "high": "52000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-013", "category": "header", "header": "(in crore)", "text": "5.2", "expect": {"low": "52000000", "high": "52000000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "header-014", "category": "header", "header": "(In Crores)", "text": "5.2", "expect": {"low": "52000000", "high": "52000000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "header-015", "category": "header", "header": "(₹ in lakhs)", "text": "1,234.56", "expect": {"low": "123456000", "high": "123456000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-016", "category": "header", "header": "(₹ in lakh)", "text": "(1,340.20)", "expect": {"low": "-134020000", "high": "-134020000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-017", "category": "header", "header": "(₹ in Lacs)", "text": "45", "expect": {"low": "4500000", "high": "4500000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-018", "category": "header", "header": "(Rs. in Lakhs)", "text": "45", "expect": {"low": "4500000", "high": "4500000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "header-019", "category": "header", "header": "(Rs in lacs)", "text": "45", "expect": {"low": "4500000", "high": "4500000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "header-020", "category": "header", "header": "(Rupees in lakhs)", "text": "45", "expect": {"low": "4500000", "high": "4500000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "header-021", "category": "header", "header": "(Indian Rupees in lakhs)", "text": "45", "expect": {"low": "4500000", "high": "4500000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-022", "category": "header", "header": "(INR lakhs)", "text": "45", "expect": {"low": "4500000", "high": "4500000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-023", "category": "header", "header": "(INR in lakhs)", "text": "45", "expect": {"low": "4500000", "high": "4500000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-024", "category": "header", "header": "(₹ L)", "text": "45", "expect": {"low": "4500000", "high": "4500000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-025", "category": "header", "header": "(₹ in L)", "text": "45", "expect": {"low": "4500000", "high": "4500000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-026", "category": "header", "header": "(Amount in ₹ lakhs)", "text": "45", "expect": {"low": "4500000", "high": "4500000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-027", "category": "header", "header": "All amounts in ₹ lakhs", "text": "45", "expect": {"low": "4500000", "high": "4500000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-028", "category": "header", "header": "All amounts are in ₹ lakhs unless otherwise stated", "text": "45", "expect": {"low": "4500000", "high": "4500000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-029", "category": "header", "header": "All figures in INR crore, unless stated otherwise", "text": "5.2", "expect": {"low": "52000000", "high": "52000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-030", "category": "header", "header": "(₹ in lakh crore)", "text": "1.5", "expect": {"low": "1500000000000", "high": "1500000000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-031", "category": "header", "header": "(₹ lakh crore)", "text": "1.5", "expect": {"low": "1500000000000", "high": "1500000000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-032", "category": "header", "header": "(₹ in thousand crore)", "text": "3", "expect": {"low": "30000000000", "high": "30000000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-033", "category": "header", "header": "Rs. '000", "text": "612.45", "expect": {"low": "612450", "high": "612450", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "header-034", "category": "header", "header": "Rs '000", "text": "612", "expect": {"low": "612000", "high": "612000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "header-035", "category": "header", "header": "₹ '000", "text": "612", "expect": {"low": "612000", "high": "612000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-036", "category": "header", "header": "(₹ in '000)", "text": "612", "expect": {"low": "612000", "high": "612000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-037", "category": "header", "header": "(₹ in 000s)", "text": "612", "expect": {"low": "612000", "high": "612000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-038", "category": "header", "header": "(in '000s)", "text": "612", "expect": {"low": "612000", "high": "612000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "header-039", "category": "header", "header": "('000)", "text": "612", "expect": {"low": "612000", "high": "612000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "header-040", "category": "header", "header": "$'000", "text": "612", "expect": {"low": "612000", "high": "612000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "header-041", "category": "header", "header": "$000", "text": "612", "expect": {"low": "612000", "high": "612000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "header-042", "category": "header", "header": "$000s", "text": "612", "expect": {"low": "612000", "high": "612000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "header-043", "category": "header", "header": "US$'000", "text": "612", "expect": {"low": "612000", "high": "612000", "kind": "amount", "currency": "USD", "currency_open": false, "approximate": false}}
+{"id": "header-044", "category": "header", "header": "£'000", "text": "612", "expect": {"low": "612000", "high": "612000", "kind": "amount", "currency": "GBP", "currency_open": false, "approximate": false}}
+{"id": "header-045", "category": "header", "header": "£000", "text": "612", "expect": {"low": "612000", "high": "612000", "kind": "amount", "currency": "GBP", "currency_open": false, "approximate": false}}
+{"id": "header-046", "category": "header", "header": "USD '000", "text": "612", "expect": {"low": "612000", "high": "612000", "kind": "amount", "currency": "USD", "currency_open": false, "approximate": false}}
+{"id": "header-047", "category": "header", "header": "A$'000", "text": "612", "expect": {"low": "612000", "high": "612000", "kind": "amount", "currency": "AUD", "currency_open": false, "approximate": false}}
+{"id": "header-048", "category": "header", "header": "€ ’000", "text": "612", "expect": {"low": "612000", "high": "612000", "kind": "amount", "currency": "EUR", "currency_open": false, "approximate": false}}
+{"id": "header-049", "category": "header", "header": "in thousands", "text": "18,402", "expect": {"low": "18402000", "high": "18402000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "header-050", "category": "header", "header": "(in thousands)", "text": "18,402", "expect": {"low": "18402000", "high": "18402000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "header-051", "category": "header", "header": "($ in thousands)", "text": "18,402", "expect": {"low": "18402000", "high": "18402000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "header-052", "category": "header", "header": "(In thousands of U.S. dollars)", "text": "18,402", "expect": {"low": "18402000", "high": "18402000", "kind": "amount", "currency": "USD", "currency_open": false, "approximate": false}}
+{"id": "header-053", "category": "header", "header": "(in thousands of US dollars)", "text": "18,402", "expect": {"low": "18402000", "high": "18402000", "kind": "amount", "currency": "USD", "currency_open": false, "approximate": false}}
+{"id": "header-054", "category": "header", "header": "(Dollars in thousands)", "text": "18,402", "expect": {"low": "18402000", "high": "18402000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "header-055", "category": "header", "header": "(Amounts in thousands)", "text": "$ 18,402", "expect": {"low": "18402000", "high": "18402000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "header-056", "category": "header", "header": "(expressed in thousands of Canadian dollars)", "text": "18,402", "expect": {"low": "18402000", "high": "18402000", "kind": "amount", "currency": "CAD", "currency_open": false, "approximate": false}}
+{"id": "header-057", "category": "header", "header": "figures in millions", "text": "18,402", "expect": {"low": "18402000000", "high": "18402000000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "header-058", "category": "header", "header": "Figures in millions", "text": "2,871", "expect": {"low": "2871000000", "high": "2871000000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "header-059", "category": "header", "header": "(in millions)", "text": "2,871", "expect": {"low": "2871000000", "high": "2871000000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "header-060", "category": "header", "header": "(In millions)", "text": "$ 2,871", "expect": {"low": "2871000000", "high": "2871000000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "header-061", "category": "header", "header": "($ in millions)", "text": "2,871", "expect": {"low": "2871000000", "high": "2871000000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "header-062", "category": "header", "header": "($ millions)", "text": "2,871", "expect": {"low": "2871000000", "high": "2871000000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "header-063", "category": "header", "header": "($ million)", "text": "2,871", "expect": {"low": "2871000000", "high": "2871000000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "header-064", "category": "header", "header": "($M)", "text": "2,871", "expect": {"low": "2871000000", "high": "2871000000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "header-065", "category": "header", "header": "($m)", "text": "2,871", "expect": {"low": "2871000000", "high": "2871000000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "header-066", "category": "header", "header": "($mm)", "text": "2,871", "expect": {"low": "2871000000", "high": "2871000000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "header-067", "category": "header", "header": "($ mn)", "text": "2,871", "expect": {"low": "2871000000", "high": "2871000000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "header-068", "category": "header", "header": "USD mn", "text": "2,871", "expect": {"low": "2871000000", "high": "2871000000", "kind": "amount", "currency": "USD", "currency_open": false, "approximate": false}}
+{"id": "header-069", "category": "header", "header": "(USD mn)", "text": "2,871", "expect": {"low": "2871000000", "high": "2871000000", "kind": "amount", "currency": "USD", "currency_open": false, "approximate": false}}
+{"id": "header-070", "category": "header", "header": "(USD millions)", "text": "2,871", "expect": {"low": "2871000000", "high": "2871000000", "kind": "amount", "currency": "USD", "currency_open": false, "approximate": false}}
+{"id": "header-071", "category": "header", "header": "(USDm)", "text": "2,871", "expect": {"low": "2871000000", "high": "2871000000", "kind": "amount", "currency": "USD", "currency_open": false, "approximate": false}}
+{"id": "header-072", "category": "header", "header": "(US$m)", "text": "2,871", "expect": {"low": "2871000000", "high": "2871000000", "kind": "amount", "currency": "USD", "currency_open": false, "approximate": false}}
+{"id": "header-073", "category": "header", "header": "US$ million", "text": "2,871", "expect": {"low": "2871000000", "high": "2871000000", "kind": "amount", "currency": "USD", "currency_open": false, "approximate": false}}
+{"id": "header-074", "category": "header", "header": "£m", "text": "12.5", "expect": {"low": "12500000", "high": "12500000", "kind": "amount", "currency": "GBP", "currency_open": false, "approximate": false}}
+{"id": "header-075", "category": "header", "header": "€m", "text": "12.5", "expect": {"low": "12500000", "high": "12500000", "kind": "amount", "currency": "EUR", "currency_open": false, "approximate": false}}
+{"id": "header-076", "category": "header", "header": "€ million", "text": "12.5", "expect": {"low": "12500000", "high": "12500000", "kind": "amount", "currency": "EUR", "currency_open": false, "approximate": false}}
+{"id": "header-077", "category": "header", "header": "€ in millions", "text": "12.5", "expect": {"low": "12500000", "high": "12500000", "kind": "amount", "currency": "EUR", "currency_open": false, "approximate": false}}
+{"id": "header-078", "category": "header", "header": "in EUR million", "text": "12.5", "expect": {"low": "12500000", "high": "12500000", "kind": "amount", "currency": "EUR", "currency_open": false, "approximate": false}}
+{"id": "header-079", "category": "header", "header": "€bn", "text": "12.5", "expect": {"low": "12500000000", "high": "12500000000", "kind": "amount", "currency": "EUR", "currency_open": false, "approximate": false}}
+{"id": "header-080", "category": "header", "header": "£bn", "text": "12.5", "expect": {"low": "12500000000", "high": "12500000000", "kind": "amount", "currency": "GBP", "currency_open": false, "approximate": false}}
+{"id": "header-081", "category": "header", "header": "($ in billions)", "text": "1.234", "expect": {"low": "1234000000", "high": "1234000000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "header-082", "category": "header", "header": "($B)", "text": "1.2", "expect": {"low": "1200000000", "high": "1200000000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "header-083", "category": "header", "header": "in USD billion", "text": "1.2", "expect": {"low": "1200000000", "high": "1200000000", "kind": "amount", "currency": "USD", "currency_open": false, "approximate": false}}
+{"id": "header-084", "category": "header", "header": "(₹ in million)", "text": "6,318.90", "expect": {"low": "6318900000", "high": "6318900000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-085", "category": "header", "header": "(₹ million)", "text": "6,318.90", "expect": {"low": "6318900000", "high": "6318900000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-086", "category": "header", "header": "(₹ mn)", "text": "6,318.90", "expect": {"low": "6318900000", "high": "6318900000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-087", "category": "header", "header": "(₹ in billion)", "text": "48.2", "expect": {"low": "48200000000", "high": "48200000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-088", "category": "header", "header": "(₹ bn)", "text": "48.2", "expect": {"low": "48200000000", "high": "48200000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-089", "category": "header", "header": "($ in hundreds of thousands)", "text": "17,115", "expect": {"low": "1711500000", "high": "1711500000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "header-090", "category": "header", "header": "₹ in crore", "text": "1.234", "expect": {"low": "12340000", "high": "12340000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-091", "category": "header", "header": "(₹)", "text": "1,234", "expect": {"low": "1234", "high": "1234", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-092", "category": "header", "header": "Amount (₹)", "text": "1,234", "expect": {"low": "1234", "high": "1234", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-093", "category": "header", "header": "Price in USD", "text": "1,234", "expect": {"low": "1234", "high": "1234", "kind": "amount", "currency": "USD", "currency_open": false, "approximate": false}}
+{"id": "header-094", "category": "header", "header": "Revenue", "text": "1,234", "expect": {"low": "1234", "high": "1234", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "header-095", "category": "header", "header": "Revenue", "text": "5.2 Cr", "expect": {"low": "52000000", "high": "52000000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "header-096", "category": "header", "header": "(₹ in crore)", "text": "₹5.2", "expect": {"low": "52000000", "high": "52000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-097", "category": "header", "header": "(₹ in crore)", "text": "Rs 5.2", "expect": {"low": "52000000", "high": "52000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-098", "category": "header", "header": "($ in millions)", "text": "USD 5.2", "expect": {"low": "5200000", "high": "5200000", "kind": "amount", "currency": "USD", "currency_open": false, "approximate": false}}
+{"id": "header-099", "category": "header", "header": "(₹ in crore)", "text": "5-6", "expect": {"low": "50000000", "high": "60000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-100", "category": "header", "header": "(₹ in crore)", "text": "~5", "expect": {"low": "50000000", "high": "50000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": true}}
+{"id": "header-101", "category": "header", "header": "(₹ in crore)", "text": "0", "expect": {"low": "0", "high": "0", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-102", "category": "header", "header": "(₹ in crore)", "text": "-5.2", "expect": {"low": "-52000000", "high": "-52000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-traps-001", "category": "header-traps", "header": "(₹ in crore)", "text": "12.5%", "expect": {"low": "12.5", "high": "12.5", "kind": "percent", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "header-traps-002", "category": "header-traps", "header": "(₹ in crore)", "text": "25 bps", "expect": {"low": "0.25", "high": "0.25", "kind": "percent", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "header-traps-003", "category": "header-traps", "header": "(in millions)", "text": "21.4%", "expect": {"low": "21.4", "high": "21.4", "kind": "percent", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "header-traps-004", "category": "header-traps", "header": "(₹ in crore)", "text": "45 lakh", "expect": {"low": "4500000", "high": "4500000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-traps-005", "category": "header-traps", "header": "(₹ in crore)", "text": "₹45 lakh", "expect": {"low": "4500000", "high": "4500000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-traps-006", "category": "header-traps", "header": "(₹ in crore)", "text": "5.2 crore", "expect": {"low": "52000000", "high": "52000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-traps-007", "category": "header-traps", "header": "(₹ in crore)", "text": "5.2 Cr", "expect": {"low": "52000000", "high": "52000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-traps-008", "category": "header-traps", "header": "(₹ in lakhs)", "text": "5.2 crore", "expect": {"low": "52000000", "high": "52000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-traps-009", "category": "header-traps", "header": "($ in millions)", "text": "2.5 billion", "expect": {"low": "2500000000", "high": "2500000000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "header-traps-010", "category": "header-traps", "header": "($ in millions)", "text": "$750k", "expect": {"low": "750000", "high": "750000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "header-traps-011", "category": "header-traps", "header": "(₹ in crore)", "text": "5L", "expect": {"low": "500000", "high": "500000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-traps-012", "category": "header-traps", "header": "(₹ in crore)", "text": "$5.2", "expect": null}
+{"id": "header-traps-013", "category": "header-traps", "header": "(₹ in crore)", "text": "US$ 5.2 million", "expect": null}
+{"id": "header-traps-014", "category": "header-traps", "header": "(USD mn)", "text": "₹5.2", "expect": null}
+{"id": "header-traps-015", "category": "header-traps", "header": "(USD mn)", "text": "€5.2", "expect": null}
+{"id": "header-traps-016", "category": "header-traps", "header": "($ in millions)", "text": "₹5.2", "expect": null}
+{"id": "header-traps-017", "category": "header-traps", "header": "(₹ in crore)", "text": "nil", "expect": null}
+{"id": "header-traps-018", "category": "header-traps", "header": "(₹ in crore)", "text": "-", "expect": null}
+{"id": "header-traps-019", "category": "header-traps", "header": "(₹ in crore)", "text": "1,0000", "expect": null}
+{"id": "header-traps-020", "category": "header-traps", "header": "(₹ in crore, except per share data)", "label": "Revenue from operations", "text": "48,213.60", "expect": {"low": "482136000000", "high": "482136000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-traps-021", "category": "header-traps", "header": "(₹ in crore, except per share data)", "label": "Earnings per share, basic", "text": "42.18", "expect": {"low": "42.18", "high": "42.18", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-traps-022", "category": "header-traps", "header": "(₹ in crore, except per share data)", "label": "Basic EPS (₹)", "text": "42.18", "expect": {"low": "42.18", "high": "42.18", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-traps-023", "category": "header-traps", "header": "(₹ in crore, except EPS)", "label": "EPS", "text": "42.18", "expect": {"low": "42.18", "high": "42.18", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-traps-024", "category": "header-traps", "header": "(₹ in crore, except per share data)", "label": "Dividend per share", "text": "5.50", "expect": {"low": "5.5", "high": "5.5", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-traps-025", "category": "header-traps", "header": "(₹ in crore, except per share data)", "label": "Dividend per equity share", "text": "5.50", "expect": {"low": "5.5", "high": "5.5", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-traps-026", "category": "header-traps", "header": "(₹ in crore, except per share data)", "label": "Profit after tax", "text": "6,318.90", "expect": {"low": "63189000000", "high": "63189000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-traps-027", "category": "header-traps", "header": "(₹ in crore, except per share data)", "label": "Equity share capital", "text": "1,498.00", "expect": {"low": "14980000000", "high": "14980000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-traps-028", "category": "header-traps", "header": "(in millions, except per share amounts)", "label": "Net sales", "text": "18,402", "expect": {"low": "18402000000", "high": "18402000000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "header-traps-029", "category": "header-traps", "header": "(in millions, except per share amounts)", "label": "Diluted EPS", "text": "$ 4.27", "expect": {"low": "4.27", "high": "4.27", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "header-traps-030", "category": "header-traps", "header": "(in millions, except per share amounts)", "label": "Net income per share - diluted", "text": "4.27", "expect": {"low": "4.27", "high": "4.27", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "header-traps-031", "category": "header-traps", "header": "($ in millions, except per share data)", "label": "Diluted earnings per share", "text": "4.27", "expect": {"low": "4.27", "high": "4.27", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "header-traps-032", "category": "header-traps", "header": "($ in millions, except per-share data)", "label": "Diluted earnings per share", "text": "4.27", "expect": {"low": "4.27", "high": "4.27", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "header-traps-033", "category": "header-traps", "header": "(In thousands, except share and per share data)", "label": "Weighted average shares outstanding", "text": "149,800,000", "expect": {"low": "149800000", "high": "149800000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "header-traps-034", "category": "header-traps", "header": "(In thousands, except share and per share data)", "label": "Net sales", "text": "18,402", "expect": {"low": "18402000", "high": "18402000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "header-traps-035", "category": "header-traps", "header": "(In thousands, except share and per share data)", "label": "Basic earnings per share", "text": "1.05", "expect": {"low": "1.05", "high": "1.05", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "header-traps-036", "category": "header-traps", "header": "(₹ in crore, except percentages)", "label": "Tax rate", "text": "21.4%", "expect": {"low": "21.4", "high": "21.4", "kind": "percent", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "header-traps-037", "category": "header-traps", "header": "($ in millions, excluding per share data)", "label": "Diluted EPS", "text": "4.27", "expect": {"low": "4.27", "high": "4.27", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "header-traps-038", "category": "header-traps", "header": "(₹ in crore)", "label": "Revenue", "text": "5.2", "expect": {"low": "52000000", "high": "52000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-traps-039", "category": "header-traps", "header": "(₹ in crore)", "label": "Earnings per share", "text": "42.18", "expect": null}
+{"id": "header-traps-040", "category": "header-traps", "header": "Revenue grew ₹5 crore", "text": "1,234", "expect": {"low": "1234", "high": "1234", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-traps-041", "category": "header-traps", "header": "Deals above ₹10 lakh", "text": "1,234", "expect": {"low": "1234", "high": "1234", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-traps-042", "category": "header-traps", "header": "Form 10-K (in millions)", "text": "2,871", "expect": {"low": "2871000000", "high": "2871000000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "header-traps-043", "category": "header-traps", "header": "Series B funding (USD mn)", "text": "12", "expect": {"low": "12000000", "high": "12000000", "kind": "amount", "currency": "USD", "currency_open": false, "approximate": false}}
+{"id": "header-traps-044", "category": "header-traps", "header": "Total expenses (B)", "text": "1,234", "expect": {"low": "1234", "high": "1234", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "header-traps-045", "category": "header-traps", "header": "₹ in crore; USD in million", "text": "5.2", "expect": null}
+{"id": "header-traps-046", "category": "header-traps", "header": "Balance (Cr)", "text": "1,234", "expect": null}
+{"id": "header-traps-047", "category": "header-traps", "header": "Growth (%)", "text": "12.5%", "expect": {"low": "12.5", "high": "12.5", "kind": "percent", "currency": null, "currency_open": false, "approximate": false}}
