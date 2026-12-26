@@ -17,7 +17,7 @@ wrong answer without saying so. Only the last does damage, so it is counted sepa
 
 ## Rules
 
-**Value.** The full number in base units: `5.2 Cr` is `52000000`. A percentage is the number
+**Value.** The full number in base units: `5.2 million` is `5200000`. A percentage is the number
 of percent: `12.5%` is `12.5`, `25 bps` is `0.25`.
 
 **Scales.** k/K/thousand 10^3; lakh/lac/L 10^5; M/Mn/MM/million 10^6; crore/cr/Cr 10^7;

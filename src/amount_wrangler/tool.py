@@ -20,13 +20,13 @@ NAME = "parse_amount"
 _PROPERTIES: dict[str, dict[str, Any]] = {
     "text": {
         "type": "string",
-        "description": "One amount exactly as written: '₹5.2 Cr', '48,213.60', '(1,200)', "
+        "description": "One amount exactly as written: '$2.5M', '48,213.60', '(1,200)', "
         "'50-60k'.",
     },
     "header": {
         "type": "string",
         "description": "For a table cell: the table's title, column header or note that states "
-        "units, copied whole, e.g. '(₹ in crore, except per share data)'.",
+        "units, copied whole, e.g. '(US$ in millions, except per share data)'.",
     },
     "label": {
         "type": "string",
@@ -38,12 +38,13 @@ _PROPERTIES: dict[str, dict[str, Any]] = {
     },
     "default_currency": {
         "type": "string",
-        "description": "ISO code to use for a bare number, or for $ or Rs, when it is known.",
+        "description": "ISO code to use for a bare number, or for $, ¥ or Rs, when it is known.",
     },
 }
 _DESCRIPTION = (
-    "Turn one written business amount into its exact full value. Reads lakh, crore, million, "
-    "billion, bps, brackets for negatives, ranges, and the scale stated in a table header. "
+    "Turn one written business amount into its exact full value. Reads thousand, million, "
+    "billion, lakh, crore, bps, brackets for negatives, ranges, and the scale stated in a table "
+    "header. "
     "Returns status 'ok' or 'assumed' with the value (check 'notes'), or 'unclear' or 'refused' "
     "with a reason: then ask the user or look for context, and do not guess a value."
 )

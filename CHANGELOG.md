@@ -19,15 +19,23 @@ Singapore and Hong Kong, and 31 results filed with the NSE. **All of these chang
   taken as no scale, the others as a scale.
 - `US $` with a space is US dollars.
 
+### Changed
+
+- The message for broken digit grouping is shorter. The documentation and examples use currencies
+  from around the world; what is read has not changed because of it.
+
 ### Added
 
+- `amount_wrangler.pandas.read_column` reads a pandas column using its header or its name, and
+  lists the cells it did not read. Needs `amount-wrangler[pandas]`; the core still has no
+  dependencies.
 - `benchmark/filings.jsonl`: headers, rows and cells as printed in those reports.
 
 ## 0.1.0 — 2026-12-23
 
 First version.
 
-- `parse_amount` reads Indian and international scales and grouping, currencies, accounting
+- `parse_amount` reads scales from thousand to trillion, lakh and crore, currencies, accounting
   negatives, ranges, approximate amounts and percentages, always as an exact `Decimal`.
 - `detect_scale` reads the scale, currency and exceptions a table header states.
 - `Amount` refuses to combine different currencies, gross with net, or a percentage with an

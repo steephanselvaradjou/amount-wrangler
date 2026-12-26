@@ -22,9 +22,9 @@ _STEPS = {
 
 
 def format_amount(amount: Amount, style: str | None = None, *, digits: int | None = None) -> str:
-    """``₹5.2 Cr`` in the "indian" style, ``₹52 million`` in the "international" one.
+    """``€52 million`` in the "international" style, ``₹5.2 Cr`` in the "indian" one.
 
-    Without ``style``, rupees are Indian and everything else international. Every digit is
+    Without ``style``, only rupees are written the Indian way. Every digit is
     kept unless ``digits`` says how many decimals to show; if that changes the value, the
     result starts with ``~``.
     """

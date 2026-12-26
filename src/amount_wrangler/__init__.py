@@ -2,12 +2,12 @@
 not mean the same thing.
 
     >>> from amount_wrangler import parse_amount, detect_scale
-    >>> parse_amount("₹5.2 Cr").value
-    Decimal('52000000')
-    >>> parse_amount("₹5.2 Cr") == parse_amount("₹52 million")
-    True
-    >>> detect_scale("Revenue (₹ in crore)").apply("48,213.60").value
-    Decimal('482136000000')
+    >>> parse_amount("US$2.5bn").value
+    Decimal('2500000000')
+    >>> parse_amount("€1.234,56").value
+    Decimal('1234.56')
+    >>> detect_scale("(US$ in millions)").apply("391,035").value
+    Decimal('391035000000')
 """
 
 from .format import format_amount
