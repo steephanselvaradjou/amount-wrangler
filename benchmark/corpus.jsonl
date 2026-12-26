@@ -594,7 +594,7 @@
 {"id": "header-091", "category": "header", "header": "(₹)", "text": "1,234", "expect": {"low": "1234", "high": "1234", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
 {"id": "header-092", "category": "header", "header": "Amount (₹)", "text": "1,234", "expect": {"low": "1234", "high": "1234", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
 {"id": "header-093", "category": "header", "header": "Price in USD", "text": "1,234", "expect": {"low": "1234", "high": "1234", "kind": "amount", "currency": "USD", "currency_open": false, "approximate": false}}
-{"id": "header-094", "category": "header", "header": "Revenue", "text": "1,234", "expect": {"low": "1234", "high": "1234", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "header-094", "category": "header", "header": "Revenue", "text": "1,234", "expect": null}
 {"id": "header-095", "category": "header", "header": "Revenue", "text": "5.2 Cr", "expect": {"low": "52000000", "high": "52000000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
 {"id": "header-096", "category": "header", "header": "(₹ in crore)", "text": "₹5.2", "expect": {"low": "52000000", "high": "52000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
 {"id": "header-097", "category": "header", "header": "(₹ in crore)", "text": "Rs 5.2", "expect": {"low": "52000000", "high": "52000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
@@ -646,7 +646,7 @@
 {"id": "header-traps-041", "category": "header-traps", "header": "Deals above ₹10 lakh", "text": "1,234", "expect": {"low": "1234", "high": "1234", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
 {"id": "header-traps-042", "category": "header-traps", "header": "Form 10-K (in millions)", "text": "2,871", "expect": {"low": "2871000000", "high": "2871000000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
 {"id": "header-traps-043", "category": "header-traps", "header": "Series B funding (USD mn)", "text": "12", "expect": {"low": "12000000", "high": "12000000", "kind": "amount", "currency": "USD", "currency_open": false, "approximate": false}}
-{"id": "header-traps-044", "category": "header-traps", "header": "Total expenses (B)", "text": "1,234", "expect": {"low": "1234", "high": "1234", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "header-traps-044", "category": "header-traps", "header": "Total expenses (B)", "text": "1,234", "expect": null}
 {"id": "header-traps-045", "category": "header-traps", "header": "₹ in crore; USD in million", "text": "5.2", "expect": null}
 {"id": "header-traps-046", "category": "header-traps", "header": "Balance (Cr)", "text": "1,234", "expect": null}
 {"id": "header-traps-047", "category": "header-traps", "header": "Growth (%)", "text": "12.5%", "expect": {"low": "12.5", "high": "12.5", "kind": "percent", "currency": null, "currency_open": false, "approximate": false}}

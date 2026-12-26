@@ -1,4 +1,4 @@
-"""Write corpus.jsonl and filings.jsonl from the cases below.
+"""Write corpus.jsonl, filings.jsonl and review.jsonl from the cases below.
 
     python benchmark/build_corpus.py
 
@@ -656,7 +656,7 @@ in USD billion >>>> 1.2 | 1200000000 | USD
 (₹) >>>> 1,234 | 1234 | INR
 Amount (₹) >>>> 1,234 | 1234 | INR
 Price in USD >>>> 1,234 | 1234 | USD
-Revenue >>>> 1,234 | 1234 | -
+Revenue >>>> 1,234 | x
 Revenue >>>> 5.2 Cr | 5.2e7 | -
 (₹ in crore) >>>> ₹5.2 | 5.2e7 | INR
 (₹ in crore) >>>> Rs 5.2 | 5.2e7 | INR
@@ -711,7 +711,7 @@ Revenue grew ₹5 crore >>>> 1,234 | 1234 | INR
 Deals above ₹10 lakh >>>> 1,234 | 1234 | INR
 Form 10-K (in millions) >>>> 2,871 | 2871000000 | -
 Series B funding (USD mn) >>>> 12 | 12000000 | USD
-Total expenses (B) >>>> 1,234 | 1234 | -
+Total expenses (B) >>>> 1,234 | x
 ₹ in crore; USD in million >>>> 5.2 | x
 Balance (Cr) >>>> 1,234 | x
 Growth (%) >>>> 12.5% | 12.5% | -
@@ -813,6 +813,148 @@ Amount in (Lakhs) >> Diluted earnings (loss) per share from continuing and disco
 """
 
 
+#: Found by a review of the code after 0.1.0. Most were read wrongly without saying so; the parser
+#: was corrected to these answers.
+REVIEW: dict[str, str] = {}
+
+REVIEW["review-header"] = """
+Revenue excluding GST (₹ in crore) >>>> 100 | 1e9 | INR
+Revenue excluding GST in ₹ crore >>>> 100 | 1e9 | INR
+Sales excluding VAT - £m >>>> 100 | 1e8 | GBP
+Revenue net of tax (€ million) >>>> 100 | 1e8 | EUR
+₹ in crore (excluding GST) >> Revenue >> 100 | 1e9 | INR
+₹ in crore (excluding GST) >> GST payable >> 100 | x
+₹ in crore, excluding discontinued operations >> Loss from discontinued operations >> 5 | x
+₹ in crore, excluding discontinued operations >> Revenue >> 5 | 5e7 | INR
+₹ Millon >>>> 100 | x
+€ in milions >>>> 100 | x
+₹ (Lkhs) >>>> 100 | x
+$ mil >>>> 100 | x
+R$ mil >>>> 100 | x
+£'m >>>> 100 | 1e8 | GBP
+₹ in 00,000 >>>> 100 | 1e7 | INR
+£'000,000 >>>> 100 | 1e8 | GBP
+(₹ 00,00,000) >>>> 100 | 1e9 | INR
+Rs.(000) >>>> 100 | 1e5 | ?
+Revenue (000) >>>> 100 | 1e5 | -
+$ x 1,000 >>>> 100 | 1e5 | ?
+US$ in 1000s >>>> 100 | 1e5 | USD
+R$ million >>>> 100 | 1e8 | BRL
+B$ million >>>> 100 | x
+NT$ in thousands >>>> 100 | 1e5 | TWD
+(RMB million) >>>> 100 | 1e8 | CNY
+(Millions of yen) >>>> 100 | 1e8 | JPY
+(in billions of won) >>>> 100 | 1e11 | KRW
+RM'000 >>>> 100 | 1e5 | MYR
+in Mrd. € >>>> 100 | 1e11 | EUR
+in Tsd. € >>>> 100 | 1e5 | EUR
+TEUR >>>> 100 | 1e5 | EUR
+in Mio. € >>>> 1.234 | x
+in Mio. € >>>> 1,234 | x
+in Mio. € >>>> 1.234,5 | 1234500000 | EUR
+in Mio. € >>>> 12,5 | 12500000 | EUR
+(Unit: 100 million yen) >>>> 100 | 1e10 | JPY
+in 100 million yen >>>> 100 | 1e10 | JPY
+Amounts in RMB 10 thousand >>>> 100 | 1e6 | CNY
+Unit: 10,000 yuan >>>> 100 | 1e6 | CNY
+Expressed in US$1,000 >>>> 100 | 1e5 | USD
+₹ in 100 crore >>>> 100 | 1e11 | INR
+(100 million yen) >>>> 100 | x
+RMB 10,000 >>>> 100 | x
+(US$1,000) >>>> 100 | x
+¥ (百万円) >>>> 100 | x
+(em milhares de reais) >>>> 100 | x
+(en miles de €) >>>> 100 | x
+tys. zł >>>> 100 | x
+₹ Arab >>>> 100 | x
+¥ oku >>>> 100 | x
+in Tausend € >>>> 100 | 1e5 | EUR
+($ omitted 000) >>>> 100 | 1e5 | ?
+Sales excluding VAT, $, Cr >>>> 100 | x
+Asia ($) >>>> 100 | 100 | ?
+Revenue 2025 (USD) >>>> 100 | 100 | USD
+Loans above ₹10 lakh ($ in millions) >>>> 100 | x
+₹ Zillions >>>> 100 | x
+Revenue (₹) Lkhs >>>> 100 | x
+Lkhs of ₹ >>>> 100 | x
+₹ 1000s >>>> 100 | 1e5 | INR
+€ 10,000s >>>> 100 | 1e6 | EUR
+Revenue ($) mil >>>> 100 | x
+Milions, USD >>>> 100 | x
+Revenue (€) m >>>> 100 | x
+$ 10^6 >>>> 100 | x
+$ 1k >>>> 100 | x
+1000s of customers ($) >>>> 100 | x
+Great Lakes ($) >>>> 100 | 100 | ?
+Bill ($) >>>> 100 | 100 | ?
+Note (a) Note (b) S$'000 >>>> 100 | 1e5 | SGD
+INR value >>>> 100 | 100 | INR
+Billings ($) >>>> 100 | 100 | ?
+Core revenue ($) >>>> 100 | 100 | ?
+"""
+
+REVIEW["review-row"] = """
+($ in millions) >> Employees >> 42 | x
+($ in millions) >> Headcount >> 42 | x
+($ in millions) >> Total customers >> 42 | x
+($ in millions) >> Revenue growth >> 42 | x
+($ in millions) >> Operating margin >> 42 | x
+($ in millions) >> Debtor days >> 42 | x
+($ in millions) >> Inventory turnover >> 42 | x
+($ in millions) >> Effective tax rate >> 42 | x
+($ in millions) >> Return on equity >> 42 | x
+($ in millions) >> Average revenue per user >> 42 | x
+($ in millions) >> Dividend yield >> 42 | x
+($ in millions) >> Return on plan assets >> 42 | 4.2e7 | ?
+($ in millions) >> Employee benefits expense >> 42 | 4.2e7 | ?
+($ in millions) >> Advances from customers >> 42 | 4.2e7 | ?
+($ in millions) >> Turnover >> 42 | 4.2e7 | ?
+($ in millions) >> Borrowings due within 90 days >> 42 | 4.2e7 | ?
+($ in millions) >> Effect of exchange rate changes on cash >> 42 | 4.2e7 | ?
+($ in millions) >> Growth capital expenditure >> 42 | 4.2e7 | ?
+($ in millions) >> Revenue growth >> 12% | 12% | -
+(₹ in crore) >> Debt/Equity >> 2.5 | x
+(₹ in crore) >> Net debt to EBITDA >> 2.5 | x
+(₹ in crore) >> Dividend payout >> 2.5 | x
+($ in millions) >> Capex to sales >> 2.5 | x
+($ in millions) >> Interest cover >> 2.5 | x
+($ in millions) >> Cost of equity >> 2.5 | x
+($ in millions) >> Share price >> 2.5 | x
+($ in millions) >> Gross margin >> 2.5 | 2.5e6 | ?
+($ in millions) >> Deferred revenue/income >> 2.5 | 2.5e6 | ?
+($ in millions) >> Conversion of debt to equity >> 2.5 | 2.5e6 | ?
+($ in millions) >> Transfer to capital reserve >> 2.5 | 2.5e6 | ?
+($ in millions) >> Margin money deposits >> 2.5 | 2.5e6 | ?
+"""
+
+REVIEW["review-format"] = """
+1 234,56 € | 1234.56 | EUR
+€12 500 | 12500 | EUR
+R12 500 | 12500 | ZAR
+SEK 1 234 567 | 1234567 | SEK
+12 500 | x
+5 123 € | x
+CHF 1'234'567.50 | 1234567.5 | CHF
+1'000 | 1000 | -
+R$ 1.234,56 | 1234.56 | BRL
+₩1,000,000 | 1e6 | KRW
+₦5 million | 5e6 | NGN
+₱500 | 500 | PHP
+kr 1.234,50 | 1234.5 | ?
+zł 1 234,56 | 1234.56 | PLN
+RM 5 million | 5e6 | MYR
+3,4 Mrd. € | 3.4e9 | EUR
+€1,2 Mio | 1.2e6 | EUR
+1.234 Mio. € | x
+500 T€ | 5e5 | EUR
+500 TEUR | 5e5 | EUR
+12,5 TCHF | 12500 | CHF
+€1.2T | 1.2e12 | EUR
+R2 | x
+B$5 | x
+"""
+
+
 def plain(number: str) -> str:
     text = f"{Decimal(number):f}"
     return text.rstrip("0").rstrip(".") if "." in text else text
@@ -853,7 +995,9 @@ def build(source: dict[str, str]) -> list[dict]:
 
 
 if __name__ == "__main__":
-    for name, source in (("corpus.jsonl", CASES), ("filings.jsonl", FILINGS)):
+    for name, source in (
+        ("corpus.jsonl", CASES), ("filings.jsonl", FILINGS), ("review.jsonl", REVIEW),
+    ):
         cases = build(source)
         keys = [tuple(c.get(k) for k in ("text", "header", "label", "default_currency"))
                 for c in cases]

@@ -8,11 +8,30 @@ import re
 SCALE_WORDS: dict[str, int] = {
     "thousand": 3, "thousands": 3, "k": 3,
     "lakh": 5, "lakhs": 5, "lac": 5, "lacs": 5,
-    "million": 6, "millions": 6, "mn": 6, "mln": 6, "mio": 6,
+    "thous": 3, "thsd": 3, "tsd": 3, "tausend": 3,
+    "million": 6, "millions": 6, "mn": 6, "mln": 6, "mio": 6, "millionen": 6,
     "crore": 7, "crores": 7, "cr": 7, "crs": 7,
     "billion": 9, "billions": 9, "bn": 9,
+    "mrd": 9, "mld": 9, "mlrd": 9, "milliard": 9, "milliards": 9, "milliarden": 9,
     "trillion": 12, "trillions": 12, "tn": 12, "trn": 12,
 }
+#: Scale words of languages that write 1.234,5: next to one, "1.234" is not clearly 1.234.
+CONTINENTAL = frozenset({
+    "tsd", "tausend", "mio", "millionen", "mrd", "mld", "mlrd", "milliard", "milliards",
+    "milliarden",
+})
+#: Short forms that differ by language: "mil" is a million in English and a thousand in Portuguese.
+UNSURE = frozenset({
+    "mil", "mill", "mills", "mille", "mia", "md", "mds", "bil", "bill", "tril", "thou", "ths",
+    "arab", "kharab", "hazar", "oku", "man",
+})
+#: Scales of other languages, not read. A header with one of these must not count as having none.
+FOREIGN = re.compile(
+    r"\b(?:milliers|milhares|milh[oõ]es|milh[aã]o|bilh[oõ]es|mill[oó]n(?:es)?|billones"
+    r"|miles\s+de|migliaia|milioni|miliardi|miljoner|miljoen|miljarder|miljard|zehntausend|tys|tkr|mkr"
+    r"|тыс|млн|млрд)\b|[十百千万萬億亿兆]+\s*(?:円|元|日元|美元|港元|韩元|ドル|$|[)）])|[천만억]\s*원",
+    re.IGNORECASE,
+)
 #: Letters whose case matters, all of them clear.
 SCALE_LETTERS: dict[str, int] = {"M": 6, "MM": 6, "B": 9}
 #: Letters that are physical units too: scales only when something says it is money.
@@ -60,22 +79,60 @@ def exponent_of(name: str) -> int | None:
 DOLLARS = ("USD", "AUD", "CAD", "SGD", "HKD", "NZD", "TWD", "MXN")
 RUPEES = ("INR", "PKR", "NPR", "LKR", "MUR", "SCR")
 YEN = ("JPY", "CNY")
+KRONER = ("SEK", "NOK", "DKK", "ISK")
 
 SYMBOLS: dict[str, tuple[str, ...]] = {
     "₹": ("INR",), "€": ("EUR",), "£": ("GBP",), "$": DOLLARS, "¥": YEN, "₨": RUPEES,
     "US$": ("USD",), "A$": ("AUD",), "AU$": ("AUD",), "C$": ("CAD",), "CA$": ("CAD",),
-    "S$": ("SGD",), "SG$": ("SGD",), "HK$": ("HKD",), "NZ$": ("NZD",),
+    "S$": ("SGD",), "SG$": ("SGD",), "HK$": ("HKD",), "NZ$": ("NZD",), "NT$": ("TWD",),
+    "MX$": ("MXN",), "R$": ("BRL",), "RM": ("MYR",), "Rp": ("IDR",),
+    "KSh": ("KES",), "Ksh": ("KES",), "kr": KRONER, "Kr": KRONER, "zł": ("PLN",), "Kč": ("CZK",),
+    "₩": ("KRW",), "₦": ("NGN",), "₱": ("PHP",), "₺": ("TRY",), "฿": ("THB",), "₫": ("VND",),
+    "₪": ("ILS",), "₽": ("RUB",), "₴": ("UAH",), "₵": ("GHS",),
 }
-CODES = frozenset({
+#: The marks that are not plain words, as a pattern.
+MARKS = (
+    r"(?:(?<![A-Za-z])(?:(?:US|HK|NZ|NT|MX|CA|AU|SG|A|C|S|R)\$|(?:zł|Kč)(?!\w)"
+    r")|[₹$€£¥₨₩₦₱₺฿₫₪₽₴₵])"
+)
+_COMMON = frozenset({
     "INR", "USD", "EUR", "GBP", "AUD", "CAD", "SGD", "HKD", "NZD", "JPY", "CNY", "CHF",
     "AED", "SAR", "QAR", "KWD", "BHD", "OMR", "PKR", "NPR", "LKR", "BDT", "MUR", "SCR",
     "MYR", "THB", "IDR", "PHP", "VND", "KRW", "TWD", "ZAR", "NGN", "KES", "EGP", "BRL",
     "MXN", "SEK", "NOK", "DKK", "PLN", "CZK", "HUF", "ILS", "RUB",
 })
+#: The rest of ISO 4217. Many are words or names in lower case ("try", "Ron"), so in a text
+#: these count in capitals only.
+_RARE = frozenset({
+    "AFN", "ALL", "AMD", "AOA", "ARS", "AWG", "AZN", "BAM", "BBD", "BGN", "BIF", "BMD", "BND",
+    "BOB", "BSD", "BTN", "BWP", "BYN", "BZD", "CDF", "CLP", "COP", "CRC", "CUP", "CVE", "DJF",
+    "DOP", "DZD", "ERN", "ETB", "FJD", "FKP", "GEL", "GHS", "GIP", "GMD", "GNF", "GTQ", "GYD",
+    "HNL", "HTG", "IQD", "IRR", "ISK", "JMD", "JOD", "KGS", "KHR", "KMF", "KPW", "KYD", "KZT",
+    "LAK", "LBP", "LRD", "LSL", "LYD", "MAD", "MDL", "MGA", "MKD", "MMK", "MNT", "MOP", "MRU",
+    "MVR", "MWK", "MZN", "NAD", "NIO", "PAB", "PEN", "PGK", "PYG", "RON", "RSD", "RWF", "SBD",
+    "SDG", "SHP", "SLE", "SOS", "SRD", "SSP", "STN", "SVC", "SYP", "SZL", "TJS", "TMT", "TND",
+    "TOP", "TRY", "TTD", "TZS", "UAH", "UGX", "UYU", "UZS", "VES", "VUV", "WST", "XAF", "XCD",
+    "XCG", "XOF", "XPF", "YER", "ZMW", "ZWG",
+})
+CODES = _COMMON | _RARE
+#: Capitals that mean something else in reports: "ALL AMOUNTS", SSP the fertiliser, SDG the goals.
+_ALSO_WORDS = {
+    "ALL", "AMD", "BAM", "BIF", "BOB", "CDF", "CUP", "CVE", "ERN", "GIP", "MDL", "NIO", "SBD",
+    "SDG", "SLE", "SOS", "SSP", "STN", "TMT", "TOP",
+}
 CURRENCY_WORDS: dict[str, tuple[str, ...]] = {
     "rs": RUPEES, "rupee": RUPEES, "rupees": RUPEES, "dollar": DOLLARS, "dollars": DOLLARS,
-    "euro": ("EUR",), "euros": ("EUR",),
+    "euro": ("EUR",), "euros": ("EUR",), "yen": ("JPY",), "rmb": ("CNY",), "yuan": ("CNY",),
+    "renminbi": ("CNY",), "ringgit": ("MYR",), "baht": ("THB",), "reais": ("BRL",),
+    "naira": ("NGN",), "rupiah": ("IDR",), "zloty": ("PLN",), "rand": ("ZAR",),
 }
+
+
+def currency_code(code: str) -> str:
+    """``code`` in capitals, if ISO 4217 has it."""
+    if not isinstance(code, str) or code.upper() not in CODES:
+        raise ValueError(f"unknown currency code {code!r}: use an ISO 4217 code such as \"EUR\"")
+    return code.upper()
 
 
 def currency_of(token: str) -> tuple[str, ...]:
@@ -83,7 +140,9 @@ def currency_of(token: str) -> tuple[str, ...]:
     if token in SYMBOLS:
         return SYMBOLS[token]
     word = token.rstrip(".")
-    if word.upper() in CODES:
+    if word in SYMBOLS:
+        return SYMBOLS[word]
+    if word.upper() in _COMMON or (word in _RARE and word not in _ALSO_WORDS):
         return (word.upper(),)
     return CURRENCY_WORDS.get(word.lower(), ())
 
@@ -95,13 +154,21 @@ _NAMED = {
     r"Hong Kong dollars?": "HKD", r"New Zealand dollars?": "NZD",
     r"Indian rupees?": "INR", r"Pakistani? rupees?": "PKR",
     r"Nepal(?:ese|i) rupees?": "NPR", r"Sri Lankan? rupees?": "LKR",
-    r"pounds? sterling": "GBP",
+    r"pounds? sterling": "GBP", r"(?:New )?Taiwan dollars?": "TWD",
+    r"(?:South )?Korean won": "KRW", r"of won": "KRW", r"Swiss francs?": "CHF",
 }
 _NAMED_PATTERNS = [
     (re.compile(r"\b" + name.replace(" ", r"\s+") + r"\b", re.IGNORECASE), code)
     for name, code in _NAMED.items()
 ]
-_NAMED_HINT = re.compile(r"dollar|rupee|sterling", re.IGNORECASE)
+#: R is rand before an amount or a scale. "R2" is more likely a row number.
+_RAND = re.compile(
+    r"(?<![A-Za-z])R(?=\s?'?(?:000|(?:[0-9][0-9.]*\s?)?(?:k|m|mn|bn|million|billion)\b|[0-9]{3}"
+    r"|[0-9]{1,3}[\s,.'][0-9]{2}))"
+)
+#: T€, TEUR and TCHF are thousands in German, not trillions.
+_TAUSEND = re.compile(r"(?<![A-Za-z])T\s?(?=€|(?:EUR|CHF)\b)")
+_NAMED_HINT = re.compile(r"dollar|rupee|sterling|won\b|franc", re.IGNORECASE)
 
 #: One spelling for characters that differ only in how they were typed.
 _SAME = str.maketrans({
@@ -114,7 +181,11 @@ _SAME = str.maketrans({
 def tidy(text: str) -> str:
     """``text`` with dashes, quotes, invisible characters and currency names made uniform."""
     text = re.sub(r"\bU\.\s?S\.(?:\s?A\.)?", "US", text.translate(_SAME))
-    text = re.sub(r"\b(US|HK|NZ) \$", r"\1$", text)
+    text = re.sub(r"\b(US|HK|NZ|NT) \$", r"\1$", text)
+    if "T" in text:
+        text = _TAUSEND.sub("Tsd ", text)
+    if "R" in text:
+        text = _RAND.sub("ZAR ", text)
     if _NAMED_HINT.search(text):
         for pattern, code in _NAMED_PATTERNS:
             text = pattern.sub(code, text)

@@ -1,4 +1,4 @@
-"""Both case files, one test a case. A wrong answer here is the failure that matters most."""
+"""Every case file, one test a case. A wrong answer here is the failure that matters most."""
 
 import json
 
@@ -6,7 +6,8 @@ import build_corpus
 import pytest
 import run
 
-CASES = [(n, c) for n in ("corpus.jsonl", "heldout.jsonl", "filings.jsonl") for c in run.load(n)]
+FILES = ("corpus.jsonl", "heldout.jsonl", "filings.jsonl", "review.jsonl")
+CASES = [(n, c) for n in FILES for c in run.load(n)]
 READ = run.amount_wrangler()
 
 
@@ -18,6 +19,7 @@ def test_case(case):
 
 @pytest.mark.parametrize(("name", "source"), [
     ("corpus.jsonl", build_corpus.CASES), ("filings.jsonl", build_corpus.FILINGS),
+    ("review.jsonl", build_corpus.REVIEW),
 ])
 def test_the_file_matches_its_source(name, source):
     assert run.load(name) == json.loads(json.dumps(build_corpus.build(source)))

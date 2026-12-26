@@ -1,4 +1,4 @@
-from decimal import Decimal as D
+from decimal import Decimal as D, localcontext
 
 from hypothesis import example, given, strategies as st
 
@@ -13,7 +13,7 @@ pieces = st.lists(st.sampled_from(
     ["₹", "$", "US$", "€", "Rs.", "INR", "USD", "5", "1.234", "1,00,000", "50", ".", ",", "-", "–",
      "(", ")", "~", "approx", "%", "bps", "Cr", "crore", "L", "lakh", "M", "million", "k", " ",
      "to", "between", "and", "net", "/-", "+", "'000", "in", "except", "per share", "unless",
-     "T", "000"]
+     "T", "000", "excluding", "GST", "Mio.", "R$", "x 1000", "1 234", "'"]
 ), max_size=9).map("".join)
 
 
@@ -21,6 +21,17 @@ pieces = st.lists(st.sampled_from(
 def test_what_is_written_reads_back_the_same(number, currency, style):
     amount = Amount.of(number, currency)
     assert parse_amount(format_amount(amount, style)) == amount
+
+
+@given(numbers, st.integers(0, 40), st.integers(1, 12), st.sampled_from(["net", "gross"]))
+def test_the_callers_precision_changes_nothing(number, zeros, precision, basis):
+    amount = Amount.of(D(f"{number:f}".replace(".", "") + "0" * zeros + "7"), "EUR", basis)
+    with localcontext() as context:
+        context.prec = precision
+        assert parse_amount(str(amount)) == amount
+        assert (-amount).value.as_tuple().digits == amount.value.as_tuple().digits
+        back = -amount
+        assert -back == amount and abs(amount).value.copy_abs() == abs(amount).value
 
 
 @given(numbers, numbers, currencies, styles)

@@ -19,17 +19,16 @@ import pandas as pd
 
 from .header import detect_scale
 from .parse import Diagnostic, diagnose
+from .rows import ASSUMED_MONEY
 from .types import (
-    _STRICT,
     AmbiguousAmount,
-    Amount,
     Basis,
-    BasisMismatch,
-    CurrencyMismatch,
     Kind,
     MismatchError,
     Scale,
-    TypeMismatch,
+    currencies,
+    narrow,
+    one_meaning,
 )
 from .vocab import tidy
 
@@ -74,7 +73,8 @@ class ColumnReading:
     @property
     def currency(self) -> str | None:
         """The currency of ``values``, or None if no cell and no header states exactly one."""
-        return _shared(self.amounts)[0]
+        shared = _shared(self.amounts)
+        return shared[0] if len(shared) == 1 else None
 
     def __str__(self) -> str:
         read = int(self.amounts.notna().sum())
@@ -155,15 +155,23 @@ def read_column(
         notes.append(f"left empty, not read as 0: a dash, 'nil' or the like in {_cells(printed)}")
 
     money = [d.amount for d in read if d.amount is not None and d.amount.kind is Kind.AMOUNT]
-    unstated = sum(not (a.currency or a.currency_options) for a in money)
+    unstated = sum(not currencies(a) for a in money)
     if 0 < unstated < len(money):
         notes.append(f"no currency stated in {_cells(unstated)}, though the others state one")
+
+    # A third of the rows can be like this, so they are named once and not listed as issues.
+    guessed = dict.fromkeys(n for d in read for n in d.notes if n.endswith(ASSUMED_MONEY))
+    if guessed:
+        named = ", ".join(n[: -len(ASSUMED_MONEY)].strip() for n in list(guessed)[:5])
+        more = f" and {len(guessed) - 5} more" if len(guessed) > 5 else ""
+        notes = [n for n in notes if n not in guessed]
+        notes.append(f"taken to be amounts of money, as the header says: {named}{more}")
 
     rows = []
     for i, d in enumerate(found):
         if d is None:
             continue
-        reasons = [n for n in d.notes if n not in common]
+        reasons = [n for n in d.notes if n not in common and n not in guessed]
         if d.amount is None:
             rows.append((i, d.status, d.reason))
         elif d.amount.is_range:
@@ -201,24 +209,15 @@ def _scale(header: str | Scale | None, name: object) -> Scale | None:
         own = detect_scale(name) if isinstance(name, str) else None
     except AmbiguousAmount:
         own = None  # the header is there to settle it
-    if own is not None and scale is not None and (
-        own.multiplier != scale.multiplier or not _agree(own, scale)
-    ):
+    if own is None or scale is None:
+        return scale
+    mine, theirs = currencies(own), currencies(scale)
+    if own.multiplier != scale.multiplier or (mine and theirs and not narrow(mine, theirs)):
         raise AmbiguousAmount(
             f"the column is named {name!r} but its header says {scale.text or scale!r}: "
             "rename it, or pass the header that is right for this column"
         )
     return scale
-
-
-def _agree(a: Scale | Amount, b: Scale | Amount) -> bool:
-    """False if the two state currencies that cannot be the same one."""
-    one, two = _currencies(a), _currencies(b)
-    return not one or not two or bool(set(one) & set(two))
-
-
-def _currencies(a: Scale | Amount) -> tuple[str, ...]:
-    return (a.currency,) if a.currency else a.currency_options
 
 
 def _labels(labels: Any, column: pd.Series) -> list[str | None]:
@@ -248,56 +247,13 @@ def _text(cell: Any) -> tuple[str | None, bool]:
     return str(cell), False
 
 
-def _shared(amounts: pd.Series) -> tuple[str | None, tuple[str, ...]]:
-    """The currency all cells share, or the mismatch, naming rows on each side of it."""
-    read: list[tuple[Any, Amount]] = [(i, a) for i, a in amounts.items() if a is not None]
-    percent = [i for i, a in read if a.kind is Kind.PERCENT]
-    if percent and len(percent) < len(read):
-        raise TypeMismatch(
-            f"percentages (rows {_some(percent)}) among amounts: leave those rows out, "
-            "or use .amounts"
-        )
-    first: tuple[str, ...] = ()
-    where: Any = None
-    unstated = []
-    for i, a in read:
-        options = _currencies(a)
-        if not options:
-            unstated.append(i)
-            continue
-        shared = tuple(c for c in first if c in options) if first else options
-        if not shared:
-            raise CurrencyMismatch(
-                f"row {where!r} is in {'/'.join(first[:3])} and row {i!r} in "
-                f"{'/'.join(options[:3])}: split the column by currency, or use .amounts"
-            )
-        if not first:
-            where = i
-        first = shared
-    bases: dict[Basis, list[Any]] = {}
-    for i, a in read:
-        bases.setdefault(a.basis, []).append(i)
-    if Basis.GROSS in bases and Basis.NET in bases:
-        raise BasisMismatch(
-            f"gross (rows {_some(bases[Basis.GROSS])}) and net (rows {_some(bases[Basis.NET])}) "
-            "in one column: split it, or use .amounts"
-        )
-    if _STRICT.get():
-        error: MismatchError | None = None
-        if first and unstated:
-            error = CurrencyMismatch(f"strict mode: no currency in rows {_some(unstated)}")
-        elif len(bases) > 1:
-            rows = _some(bases[Basis.UNSPECIFIED])
-            error = BasisMismatch(f"strict mode: neither gross nor net in rows {rows}")
-        if error is not None:
-            raise error
-    return (first[0], ()) if len(first) == 1 else (None, first)
+def _shared(amounts: pd.Series) -> tuple[str, ...]:
+    """The currencies all cells share. Raises if they do not mean the same kind of thing."""
+    try:
+        return one_meaning([(i, a) for i, a in amounts.items() if a is not None])
+    except MismatchError as exc:
+        raise type(exc)(f"{exc}: split the column, or use .amounts") from None
 
 
 def _cells(count: int) -> str:
     return f"{count} cell" if count == 1 else f"{count} cells"
-
-
-def _some(rows: list[Any]) -> str:
-    shown = ", ".join(repr(row) for row in rows[:3])
-    return shown + (f" and {len(rows) - 3} more" if len(rows) > 3 else "")

@@ -62,6 +62,19 @@ def test_command_line(capsys):
         assert stop.value.code == 2
 
 
+def test_every_setting_an_error_names_can_be_given(capsys):
+    assert main(["1.234", "--header", "in Mio. €", "--decimal-mark", ",", "--to", "million"]) == 0
+    assert main(["1,23,456.00 Cr", "--cr", "credit", "--json"]) == 0
+    out = capsys.readouterr().out.splitlines()
+    assert out[0] == "1234" and json.loads(out[1])["value"] == "123456.00"
+    call = {"text": "1.234", "header": "in Mio. €"}
+    assert tool.call(call)["status"] == "unclear"
+    assert tool.call({**call, "decimal_mark": ","})["value"] == "1234000000"
+    for wrong in ({"decimal_mark": ";"}, {"cr": "x"}):
+        with pytest.raises(tool.ToolInputError):
+            tool.call({**call, **wrong})
+
+
 def test_command_line_as_a_program():
     done = subprocess.run(
         [sys.executable, "-m", "amount_wrangler", "₹5.2 Cr"], capture_output=True, check=True
@@ -97,7 +110,7 @@ def test_mcp_server_over_stdio():
         server = StdioServerParameters(
             command=sys.executable, args=["-m", "amount_wrangler.mcp_server"]
         )
-        with anyio.fail_after(40):
+        with anyio.fail_after(120):  # starting Python is slow on a busy machine
             async with stdio_client(server) as (read, write), ClientSession(read, write) as s:
                 await s.initialize()
                 tools = await s.list_tools()

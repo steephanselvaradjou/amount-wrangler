@@ -5,7 +5,7 @@ from __future__ import annotations
 from decimal import ROUND_HALF_EVEN, Context, Decimal
 from typing import TYPE_CHECKING
 
-from .vocab import DOLLARS, RUPEES, YEN
+from .vocab import DOLLARS, KRONER, RUPEES, YEN
 
 if TYPE_CHECKING:
     from .types import Amount
@@ -14,7 +14,7 @@ __all__ = ["format_amount"]
 
 #: How each currency is written. ``$`` alone would not read back as USD.
 _MARKS = {"INR": "₹", "USD": "US$", "EUR": "€", "GBP": "£"}
-_OPEN_MARKS = {DOLLARS: "$", RUPEES: "Rs ", YEN: "¥"}
+_OPEN_MARKS = {DOLLARS: "$", RUPEES: "Rs ", YEN: "¥", KRONER: "kr "}
 _STEPS = {
     "indian": ((12, " lakh Cr"), (7, " Cr"), (5, " lakh")),
     "international": ((12, " trillion"), (9, " billion"), (6, " million")),
@@ -28,7 +28,7 @@ def format_amount(amount: Amount, style: str | None = None, *, digits: int | Non
     kept unless ``digits`` says how many decimals to show; if that changes the value, the
     result starts with ``~``.
     """
-    from .types import Kind, shift
+    from .types import Basis, Kind, shift
 
     if style is None:
         style = "indian" if amount.currency == "INR" else "international"
@@ -41,13 +41,13 @@ def format_amount(amount: Amount, style: str | None = None, *, digits: int | Non
     shown = []
     ends = [amount.low, amount.high] if amount.is_range else [amount.low]
     # Both ends of a range in the smaller one's scale: "₹1 to ₹1 lakh" could mean 1 lakh twice.
-    smallest = min(abs(end) for end in ends)
+    smallest = min(end.copy_abs() for end in ends)
     places, unit = 0, "%" if amount.kind is Kind.PERCENT else ""
     if not unit:
         steps = _STEPS[style]
         places, unit = next((s for s in steps if smallest >= Decimal(10) ** s[0]), (0, ""))
     for value in ends:
-        size, name = shift(abs(value), -places) if places else abs(value), unit
+        size, name = shift(value.copy_abs(), -places), unit
         if digits is not None:
             precision = max(size.adjusted(), 0) + digits + 2
             cut = size.quantize(
@@ -64,7 +64,8 @@ def format_amount(amount: Amount, style: str | None = None, *, digits: int | Non
         mark = _mark(amount)
         sign = "-" if value < 0 and size else ""
         shown.append(f"{sign}{mark}{number}{name}")
-    return ("~" if rounded else "") + " to ".join(shown)
+    basis = "" if amount.basis is Basis.UNSPECIFIED else f" {amount.basis.value}"
+    return ("~" if rounded else "") + " to ".join(shown) + basis
 
 
 def _mark(amount: Amount) -> str:

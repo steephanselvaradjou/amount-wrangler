@@ -39,6 +39,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--label", help='the row it is in: "Diluted EPS"')
     parser.add_argument("--basis", choices=["gross", "net"])
     parser.add_argument("--currency", type=_currency, help="for a bare number, or for $, ¥ and Rs")
+    parser.add_argument("--decimal-mark", choices=[".", ","], help="settles 1.234 and 12,50")
+    parser.add_argument("--cr", choices=["crore", "credit"], help="settles 1,234.50 Cr")
     show = parser.add_mutually_exclusive_group()
     show.add_argument("--to", type=_scale, metavar="SCALE", help="print it in million, crore, ...")
     show.add_argument("--json", action="store_true", help="one JSON object a line")
@@ -49,13 +51,14 @@ def main(argv: list[str] | None = None) -> int:
     for text in options.amount:
         found = diagnose(
             text, scale=options.header, label=options.label, basis=options.basis,
-            default_currency=options.currency,
+            default_currency=options.currency, decimal_mark=options.decimal_mark, cr=options.cr,
         )
         failed = failed or found.amount is None
         if options.json:
             answer = tool.call({
                 "text": text, "header": options.header, "label": options.label,
                 "basis": options.basis, "default_currency": options.currency,
+                "decimal_mark": options.decimal_mark, "cr": options.cr,
             })
             print(json.dumps({"text": text, **answer}, ensure_ascii=False))
         elif options.to and found.amount is not None:
