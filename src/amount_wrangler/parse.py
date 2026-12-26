@@ -14,7 +14,7 @@ from decimal import Decimal
 
 from .header import continental, detect_scale
 from .numbers import Number, join_groups, read_number
-from .rows import ASSUMED_MONEY, covers, names_money, only_taxes
+from .rows import ASSUMED_MONEY, covers, names_money, only_taxes, row_scale
 from .types import (
     AmbiguousAmount,
     Amount,
@@ -179,6 +179,24 @@ def _finish(amount: Amount, **fields: object) -> Amount:
     return amount
 
 
+def _scale_of_row(scale: Scale, label: str) -> Scale | None:
+    """The scale in the row's own name, "Assets (in billions)", if the header states another."""
+    part = row_scale(label)
+    if part is None:
+        return None
+    try:
+        own = detect_scale(part)
+    except AmbiguousAmount:
+        return None
+    if own is None or own.multiplier in (1, scale.multiplier):
+        return None
+    money = own if currencies(own) else scale
+    return replace(
+        scale, multiplier=own.multiplier, currency=money.currency,
+        currency_options=money.currency_options,
+    )
+
+
 def _for_row(scale: Scale, label: str | None, context: _Context) -> Scale:
     """The header as it applies to this row."""
     if label is None or not label.strip():
@@ -188,6 +206,10 @@ def _for_row(scale: Scale, label: str | None, context: _Context) -> Scale:
                 "pass label= to check that this row is not one of them"
             )
         return scale
+    own = _scale_of_row(scale, label)
+    if own is not None:
+        context.note(f"{label!r} states its own scale", 1.0)
+        scale = own
     try:
         covered, keeps_currency = covers(scale, label)
     except AmbiguousAmount as exc:

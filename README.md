@@ -264,7 +264,13 @@ it becomes a permanent test.
 **Real reports found what those sets did not.** 28 published reports from Asia, Europe and
 Australia and 31 stock exchange filings, read after the first release, gave 80 more cases, chosen
 because their headers and rows vary or are awkward. The first release got 13 of them wrong. Most
-were from Asia, and none from the US.
+were from Asia.
+
+**US annual reports carry their own answers**, because companies tag each number with its scale and
+value. The rules were corrected on 38 reports (10-K), then run on 33 others. Of 43,474 amounts of money
+under a header, 98.0% were right, 1.7% were refused, 0.2% were wrong with a note, and 14 were wrong
+without one. Give each column its own header: a column of percentages under "in millions" looks like
+money.
 
 **A review of the code after that found more**, and most of them were wrong without saying so: a scale
 lost after "excluding tax", misspelt units taken as no scale, rows such as `Employees` scaled as

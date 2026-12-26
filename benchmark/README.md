@@ -7,8 +7,31 @@ and cells as printed in published reports, collected after 0.1.0; the parser was
 it got them wrong, so its score there shows that they are fixed, not how it does on new ones.
 `review.jsonl` is the same for the faults that a review of the code found after 0.1.0.
 
-Two answers in `corpus.jsonl` changed after 0.1.0: a plain number under a header that states no
-scale or currency (`Revenue`) now has no answer. It used to be taken as written.
+`annual_reports.jsonl` holds rows from the annual reports (10-K) of US companies, with the nearest text
+that states a unit as the header. The answers are the values the companies tagged in the reports
+themselves. The rows were picked at random, a few from each company, and 14 were left out: rows named
+only `Interest rate` or the like, which are refused, and a total loss printed on a row named "per share".
+
+The better test was made before that file. The rules were corrected on 38 reports, and then run on 33
+others that nobody had looked at. Of the 53,019 amounts of money tagged there, 9,545 had no text about a
+unit near them. The other 43,474:
+
+| | 0.2.0 | corrected |
+|---|---:|---:|
+| Right | 96.0% | 98.0% |
+| Refused | 3.2% | 1.7% |
+| Wrong, with a note | 0.6% | 0.2% |
+| Wrong, without one | 84 | 14 |
+
+What those 33 showed was corrected afterwards, and is not counted in the table.
+
+It was run with one header for the whole table. Percentages, prices and numbers of shares in a column of
+their own are often scaled then, since the row's name does not say what they are. Give each column its
+own header.
+
+Two answers in `corpus.jsonl` changed after 0.2.0: a header whose only currency is in an amount, such as
+`Revenue grew ₹5 crore`, has no answer now. Two others changed after 0.1.0: a plain number under a
+header that states no scale or currency (`Revenue`) now has no answer. It used to be taken as written.
 
     python benchmark/run.py                     # amount-wrangler, and any other reader installed
     python benchmark/run.py --file heldout.jsonl

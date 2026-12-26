@@ -6,7 +6,9 @@ import build_corpus
 import pytest
 import run
 
-FILES = ("corpus.jsonl", "heldout.jsonl", "filings.jsonl", "review.jsonl")
+FILES = (
+    "corpus.jsonl", "heldout.jsonl", "filings.jsonl", "review.jsonl", "annual_reports.jsonl",
+)
 CASES = [(n, c) for n in FILES for c in run.load(n)]
 READ = run.amount_wrangler()
 

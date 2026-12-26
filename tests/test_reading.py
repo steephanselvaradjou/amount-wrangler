@@ -29,7 +29,7 @@ def places(header):
     ("k€", 3), ("m€", 6), ("mUSD", 6), ("USDbn", 9), ("₹ in hundreds", 2), ("₹ in units", 0),
     ("In Hundred Thousands", 5), ("₹ in hundred crore", 9), ("Revenue\n(₹ in\ncrore)", 7),
     ("Cost per million tokens ($)", 0), ("Sales (₹) in FY25", 0), ("(Rs. only)", 0),
-    ("above ₹10 lakh", 0), ("Form 10-K", None), ("Dr/Cr", None), ("Grade B", None), ("", None),
+    ("above ₹10 lakh", None), ("Form 10-K", None), ("Dr/Cr", None), ("Grade B", None), ("", None),
     ("Total (B)", None), ("Revenue 2000", None), ("10 lakh", None),
 ])
 def test_headers_found_by_probing(header, want):

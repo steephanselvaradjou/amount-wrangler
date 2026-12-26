@@ -707,8 +707,8 @@ CASES["header-traps"] = """
 ($ in millions, excluding per share data) >> Diluted EPS >> 4.27 | 4.27 | ?
 (₹ in crore) >> Revenue >> 5.2 | 5.2e7 | INR
 (₹ in crore) >> Earnings per share >> 42.18 | x
-Revenue grew ₹5 crore >>>> 1,234 | 1234 | INR
-Deals above ₹10 lakh >>>> 1,234 | 1234 | INR
+Revenue grew ₹5 crore >>>> 1,234 | x
+Deals above ₹10 lakh >>>> 1,234 | x
 Form 10-K (in millions) >>>> 2,871 | 2871000000 | -
 Series B funding (USD mn) >>>> 12 | 12000000 | USD
 Total expenses (B) >>>> 1,234 | x

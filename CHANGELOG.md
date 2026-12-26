@@ -2,10 +2,39 @@
 
 ## Unreleased
 
+Corrections from the annual reports (10-K) of 71 US companies. Each number in them is tagged with its
+scale, unit and value by the company itself, so the answers are not ours.
+
+### Changes answers
+
+Wrong without saying so:
+
+- `Common stock, $0.01 par value; 5,000 shares authorized` and `Dividends ($1.50 per share)` are money.
+  Under `(in millions, except per share data)` they were left unscaled, as if they were per share.
+- `Assets (in billions)` under a header in millions is in billions. The row's own scale was ignored.
+- `Diluted earnings` and `Basic income/(loss)` raise under a header with a scale: they are usually per
+  share. They were scaled.
+- An amount in a header says nothing about the figures below it: `(last year: £0.4m)`, `Revenue grew ₹5
+  crore` and `Dividends ($1.86 per share)` state no scale and no currency now. They gave the currency and
+  no scale.
+- `read_column` raises when the column is named for a ratio, a rate, a count or a figure per share and
+  the header has a scale, as with `Effective interest rate` under `(in millions)`.
+
+Refused, and read now:
+
+- `(Dollars in tables in millions, except per share amounts)`, and `Dollars in millions; shares in
+  thousands`. Rows that count shares are unclear under the second.
+- `5.875% notes due 2026`, `Impact of a 10% change`, `Occupancy`, `Interest rates`, `Tax at the statutory
+  rate` and `Amortization of premium to interest expense`, some with a note.
+
+### Added
+
+- `benchmark/annual_reports.jsonl`: 539 rows from those reports.
+
 ### Fixed
 
-- The description on PyPI, from the next release on. It showed "Math input error", because PyPI takes text between two dollar
-  signs for a formula.
+- The description on PyPI, from the next release on. It showed "Math input error", because PyPI takes
+  text between two dollar signs for a formula.
 
 ## 0.2.0 — 2026-12-26
 

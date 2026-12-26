@@ -8,7 +8,7 @@ from functools import lru_cache
 from .types import AmbiguousAmount, Scale
 from .vocab import tidy
 
-__all__ = ["ASSUMED_MONEY", "covers", "names_money", "only_taxes"]
+__all__ = ["ASSUMED_MONEY", "covers", "names_money", "not_money", "only_taxes", "row_scale"]
 
 #: The note on a row that no word below places.
 ASSUMED_MONEY = "was taken to be an amount of money, as its header says"
@@ -19,7 +19,45 @@ _PER_SHARE = re.compile(
     re.IGNORECASE,
 )
 #: The rows under an "Earnings per share" heading: the heading is what says so, not the label.
-_UNDER_HEADING = re.compile(r"\W*(?:basic|diluted)(?:\W+(?:and|&)?\W*diluted)?\W*", re.IGNORECASE)
+_UNDER_HEADING = re.compile(
+    r"\W*(?:basic|diluted)(?:\W+(?:and|&)?\W*diluted)?\W*"
+    # "Diluted earnings", "Basic income/(loss)": not "Basic materials", nor a number of shares.
+    r"(?:(?:net|earnings|income|loss|profit|and|from|continuing|discontinued|operations|total)\W*)*",
+    re.IGNORECASE,
+)
+#: What a row's name says about its item, and not about the figure: "Common stock, $0.01 par
+#: value; 5,000 shares authorized" is money, and so is "Dividends ($1.50 per share)".
+_ABOUT = re.compile(
+    r"\s*\([^()]*[0-9][^()]*\b(?:par|shares?)\b[^()]*(?:\)|$)"
+    r"|\s*\([^()]*\b(?:par|shares?)\b[^()]*[0-9][^()]*(?:\)|$)"
+    r"|[\s,]*(?:\b(?:at|of)\s+)?\(?[$€£₹]\s?[0-9][0-9.,]*\)?\s*/?\s*per\s+(?:\w+\s+){0,3}shares?\b"
+    r"|\s*\bin\s+excess\s+of\s+(?:par|stated)(?:\s+value)?\b",
+    re.IGNORECASE,
+)
+_STOCK = re.compile(
+    r"(?P<item>.*?\b(?:stock|capital|surplus|(?:common|ordinary|preferred|preference|equity)\s+shares)"
+    r"\b[^,:;(]*?)(?:[,:;(]|\s-|-\s)[\s-]*"
+    r"(?=.*(?:[$€£₹]\s?[0-9.]|\bpar\b|[0-9]\s+(?:\w+\s+){0,3}shares?\b))"
+    r"(?=.*(?:\bpar\b|[0-9]\s+(?:\w+\s+){0,3}shares?\b|\bauthori[sz]ed\b.*[0-9]{3})).*",
+    re.IGNORECASE,
+)
+#: "Shares authorized: 3,500,000,000; shares issued: 2,038,893,979" is the row of the stock itself.
+_COUNTS_GIVEN = re.compile(r"\W*shares\b[^:]{0,20}:.*[0-9]{1,3}(?:,[0-9]{3}){2}.*", re.IGNORECASE)
+#: "Net loss for basic and diluted loss per share" is the whole loss, "Shares used to compute
+#: earnings per share" a number of shares.
+_USED_FOR = re.compile(
+    r"\s+(?:used\b|for\s+(?:the\s+)?(?:basic|diluted|comput|calculat|purpose|per[\s-]))"
+    r".*\b(?:per[\s-]+(?:\w+\s+){0,2}shares?|EPS)\b.*",
+    re.IGNORECASE,
+)
+#: A mark for a footnote: "Discount rate (2)", "Earnings per share1". "(x)" is "times".
+_FOOTNOTE = re.compile(r"(?:\s*\((?!x\))[a-z0-9]{1,2}\))+$|(?<=[a-z])[0-9¹²³]{1,2}$", re.IGNORECASE)
+#: A scale of the row's own: "Risk-weighted assets (in billions)".
+_OWN_SCALE = re.compile(
+    r"[(\[]([^()\[\]]*(?:\bin\b|000|\b(?:thousand|million|billion|lakh|crore)s?\b)[^()\[\]]*)[)\]]"
+    r"|\b(in\s+(?:thousands|millions|billions|lakhs|crores?))\W*$",
+    re.IGNORECASE,
+)
 _SHARES = re.compile(r"(?<!per )(?<!per-)\b(?:shares?|share counts?)\b", re.IGNORECASE)
 _SHARE_COUNT = re.compile(
     r"\bshares?\b.*\b(?:outstanding|count)\b|\b(?:number|no\.?|nos\.?)\s+of\b"
@@ -34,8 +72,9 @@ _SHARE_MONEY = re.compile(
 )
 #: Rows that are not amounts of money at all, so a scale for amounts does not reach them.
 _NOT_MONEY = re.compile(
-    r"\bratios?\b|\bpercentages?\b|%|\b(?:number|no\.|nos\.)\s+of\b"
-    r"|\b(?:face|par|nominal)\s+value\b"
+    # Not "5.875% notes due 2026" or "Impact of a 10% change".
+    r"\bratios?\b|\bpercentages?\b|(?<![0-9])(?<![0-9]\s)%|^\W*[0-9.,\s-]+%\W*$|\b(?:number|no\.|nos\.)\s+of\b"
+    r"|(?<!at )\b(?:face|par|nominal)\s+value\b"
     r"|\bgrowth\W*$|\bgrowth\s+(?:rate|yoy|y-o-y|\()"
     r"|\b(?:operating|profit|ebitda?|ebit|net|interest|pat|pbt)\s+margins?\b"
     r"|\bpay-?\s?out\W*$|(?<!insurance )\bcover\W*$|\bgearing\b|\badequacy\b|\bturns\W*$"
@@ -47,13 +86,16 @@ _NOT_MONEY = re.compile(
     r"|\baverage\b.*\b(?:life|maturity|tenor|tenure|age|duration)\b|\((?:years|months)\)"
     r"|\byields?\W*$|\b(?:roe|roce|roi|roa|roic|ronw|irr|cagr|crar|nim)\b"
     # The return on a pension's plan assets is an amount.
-    r"|\breturn\s+on\s+(?!(?:the\s+)?(?:plan\b|scheme\b))"
+    r"|(?<!expected )\breturn\s+on\s+(?!(?:the\s+)?(?:plans?\b|schemes?\b))"
+    r"|\brates?\s+of\s+(?:return|interest|inflation|(?:\w+\s+)?increases?)\b|^\W*prices?\W*$"
     r"|\b(?:inventory|stock|debtors?|receivables?|creditors?|payables?|assets?|capital)"
     r"\s+turnover\b"
     # "Revenue per user", not "as per the balance sheet".
     r"|(?<!as )\bper\s+(?:user|customer|subscriber|member|employee|fte|head|capita|store|room"
     r"|day|month|sq|square|tonne|ton|kg|mt|barrel)\b|\bscore\W*$"
-    r"|\b(?:rate|rating|leverage|coverage|multiple|multiplier|occupancy|utili[sz]ation|attrition|churn)\W*$"
+    # "Interest rates" may be a kind of contract, and "Income taxed at another rate" is income.
+    r"|^(?!.*\b(?:at|effects?|impact|subject|different)\b).*\brate\W*$"
+    r"|\b(?:rating|leverage|coverage|multiple|multiplier|(?:capacity|asset)\s+utili[sz]ation|attrition|churn)\W*$"
     r"|\bmarket\s+share\b|\bp/e\b|\bev\s?/|\bin\s+times\b|\((?:x|times|bps|days)\)|\bbps\W*$"
     # "Debtor days" and "Days payable", not "due within 90 days".
     r"|^\W*days\b|(?<![0-9])(?<![0-9]\s)\bdays\W*$|\bconversion\s+cycle\b",
@@ -89,7 +131,7 @@ _MOVES = re.compile(
     r"\b(?:trans?fer|re-?class|adjust|reconcil|attribut|relat|pa(?:y|id)|due|add|charge|credited"
     r"|debited|allocat|appropriat|contribut|carried|taken|recogni|conver|writ|movement|exposure"
     r"|distribut|return|capitali[sz]ed|mov|revers|given|made|brought|apportion|assign|subject"
-    r"|equal|up|prior|respect|access|right|loss(?:es)?\s+due)",
+    r"|equal|amorti|accret|accru|up|prior|respect|access|right|loss(?:es)?\s+due)",
     re.IGNORECASE,
 )
 _PAIR = re.compile(
@@ -114,6 +156,9 @@ _DOUBTFUL = re.compile(
     r"|\bcost\s+of\s+(?:funds|borrowings?|deposits)\W*$|\bcover\W*$|\bnp[al]s?\b"
     r"|\b(?:change|increase|decrease|variance|conversion|yoy|y-o-y|qoq)\W*$"
     r"|\b(?:yoy|qoq|vs|versus|average|profitability)\b|\beffective\s+interest\W*$"
+    r"|\breturn\s+on\b|\brates?\W*$|\b(?:occupancy|utili[sz]ation)\W*$|\bper\s?cent\b"
+    r"|^\W*(?:balance\s+)?(?:outstanding(?=\W*$|\W+(?:at|as|on|beginning|end)\b)"
+    r"|granted|vested|(?:un|non-?)vested|exercis|forfeited|cancel)"
     r"|\b(?:mix|burden|incidence|intensity|penetration)\W*$"
     r"|\b(?:revenue|sales|segment|profit)\s+share\W*$"
     r"|\b(?:unit|market|selling|issue|share|strike|exercise)\b.*\bprices?\b"
@@ -172,15 +217,16 @@ _LEFT_OUT = re.compile(
     r"|\boperational\b|\boperating data\b",
     re.IGNORECASE,
 )
+_SHARES_SCALED = re.compile(r"\bshares\b.*\bin\s+(?:thousands|millions|billions)", re.IGNORECASE)
 _FILLER = {"data", "amount", "information", "figure", "and", "the", "for", "or"}
 
 
 def covers(scale: Scale, label: str) -> tuple[bool, bool]:
     """Whether the header's scale applies to the row ``label``, and whether its currency does."""
-    label = tidy(label)
+    label = _item(label)
     left_out = " ".join(scale.exceptions)
     per_share = bool(_PER_SHARE.search(label))
-    if scale.multiplier > 1 and _UNDER_HEADING.fullmatch(label):
+    if scale.multiplier > 1 and label and _UNDER_HEADING.fullmatch(label):
         raise AmbiguousAmount(
             f"{label!r} is usually earnings per share or a number of shares: "
             "pass the heading above it as part of the label"
@@ -200,6 +246,11 @@ def covers(scale: Scale, label: str) -> tuple[bool, bool]:
     if _SHARES.search(_PER_SHARE.sub(" ", left_out)) and _SHARES.search(label):
         if _SHARE_MONEY.search(label) and not _SHARE_COUNT.search(label):
             return _money_row(scale, label)
+        if _SHARES_SCALED.search(left_out):
+            raise AmbiguousAmount(
+                f"{label!r} may be a number of shares, which have a scale of their own in the "
+                f"header {scale.text!r}"
+            )
         if _SHARE_COUNT.search(label):
             return False, False
         raise AmbiguousAmount(
@@ -219,14 +270,41 @@ def covers(scale: Scale, label: str) -> tuple[bool, bool]:
 
 
 def _money_row(scale: Scale, label: str) -> tuple[bool, bool]:
-    if scale.multiplier > 1 and (
-        _NOT_MONEY.search(label) or _COUNTED.fullmatch(label) or _ratio(label)
-    ):
+    if scale.multiplier > 1 and _other_kind(label):
         raise AmbiguousAmount(
             f"{label!r} is not an amount of money, or is one of a single share: the scale in "
             f"{scale.text!r} may not reach it"
         )
     return True, True
+
+
+def _other_kind(label: str) -> bool:
+    return bool(_NOT_MONEY.search(label) or _COUNTED.fullmatch(label) or _ratio(label))
+
+
+def not_money(name: str) -> bool:
+    """Whether a row or column is named for a ratio, a rate, a count or a figure per share."""
+    name = _item(name)
+    return _other_kind(name) or bool(_PER_SHARE.search(name))
+
+
+def row_scale(label: str) -> str | None:
+    """The part of a row's name that may state a scale of its own, as in "Assets (in billions)"."""
+    found = _OWN_SCALE.search(label)
+    return (found[1] or found[2]) if found else None
+
+
+@lru_cache(maxsize=1024)
+def _item(label: str) -> str:
+    """The row's name without footnote marks and without what only describes the item."""
+    label = _USED_FOR.sub("", _ABOUT.sub(" ", _FOOTNOTE.sub("", tidy(label)))).strip()
+    if _COUNTS_GIVEN.fullmatch(label):
+        return "stock"
+    stock = _STOCK.fullmatch(label)
+    if stock and not _SHARE_COUNT.search(stock["item"]):
+        # "Common shares, $0.20 par value" is what they were paid in at, not how many there are.
+        label = re.sub(r"\bshares\b", "stock", stock["item"], flags=re.IGNORECASE)
+    return label.strip()
 
 
 @lru_cache(maxsize=1024)
@@ -248,7 +326,7 @@ def _ratio(label: str) -> bool:
 @lru_cache(maxsize=1024)
 def names_money(label: str) -> bool:
     """Whether the row's name says that it holds an amount of money, and nothing in it doubts it."""
-    label = tidy(label)
+    label = _item(label)
     return bool(_MONEY.search(label)) and not (
         _DOUBTFUL.search(label) or _RATIO.fullmatch(label)
         or (_SPLIT.fullmatch(label) and not _MOVES.search(label))
