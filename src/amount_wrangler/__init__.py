@@ -10,7 +10,9 @@ not mean the same thing.
     Decimal('391035000000')
 """
 
-from .format import format_amount
+from .agree import Agreement, agrees, find_agreeing
+from .find import Found, find_amounts
+from .format import choose_unit, format_amount
 from .header import detect_scale
 from .parse import Diagnostic, diagnose, parse_amount
 from .types import (
@@ -40,6 +42,7 @@ format = format_amount
 # ``format`` is left out, so ``import *`` does not replace the built-in.
 __all__ = [
     "parse_amount", "detect_scale", "diagnose", "format_amount", "total", "strict_mode",
+    "agrees", "find_agreeing", "choose_unit", "find_amounts", "Agreement", "Found",
     "Amount", "Scale", "Diagnostic", "Kind", "Basis",
     "AmountError", "ParseError", "NotAnAmount", "AmbiguousAmount", "MismatchError",
     "CurrencyMismatch", "BasisMismatch", "TypeMismatch", "RangeNotSupported",

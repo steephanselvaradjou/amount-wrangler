@@ -45,8 +45,20 @@ Refused, and read now:
 - `5.875% notes due 2026`, `Impact of a 10% change`, `Occupancy`, `Interest rates`, `Tax at the statutory
   rate` and `Amortization of premium to interest expense`, some with a note.
 
+Written differently:
+
+- `format_amount` rounds halves away from zero, as spreadsheets and browsers do: 0.125 to two decimals is 0.13.
+  They went to the even digit.
+
 ### Added
 
+- `find_amounts(text)`: the amounts inside a longer text, each with its place and what `diagnose` says. A word
+  that changes the meaning is reported with it, such as `over`, `about` or `per share`.
+- `agrees(written, source)`: whether one figure is another, or the other rounded, and if not, why.
+  `find_agreeing` checks one against many.
+- `format_amount` takes `unit`, `symbol`, `unit_name`, `rounded_mark` and `step_down`, to write a whole column
+  alike, and `choose_unit` picks the unit.
+- `cases/`: what `format_amount` and `choose_unit` give, as JSON, for code in other languages.
 - `benchmark/annual_reports.jsonl`: 539 rows from the US reports, and `benchmark/european_reports.jsonl`: 192
   rows from the European ones. `benchmark/languages.jsonl`: 113 cases in other languages.
 

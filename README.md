@@ -87,7 +87,60 @@ Decimal('1250050000')
 ```
 
 `to` takes any scale the library reads. `format_amount` writes rupees in lakh and crore unless
-you pass `style="international"`.
+you pass `style="international"`. Halves round away from zero.
+
+For a column, choose one unit and use it in every cell:
+
+```python
+>>> from amount_wrangler import Amount, choose_unit
+>>> column = [Amount.of(n, "USD") for n in (250_000, 1_200_000, 35_000_000)]
+>>> unit = choose_unit(column)
+>>> [format_amount(a, unit=unit, digits=2, rounded_mark=False) for a in column]
+['US$0.25 M', 'US$1.20 M', 'US$35.00 M']
+
+```
+
+`symbol="$"` changes the mark, `symbol=False` and `unit_name=False` leave a bare number for a column whose
+header says the rest, and `step_down=True` writes very small amounts in a smaller unit. The
+[shared cases](https://github.com/steephanselvaradjou/amount-wrangler/tree/main/cases) are plain JSON, for code in another language that has to write the
+same text.
+
+## Amounts inside a text
+
+```python
+>>> from amount_wrangler import find_amounts
+>>> text = "Sales rose 12.5% to €1.25 billion, with over $5m from Asia. We paid 5m."
+>>> for found in find_amounts(text):
+...     print(found.start, repr(found.text), found.reading.status, found.limit)
+11 '12.5%' ok 
+20 '€1.25 billion' ok 
+45 '$5m' assumed over
+68 '5m' unclear 
+
+```
+
+Each one has its place in the text and what `diagnose` says about it. Plain numbers, dates and codes are
+left out. What cannot be read, such as `$5 mil` or `five million`, is reported and not dropped, and so is a
+word that changes the meaning: `over`, `about`, `per share`.
+
+An amount is read as it stands in the sentence. If a report says elsewhere that its figures are in
+millions, `$510` is still 510 dollars.
+
+## Does a figure match its source?
+
+```python
+>>> from amount_wrangler import agrees
+>>> agrees("US$1.34 billion", "US$1,343.1 million").how
+'rounded'
+>>> agrees("US$1.43 billion", "US$1,343.1 million").how
+'value'
+>>> agrees("US$1 billion", "US$1,343.1 million").notes
+('rounding moved it by 26%',)
+
+```
+
+The written figure may round its source, and not the other way round. `max_error="0.05"` refuses coarse
+rounding. `find_agreeing(figure, sources)` checks one figure against many.
 
 ## Tables: the scale is in the header
 
@@ -294,6 +347,10 @@ money.
 test them. Of 2,819 amounts of money under a header, 97.6% were right, 2.3% were refused and 1 was wrong.
 The release before refused half of them. There were no German reports among them.
 
+**The sentences of 40 of the US reports** tested `find_amounts` before its rules had seen them. Of 6,019 tagged
+amounts whose unit is in the sentence, 6,013 were right. One was misread, two were not found, and three
+had a tag that does not fit the text. Another 761 were like `$510` above, with the unit said elsewhere.
+
 **A review of the code after that found more**, and most of them were wrong without saying so: a scale
 lost after "excluding tax", misspelt units taken as no scale, rows such as `Employees` scaled as
 money. A second look found more of the same kinds, such as `Debt/Equity`.
@@ -311,8 +368,8 @@ every time.
 
 Physical units ([pint](https://github.com/hgrecco/pint) has those), currency conversion, guessing
 gross or net, dates and fiscal years
-([date-wrangler](https://github.com/steephanselvaradjou/date-wrangler)), finding amounts inside
-longer text, number words ("five million"), and digits other than 0-9.
+([date-wrangler](https://github.com/steephanselvaradjou/date-wrangler)), number words ("five
+million"), and digits other than 0-9.
 
 **Not read yet:** Chinese and Japanese scales (`5億`), Czech, Hungarian, Romanian, Greek and Russian
 ones (`tis. Kč`), short forms that differ by language (`R$ 5 mi`), words for 10^12 that others use for
