@@ -11,3 +11,7 @@ dist/
 .coverage
 htmlcov/
 .hypothesis/
+
+# The last release, unpacked for scripts/answer_sweep.py
+/old/
+/old.tar

@@ -1,0 +1,62 @@
+name: Wrong reading
+description: An amount or a header was read wrongly, or refused when it is clear
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Each report can become a permanent test. Please leave out anything private: the shape of
+        the text is enough, so change the digits if you need to.
+  - type: input
+    id: text
+    attributes:
+      label: Text
+      description: Exactly as written, with its spaces and signs.
+      placeholder: "48,213.60"
+    validations:
+      required: true
+  - type: input
+    id: header
+    attributes:
+      label: Header
+      description: The table header, column name or note that states the unit, if there is one.
+      placeholder: "(US$ in millions, except per share data)"
+  - type: input
+    id: label
+    attributes:
+      label: Row name
+      description: The name of the row the cell is in, if it came from a table.
+      placeholder: "Net sales"
+  - type: input
+    id: settings
+    attributes:
+      label: Settings
+      description: Any others you passed.
+      placeholder: 'decimal_mark=","'
+  - type: input
+    id: expected
+    attributes:
+      label: Expected answer
+      description: The full value and its currency, or "unclear" if it should have been refused.
+      placeholder: "48213600000 USD"
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What you got
+      description: The output of `print(diagnose(text, scale=header, label=row_name))`.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The output of `amount-wrangler --version`.
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Where it comes from
+      description: The country, language or kind of document. A link to a public report helps a lot.

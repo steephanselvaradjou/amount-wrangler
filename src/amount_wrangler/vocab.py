@@ -8,7 +8,7 @@ import re
 SCALE_WORDS: dict[str, int] = {
     "thousand": 3, "thousands": 3, "k": 3,
     "lakh": 5, "lakhs": 5, "lac": 5, "lacs": 5,
-    "thous": 3, "thsd": 3, "tsd": 3,
+    "thous": 3, "thsd": 3, "tsd": 3, "tausend": 3,
     "million": 6, "millions": 6, "mn": 6, "mln": 6, "mio": 6, "millionen": 6,
     "crore": 7, "crores": 7, "cr": 7, "crs": 7,
     "billion": 9, "billions": 9, "bn": 9,
@@ -17,12 +17,21 @@ SCALE_WORDS: dict[str, int] = {
 }
 #: Scale words of languages that write 1.234,5: next to one, "1.234" is not clearly 1.234.
 CONTINENTAL = frozenset({
-    "tsd", "mio", "millionen", "mrd", "mld", "mlrd", "milliard", "milliards", "milliarden",
+    "tsd", "tausend", "mio", "millionen", "mrd", "mld", "mlrd", "milliard", "milliards",
+    "milliarden",
 })
 #: Short forms that differ by language: "mil" is a million in English and a thousand in Portuguese.
 UNSURE = frozenset({
     "mil", "mill", "mills", "mille", "mia", "md", "mds", "bil", "bill", "tril", "thou", "ths",
+    "arab", "kharab", "hazar", "oku", "man",
 })
+#: Scales of other languages, not read. A header with one of these must not count as having none.
+FOREIGN = re.compile(
+    r"\b(?:milliers|milhares|milh[oõ]es|milh[aã]o|bilh[oõ]es|mill[oó]n(?:es)?|billones"
+    r"|miles\s+de|migliaia|milioni|miliardi|miljoner|miljoen|miljarder|miljard|zehntausend|tys|tkr|mkr"
+    r"|тыс|млн|млрд)\b|[十百千万萬億亿兆]+\s*(?:円|元|日元|美元|港元|韩元|ドル|$|[)）])|[천만억]\s*원",
+    re.IGNORECASE,
+)
 #: Letters whose case matters, all of them clear.
 SCALE_LETTERS: dict[str, int] = {"M": 6, "MM": 6, "B": 9}
 #: Letters that are physical units too: scales only when something says it is money.

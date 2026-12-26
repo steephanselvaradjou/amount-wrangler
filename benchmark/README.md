@@ -12,6 +12,7 @@ scale or currency (`Revenue`) now has no answer. It used to be taken as written.
 
     python benchmark/run.py                     # amount-wrangler, and any other reader installed
     python benchmark/run.py --file heldout.jsonl
+    python benchmark/speed.py                   # time per cell
 
 ## What the answers mean
 
@@ -75,7 +76,7 @@ per share row under a header that says nothing about per share data has no answe
 a ratio, a percentage, rate, margin or growth without its sign, a face value, a number of days or a
 number of things: the header is about amounts of money. `excluding GST` says how the figures were
 worked out: every row is scaled, and only a row named for that tax is unclear. A cell that needs no header (`45%`, `₹4 crore`) is clear in any row.
-A unit that is not understood or misspelt, a plain number under a header that states no scale, and figures "rounded to the nearest thousand", have no answer. `12,50` stays unclear under any header, and a lone dash is not an amount.
+`in 100 million yen` is a unit of 10^8; `(100 million yen)` and `RMB 10,000` may be amounts, so they have no answer. A unit that is not understood or misspelt, a plain number under a header that states no scale, and figures "rounded to the nearest thousand", have no answer. `12,50` stays unclear under any header, and a lone dash is not an amount.
 
 ## Case format
 

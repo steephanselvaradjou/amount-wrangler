@@ -2,10 +2,10 @@
 
 ## Unreleased
 
-Corrections from a review of the code, and from reading 28 published reports from India, Pakistan, the UK, Germany, Australia,
-Singapore and Hong Kong, and 31 results filed with the NSE. **All of these change answers.**
+Corrections from a review of the code, and from reading 28 published reports from Asia, Europe and
+Australia and 31 stock exchange filings.
 
-### Fixed
+### Changes answers
 
 Wrong without saying so:
 
@@ -13,15 +13,28 @@ Wrong without saying so:
   it leaves out.
 - `₹ Millon`, `$ mil`, `(Lkhs ₹)` and `B$ million` raise, and `£'m`, `₹ in 00,000`, `£'000,000`,
   `Rs.(000)`, `$ x 1,000`, `in Mrd. €` and `TEUR` are read. Most were taken as no scale.
-- `R$ million` was an open dollar. It is Brazilian reais.
+- `Unit: 100 million yen` and `in RMB 10 thousand` were taken as no scale, and are read now.
+  `(100 million yen)` and `RMB 10,000` raise, since they may be amounts.
+- `(em milhares de reais)`, `en miles de €`, `tys. zł`, `¥ (百万円)` and `₹ Arab` raise. They were taken as no
+  scale.
+- A header that is itself an amount, such as `₹1,00,000` or `(US$1,000)`, and one with a word that is
+  not understood after the currency, such as `₹ Zillions`, raise. They were taken as no scale.
+- `Revenue (000)` is in thousands. It was taken as no scale, with a note.
+- `R$ million` and `NT$ in thousands` were an open dollar. They are Brazilian reais and Taiwan dollars.
+- `(RMB million)`, `(Millions of yen)`, `(in billions of won)` and `RM'000` now state their currency. They
+  had the scale only.
 - `500 T€` was 500 trillion. It is 500 thousand, as is `500 TEUR`.
-- `1.234` under `in Mio. €` was 1.234 million, and in German it is 1,234 million. It is unclear now,
-  and `decimal_mark` settles it.
+- `1.234` under `in Mio. €` was 1.234 million, and in German it is 1,234 million. `1,234` has the same
+  problem the other way round. Both are unclear now, as is `1.234 Mio. €`, and `decimal_mark` settles
+  them.
 - `Employees`, `Revenue growth`, `Operating margin`, `Debtor days` and the like raise under a header
   with a scale. A row whose name does not show that it is money gets a note.
 - `GST payable` under `₹ in crore (excluding GST)` was not scaled. It is unclear now.
 - Negative amounts, `-amount`, `abs()` and `format_amount` were rounded to the caller's decimal
   precision, 28 digits unless changed.
+- `parse_amount` raises for a plain number under a header that states no scale or currency, such as
+  `Revenue`. It used to add a note, while `read_column` raised. Leave the header out to keep the old
+  reading.
 
 From published reports:
 
@@ -38,15 +51,20 @@ From published reports:
 - `US $` with a space is US dollars.
 
 - `benchmark/review.jsonl`: the cases from the review.
+- `benchmark/speed.py`. Reading a cell takes about a quarter less time than before.
+- `scripts/answer_sweep.py` lists every answer that differs between two versions. Each kind of
+  difference it found against 0.1.0 is covered in these notes.
+- What counts as a breaking change, in the README; `CONTRIBUTING.md`, `SECURITY.md` and a form for
+  wrong readings.
 
 ### Changed
 
-- `parse_amount` raises for a plain number under a header that states no scale or currency. It used
-  to add a note, while `read_column` raised.
 - `Amount` and `Scale` accept ISO 4217 codes only, in any case: `"inr"` is `"INR"`.
 - `str()` and `format_amount` write gross or net, so the text reads back as the same amount.
 - The message for broken digit grouping is shorter. The documentation and examples use currencies
   from around the world.
+
+### Fixed
 
 - `total()` warnings point at the caller's line.
 - `Scale.apply` with a `Decimal` never finds its decimal point unclear.

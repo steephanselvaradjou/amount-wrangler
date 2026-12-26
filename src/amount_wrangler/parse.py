@@ -164,11 +164,19 @@ def parse_amount(
     ):
         raise BasisMismatch(f"{text!r} says {amount.basis.value}, not {declared.value}")
     if declared is not Basis.UNSPECIFIED:
-        amount = replace(amount, basis=declared)
-    return replace(
+        _finish(amount, basis=declared)
+    return _finish(
         amount, text=text, notes=tuple(n for n, _ in context.notes),
         confidence=min((c for _, c in context.notes), default=1.0),
     )
+
+
+def _finish(amount: Amount, **fields: object) -> Amount:
+    """Set fields of an amount that was just made and that nobody else has. ``replace`` would
+    check its numbers again each time, which took a quarter of the time of reading a cell."""
+    for name, value in fields.items():
+        object.__setattr__(amount, name, value)
+    return amount
 
 
 def _for_row(scale: Scale, label: str | None, context: _Context) -> Scale:
@@ -235,7 +243,7 @@ def _read(text: str, context: _Context) -> Amount:
     amount = _range(sides[0], sides[1], text, context) if len(sides) == 2 else _single(
         sides[0], text, context
     )
-    return replace(amount, approximate=approximate, basis=basis)
+    return _finish(amount, approximate=approximate, basis=basis)
 
 
 def _take_basis(tokens: list[_Token]) -> tuple[list[_Token], Basis]:

@@ -1,5 +1,10 @@
 # amount-wrangler
 
+[![CI](https://github.com/steephanselvaradjou/amount-wrangler/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/steephanselvaradjou/amount-wrangler/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/amount-wrangler)](https://pypi.org/project/amount-wrangler/)
+[![Python](https://img.shields.io/pypi/pyversions/amount-wrangler)](https://pypi.org/project/amount-wrangler/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/steephanselvaradjou/amount-wrangler/blob/main/LICENSE)
+
 Turns messy business amounts into exact values, and refuses to combine amounts that don't
 mean the same thing.
 
@@ -14,13 +19,30 @@ Decimal('391035000000')
 
 ```
 
-A figure read without its header is wrong by a thousand or a million times, and nothing about the
-number looks wrong. This library reads the header, keeps every digit, and when a text has two
-sensible readings it says so instead of picking one.
+<!-- No version of this library anywhere in this file, on purpose: PyPI shows the released one
+     above it, and a copy here would go stale. tests/test_packaging.py checks this. -->
+> **Status: beta.** The API may still change before 1.0.
+> [What counts as a breaking change](https://github.com/steephanselvaradjou/amount-wrangler#what-counts-as-a-breaking-change) says how, and what that
+> means for the answers themselves.
 
-> **Status: beta.** The API may still change before 1.0; the
-> [changelog](https://github.com/steephanselvaradjou/amount-wrangler/blob/main/CHANGELOG.md)
-> will say when it does.
+## Why another amount library
+
+Most parsers answer "what number is this?". amount-wrangler answers **"how much money is this, and
+can I add it to that?"**
+
+In a report, `391,035` can mean 391 billion dollars, because the scale is in the table header. So the
+header is part of the reading, and so are the currency and whether the amount is gross or net. If a
+text has two sensible readings, you get a reason and what it could mean, not a guess.
+
+**Check it yourself.** On 150 cases written by an author who had seen neither the parser nor its other
+tests, the first run got all 150 right. Then 80 awkward cases from published reports found 13
+mistakes, and a review of the code found more, such as a scale lost after "excluding tax". Those are
+fixed, and every one is now a test. The [benchmark](https://github.com/steephanselvaradjou/amount-wrangler/tree/main/benchmark) lists every case, and
+[How well it works](https://github.com/steephanselvaradjou/amount-wrangler#how-well-it-works) says what this does not show.
+
+It still does not read Chinese and Japanese scales (`5億`), most scale words in other languages, or a
+minus sign after the number. It refuses those. It cannot always tell that a row is not money: a name
+it does not know is scaled, with a note.
 
 ## Install
 
@@ -89,7 +111,8 @@ the heading above it too, as in `Earnings per share: Diluted`. A cell with its o
 
 These raise instead of guessing, unless the cell is clear without its header, as `45%` is:
 
-- a unit that is misspelt or differs by language: `₹ Millon`, `$ mil`;
+- a unit that is misspelt, or in a form that is not read: `₹ Millon`, `$ mil`, `(em milhares de reais)`;
+- `(100 million yen)`, which is a unit or an amount. `in 100 million yen` is read as the unit;
 - a row that is not an amount of money: `Employees`, `Revenue growth`, `Debtor days`;
 - a header passed to `parse_amount` that states no scale or currency, such as `Revenue`;
 - `1.234` or `1,234` under `Mio. €`, `Mrd. €` or `TEUR`, where the comma may be the decimal mark.
@@ -235,17 +258,20 @@ Two limits on what this shows. The public cases and the library have the same au
 held-out cases were written from the rules by an author who saw neither, but both were AI
 assisted, so they may share blind spots: later probing by hand still found header wordings that
 neither set had covered. If you find a wrong answer, please
-[report it](https://github.com/steephanselvaradjou/amount-wrangler/issues).
+[report it](https://github.com/steephanselvaradjou/amount-wrangler/issues/new?template=wrong_reading.yml):
+it becomes a permanent test.
 
 **Real reports found what those sets did not.** 28 published reports from Asia, Europe and
-Australia and 31 stock exchange filings, read after 0.1.0, gave 80 more cases, chosen because their
-headers and rows vary or are awkward. Version 0.1.0 got 13 of them wrong. They are fixed and now
-part of the tests, which says nothing about the next unusual header: check the ones you use with
-`diagnose`. Most were from Asia, and none from the US.
+Australia and 31 stock exchange filings, read after the first release, gave 80 more cases, chosen
+because their headers and rows vary or are awkward. The first release got 13 of them wrong. Most
+were from Asia, and none from the US.
 
 **A review of the code after that found more**, and most of them were wrong without saying so: a scale
 lost after "excluding tax", misspelt units taken as no scale, rows such as `Employees` scaled as
-money. The 80 cases in `review.jsonl` came from it, and all are read correctly now.
+money. The 103 cases in `review.jsonl` came from it.
+
+All of these are fixed and now part of the tests, which says nothing about the next unusual header:
+check the ones you use with `diagnose`.
 
 **It is not a claim about AI models.** In a small test before this library was written, Claude
 Sonnet answered 58 of 60 such questions as expected, and the other two are open to debate. The
@@ -261,6 +287,41 @@ longer text, number words ("five million"), and digits other than 0-9.
 
 **Not read yet:** Chinese and Japanese scales (`5億`), short forms that differ by language (`R$ 5 mi`),
 and a minus sign after the number (`1,200-`). These are refused, not guessed.
+
+## What counts as a breaking change
+
+A parser can break you in two ways: by changing its API, or by changing its answers. The second
+matters more here. A header read another way can move a figure ten million times, while your code
+still runs.
+
+| Change | Released as |
+|---|---|
+| A public name removed or renamed, a signature or return type changed, a setting removed | a new **major** version, or a **minor** one before 1.0 |
+| An amount or header that was misread is now read correctly, or refused | a **patch** or **minor** version, marked *Changes answers* |
+| A deliberate new reading under the default settings | a **minor** version, marked *Changes answers*, with the old reading and how to keep it |
+| A text that was refused is now read | a **minor** version |
+| Speed, error messages, documentation | any version |
+
+No answer changes silently. Before every release, every text, header and row name in the benchmark
+and the tests is read under several settings and compared with the previous release
+(`scripts/answer_sweep.py`). Each difference is reviewed, and each one that ships is listed under
+**Changes answers** in the [changelog](https://github.com/steephanselvaradjou/amount-wrangler/blob/main/CHANGELOG.md).
+
+Before anything public is removed, using it gives a `DeprecationWarning` that names the replacement,
+for at least one minor version.
+
+To hold your answers fixed, pin the exact version and read the changelog before you move it.
+
+## Security
+
+The core opens no files or connections and runs no code from what it reads, and the length of every
+text is capped. To report a vulnerability, see [SECURITY.md](https://github.com/steephanselvaradjou/amount-wrangler/blob/main/SECURITY.md).
+
+## Contributing
+
+A wrong reading is the most useful thing to report: there is a
+[form for it](https://github.com/steephanselvaradjou/amount-wrangler/issues/new?template=wrong_reading.yml), and each one becomes a permanent test. See
+[CONTRIBUTING.md](https://github.com/steephanselvaradjou/amount-wrangler/blob/main/CONTRIBUTING.md).
 
 ## License
 

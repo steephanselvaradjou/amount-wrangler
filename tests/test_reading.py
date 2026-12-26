@@ -1,6 +1,7 @@
 """Settings, notes, diagnose, and inputs found by probing after both case files were written."""
 
 from decimal import Decimal as D
+from time import perf_counter
 
 import pytest
 
@@ -36,7 +37,7 @@ def test_headers_found_by_probing(header, want):
 
 
 @pytest.mark.parametrize("header", [
-    "₹ in 100 crore", "(₹ in ten lakhs)", "Rs/Lakhs", "₹/million", "T£", "t€", "₹ in lkhs",
+    "₹ 100 crore", "(₹ in ten lakhs)", "Rs/Lakhs", "₹/million", "T£", "t€", "₹ in lkhs",
     "(₹ Lkhs)", "Revenue (Cr)", "Revenue (M)", "Volume in L", "Length in m", "Cr", "M",
     "₹ in crore / USD in million", "₹ in crore and lakh",
 ])
@@ -213,6 +214,17 @@ def test_a_decimal_mark_settles_a_space(mark):
     with pytest.raises(AmountError):
         parse_amount("12 500,5" if mark == "." else "12 500.5", decimal_mark=mark)
     assert parse_amount("12\u202f500").value == 12_500
+
+
+def test_the_longest_allowed_text_is_not_slow():
+    under = "(₹ in crore, except share data)"
+    start = perf_counter()
+    for word in ("except ", "excluding GST (", "shares ", "per a ", "₹ in ", "00,", "x 1000 ", " "):
+        for text, header, label in (("5", (word * 2000)[:2000], None), ("5", under, word * 50),
+                                    ((word * 200)[:200], None, None)):
+            diagnose(text, scale=header, label=label)
+    # About a third of a second; what this looks for would take minutes.
+    assert perf_counter() - start < 20
 
 
 def test_long_text_is_refused_quickly():

@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import re
 
+from .rows import names_money
 from .types import AmbiguousAmount, Scale
 from .vocab import (
     CODES,
     CONTINENTAL,
+    FOREIGN,
     MARKS,
     SCALE_LETTERS,
     SCALE_WORDS,
@@ -62,6 +64,17 @@ _COUNTS = {
 _MARKERS = re.compile(r"^\s*\(?[a-z]\)\s+(?=\w)|\([a-z]\)(?:\s*[-+/*x]\s*\([a-z]\))+")
 
 
+#: Words that may stand in a clause that says nothing but the unit: "Unit: 100 million yen".
+_IN_UNIT = {"in", "unit", "units", "expressed", "stated", "presented", "reported"}
+_AROUND_UNIT = {
+    "of", "all", "are", "amount", "amounts", "figure", "figures", "value", "values", "the",
+}
+#: What may follow a currency at the end of a header and is no unit: "INR audited".
+_NO_UNIT = {
+    "only", "each", "equivalent", "terms", "basis", "audited", "unaudited", "restated", "reported",
+    "adjusted", "actual", "actuals", "forecast", "estimated", "estimate", "average", "nominal",
+    "real", "constant", "local", "per", "rate", "change", "variance", "year", "month", "quarter",
+}
 #: 1,000 and 000,000, whose commas would look like the commas of a sentence.
 _ROUND = re.compile(r"(?<![0-9])(?<![0-9][.,])(?:1|0{2,3})(?:,0{2,3})+(?![0-9]|[.,][0-9])")
 #: Spellings that are one slip away from a scale, and are words of their own.
@@ -132,7 +145,8 @@ def _exceptions(main: str) -> tuple[str, tuple[str, ...]]:
     scales += [part for part in others if _RESUMES.match(part)]
     left_out = ",".join([first, *(part for part in others if part not in scales)]).strip(" ,.:")
     main = " ".join([before, *(f"( {s} )" for s in scales), *(f") {part}" for part in rest[1:])])
-    if _states(left_out) and not _states(main):
+    short = any(_short(("word", part.strip())) for part in left_out.split(","))
+    if (short or _states(left_out)) and not _states(main):
         raise AmbiguousAmount(
             f"{left_out!r} is left out, and has the only scale: write the scale first, as in "
             '"(US$ in millions) excluding tax"'
@@ -167,6 +181,12 @@ def detect_scale(text: str) -> Scale | None:
 def _scan(main: str, text: str) -> tuple[int, tuple[str, ...]] | None:
     """The power of ten and the currencies ``main`` states, or None if it states neither."""
     tokens = _join(_split_glued([(str(m.lastgroup), m.group()) for m in _TOKEN.finditer(main)]))
+    foreign = FOREIGN.search(main)
+    if foreign:
+        raise AmbiguousAmount(
+            f"{text!r} states a unit that is not understood: {foreign.group().strip()!r}"
+        )
+    counted = _counted_unit(main, text)
     places: dict[int, str] = {}
     options: tuple[str, ...] = ()
     doubtful: str | None = None
@@ -212,7 +232,7 @@ def _scan(main: str, text: str) -> tuple[int, tuple[str, ...]] | None:
                     unread = word  # (₹ Lkhs)
             elif previous[0] == "num":
                 # "above ₹10 lakh" is an amount; "₹ in 100 crore" is a scale nobody else uses.
-                if i > 1 and tokens[i - 2][1].lower() == "in":
+                if counted is None and i > 1 and tokens[i - 2][1].lower() == "in":
                     unread = f"{previous[1]} {word}"
             elif before == "per" or (before == "-" and i > 1 and tokens[i - 2][0] == "num"):
                 pass  # a rate, or "10-K"
@@ -247,10 +267,19 @@ def _scan(main: str, text: str) -> tuple[int, tuple[str, ...]] | None:
         elif kind == "zeros" and word.count("0") > 2 and previous[0] != "num":
             # A bare 000 may be anything: it counts after a currency or "in", or in brackets.
             before = previous[1].lower()
-            if word.strip() != "000" or before in ("(", "in") or _is_currency(previous):
+            if word.strip() != "000" or before in ("(", "in", "omitted") or _is_currency(previous):
                 places[word.count("0")] = "'" + word.strip().strip("'s")
         i += 1
 
+    words = [t for t in tokens if t[1] not in ("(", ")", "[", "]", ":", ".", ",")]
+    if not places and counted is None and len(words) == 2 and _is_currency(words[0]):
+        kind, word = words[1][0], words[1][1].rstrip(".").lower()
+        if kind == "word" and not _is_currency(words[1]) and not names_money(word) and (
+            word not in _NO_UNIT | _IN_FULL | _IN_UNIT | _AROUND_UNIT
+        ):
+            unread = word  # "₹ Zillions": a header that is all unit
+    if counted is not None:
+        places = {counted: "the unit"}
     if unread:
         raise AmbiguousAmount(f"{text!r} states a unit that is not understood: {unread!r}")
     if len(places) > 1:
@@ -269,6 +298,35 @@ def _scan(main: str, text: str) -> tuple[int, tuple[str, ...]] | None:
 
 def _is_currency(token: tuple[str, str]) -> bool:
     return bool(currency_of(token[1]))
+
+
+def _counted_unit(main: str, text: str) -> int | None:
+    """The power of ten of a unit that is a number: 8 for "in 100 million yen".
+
+    Without "in" or "unit", as in "(100 million yen)" or "RMB 10,000", it may be the unit or an
+    amount, so it raises.
+    """
+    for clause in re.split(r"[()\[\];|]|\s-\s", main):
+        tokens = [(str(m.lastgroup), m.group().strip("'. ")) for m in _TOKEN.finditer(clause)]
+        numbers = [w for kind, w in tokens if kind == "num"]
+        words = [w.lower() for kind, w in tokens if kind == "word" and not currency_of(w)]
+        scales = [w for w in words if w in _STRONG]
+        others = set(words) - set(scales) - _IN_UNIT - _AROUND_UNIT
+        if len(numbers) != 1 or len(scales) > 1 or others or not any(
+            currency_of(w) for _, w in tokens
+        ):
+            continue
+        number = re.sub(r"[^0-9.]", "", numbers[0])
+        places = number.count("0") + (SCALE_WORDS[scales[0]] if scales else 0)
+        if not re.fullmatch(r"10*", number) or places < 3:
+            continue  # "(US$ 22 billion)" is an amount: units are powers of ten
+        if _IN_UNIT & set(words):
+            return places
+        raise AmbiguousAmount(
+            f"{clause.strip()!r} in {text!r} may be the unit of the figures or an amount: if it is "
+            'the unit, write "in" before it, as in "in 100 million yen"'
+        )
+    return None
 
 
 def _join(tokens: list[tuple[str, str]]) -> list[tuple[str, str]]:

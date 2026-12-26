@@ -853,6 +853,29 @@ in Mio. € >>>> 1.234 | x
 in Mio. € >>>> 1,234 | x
 in Mio. € >>>> 1.234,5 | 1234500000 | EUR
 in Mio. € >>>> 12,5 | 12500000 | EUR
+(Unit: 100 million yen) >>>> 100 | 1e10 | JPY
+in 100 million yen >>>> 100 | 1e10 | JPY
+Amounts in RMB 10 thousand >>>> 100 | 1e6 | CNY
+Unit: 10,000 yuan >>>> 100 | 1e6 | CNY
+Expressed in US$1,000 >>>> 100 | 1e5 | USD
+₹ in 100 crore >>>> 100 | 1e11 | INR
+(100 million yen) >>>> 100 | x
+RMB 10,000 >>>> 100 | x
+(US$1,000) >>>> 100 | x
+¥ (百万円) >>>> 100 | x
+(em milhares de reais) >>>> 100 | x
+(en miles de €) >>>> 100 | x
+tys. zł >>>> 100 | x
+₹ Arab >>>> 100 | x
+¥ oku >>>> 100 | x
+in Tausend € >>>> 100 | 1e5 | EUR
+($ omitted 000) >>>> 100 | 1e5 | ?
+Sales excluding VAT, $, Cr >>>> 100 | x
+Asia ($) >>>> 100 | 100 | ?
+Revenue 2025 (USD) >>>> 100 | 100 | USD
+Loans above ₹10 lakh ($ in millions) >>>> 100 | x
+₹ Zillions >>>> 100 | x
+INR value >>>> 100 | 100 | INR
 Billings ($) >>>> 100 | 100 | ?
 Core revenue ($) >>>> 100 | 100 | ?
 """
