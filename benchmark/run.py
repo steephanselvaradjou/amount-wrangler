@@ -3,6 +3,7 @@
     python benchmark/run.py                              # every reader that is installed
     python benchmark/run.py --file heldout.jsonl
     python benchmark/run.py --misses amount-wrangler
+    python benchmark/run.py --no-south-asian             # leave out lakh, crore and rupees
 
 Three outcomes: ``right``; ``no answer``, where the reader gave none and there was one; and
 ``wrong``, an answer that is not the right one, which includes any answer to a text that has
@@ -14,6 +15,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import re
 import sys
 from collections.abc import Callable
 from decimal import Decimal
@@ -22,6 +24,14 @@ from typing import Any
 
 HERE = Path(__file__).resolve().parent
 Reader = Callable[[dict[str, Any]], "dict[str, Any] | None"]
+
+
+#: Scales, grouping and currency marks used in India and its neighbours.
+SOUTH_ASIAN = re.compile(
+    r"[₹₨]|\bRs|\bRe\b|INR|PKR|NPR|LKR|rupee|paise|lakh|lac|crore|/-|\bCrs?\b|\d ?crs?\b"
+    r"|(?<![A-Za-z])\d[\d.]* ?L\b|\b\d{1,2}(?:,\d\d)+,\d{3}",
+    re.I,
+)
 
 
 def load(name: str) -> list[dict[str, Any]]:
@@ -101,10 +111,16 @@ def main() -> int:
     options = argparse.ArgumentParser(description=str(__doc__).splitlines()[0])
     options.add_argument("--file", default="corpus.jsonl")
     options.add_argument("--misses", metavar="READER", choices=READERS)
+    options.add_argument("--no-south-asian", action="store_true")
     chosen = options.parse_args()
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     cases = load(chosen.file)
+    if chosen.no_south_asian:
+        parts = ("text", "header", "default_currency")
+        cases = [
+            c for c in cases if not SOUTH_ASIAN.search(" ".join(c.get(p) or "" for p in parts))
+        ]
     print(f"{'reader':<17}{'cases':>6}{'right':>7}{'no answer':>11}{'wrong':>7}")
     for name, make in READERS.items():
         if chosen.misses not in (None, name):

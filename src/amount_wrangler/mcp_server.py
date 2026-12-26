@@ -37,7 +37,7 @@ else:
 
 _INSTRUCTIONS = (
     f"One tool, {tool.NAME}: call it to turn a written amount into its exact value instead of "
-    "converting lakh, crore, million or a table's units yourself. For a table cell, pass the "
+    "converting millions, crores or a table's units yourself. For a table cell, pass the "
     "header and the row label too. Tell the user about any notes it returns, and never fill in "
     "a value it refused to give."
 )

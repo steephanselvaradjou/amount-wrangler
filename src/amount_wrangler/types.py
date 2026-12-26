@@ -199,7 +199,7 @@ class Amount:
         return self.low
 
     def to(self, scale: str) -> Decimal:
-        """The value counted in ``scale``: ``₹5.2 Cr`` to ``"million"`` is ``Decimal('52')``."""
+        """The value counted in ``scale``: ``€1.2bn`` to ``"million"`` is ``Decimal('1200')``."""
         name = scale.strip().lower()
         if self.kind is Kind.PERCENT:
             if name in ("%", "percent"):
@@ -209,7 +209,7 @@ class Amount:
             raise TypeMismatch(f"a percentage cannot be counted in {scale!r}")
         places = exponent_of(scale)
         if places is None:
-            raise ValueError(f"unknown scale {scale!r}: use lakh, crore, million, billion, ...")
+            raise ValueError(f"unknown scale {scale!r}: use thousand, million, billion, crore, ...")
         return shift(self.value, -places)
 
     # ---- combining --------------------------------------------------------------------
@@ -365,7 +365,7 @@ def total(amounts: Iterable[Amount], *, strict: bool | None = None) -> Amount:
 
 @dataclass(frozen=True, slots=True)
 class Scale:
-    """What a table header says about the numbers under it: ``(₹ in crore)``."""
+    """What a table header says about the numbers under it: ``(US$ in millions)``."""
 
     multiplier: int
     currency: str | None = None
@@ -381,7 +381,7 @@ class Scale:
 
     @property
     def places(self) -> int:
-        """The power of ten: 7 for crore."""
+        """The power of ten: 6 for million."""
         return len(str(self.multiplier)) - 1
 
     def apply(

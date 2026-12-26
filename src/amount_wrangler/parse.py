@@ -2,7 +2,7 @@
 
 The text becomes tokens; what wraps the amount (approximate, gross or net, a sign, currency
 marks) is peeled off the ends, and whatever is left has to be numbers with scales. Anything
-unread is a refusal, never skipped: a skipped word is how "5 lakh units" becomes money.
+unread is a refusal, never skipped: a skipped word is how "5 million units" becomes money.
 """
 
 from __future__ import annotations
@@ -113,9 +113,10 @@ def parse_amount(
     ``scale``: the table header it sits under, as text or from :func:`detect_scale`.
     ``label``: the row's name, for headers with exceptions such as "except per share data".
     ``basis``: "gross" or "net", when you know it.
-    ``default_currency``: the currency when none is written, or when ``$`` or ``Rs`` could be it.
+    ``default_currency``: the currency when none is written, or when the mark (``$``,
+    ``¥``, ``Rs``) could be it.
     ``decimal_mark``: "." or ",", which settles ``1.234`` and ``12,50``.
-    ``cr``: "crore" or "credit", which settles ``1,23,456.00 Cr``.
+    ``cr``: "crore" or "credit", which settles a ``Cr`` that could be either.
 
     Raises :class:`AmbiguousAmount` when the text has two readings, :class:`NotAnAmount` when
     it has none, and :class:`CurrencyMismatch` when it contradicts its header.

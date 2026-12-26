@@ -1,4 +1,4 @@
-"""``amount-wrangler "₹5.2 Cr"``: read amounts from the command line."""
+"""``amount-wrangler "$5.2M"``: read amounts from the command line."""
 
 from __future__ import annotations
 
@@ -27,20 +27,20 @@ def _scale(name: str) -> str:
 def main(argv: list[str] | None = None) -> int:
     """0 when every amount was read, 1 when any was not, 2 for a wrong option."""
     for stream in (sys.stdout, sys.stderr):
-        # Windows consoles default to a code page without a rupee sign.
+        # Windows consoles default to a code page without some currency signs.
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(
         prog="amount-wrangler", description="Read written business amounts as exact values.",
-        epilog='Put -- before an amount that starts with a dash: amount-wrangler -- "-5 Cr"',
+        epilog='Put -- before an amount that starts with a dash: amount-wrangler -- "-5 million"',
     )
-    parser.add_argument("amount", nargs="+", help='an amount, quoted: "₹5.2 Cr"')
-    parser.add_argument("--header", help='the table header above it: "(₹ in crore)"')
+    parser.add_argument("amount", nargs="+", help='an amount, quoted: "€5.2 million"')
+    parser.add_argument("--header", help='the table header above it: "(US$ in millions)"')
     parser.add_argument("--label", help='the row it is in: "Diluted EPS"')
     parser.add_argument("--basis", choices=["gross", "net"])
-    parser.add_argument("--currency", type=_currency, help="for a bare number, or for $ and Rs")
+    parser.add_argument("--currency", type=_currency, help="for a bare number, or for $, ¥ and Rs")
     show = parser.add_mutually_exclusive_group()
-    show.add_argument("--to", type=_scale, metavar="SCALE", help="print it in lakh, million, ...")
+    show.add_argument("--to", type=_scale, metavar="SCALE", help="print it in million, crore, ...")
     show.add_argument("--json", action="store_true", help="one JSON object a line")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     options = parser.parse_args(argv)

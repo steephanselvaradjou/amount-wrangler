@@ -73,8 +73,7 @@ def _read(text: str, original: str, *, stated: bool) -> Number:
     if "," in whole:
         if not _grouped(whole):
             raise NotAnAmount(
-                f"{original!r} has digits grouped neither the Indian way (1,00,000) "
-                "nor the international way (100,000)"
+                f"{original!r} has commas in the wrong places for 1,234,567 or 12,34,567"
             )
         return _make(whole.replace(",", ""), fraction, True)
     return _make(whole, fraction, False)
