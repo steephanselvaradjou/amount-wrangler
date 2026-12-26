@@ -32,7 +32,7 @@ from .types import (
     total,
 )
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 #: ``amount_wrangler.format(...)``, the same function under its short name.
 format = format_amount

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 — 2026-12-26
 
 Corrections from a review of the code, and from reading 28 published reports from Asia, Europe and
 Australia and 31 stock exchange filings.
