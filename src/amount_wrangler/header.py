@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 
 from .rows import names_money
 from .types import AmbiguousAmount, Scale
@@ -28,8 +29,9 @@ _MAX_LENGTH = 2000
 _TOKEN = re.compile(
     # '000, 000s, 00,000 and '000,000: the zeros that were left off. Their commas are gone by now.
     r"(?P<zeros>(?<![0-9])(?<![0-9][.,])'?\s?0{2,}(?:'?s\b)?(?![0-9]|[.,][0-9]))"
-    # "x 1,000", and "1000s" or "1,000" after "in".
+    # "x 1,000", "1000s", and "1,000" after "in".
     r"|(?P<times>(?:(?<![A-Za-z])x|[×*])\s?'?100+(?![0-9]|[.,][0-9])"
+    r"|(?<![0-9])(?<![0-9][.,])100+'?s\b"
     r"|(?<=\bin\s)100+(?:'?s\b|(?=\s*(?:[);:,]|$))))"
     rf"|(?P<cur>{MARKS})"
     r"|(?P<badcur>(?<![A-Za-z])[A-Z]{1,3}\$)"
@@ -52,6 +54,8 @@ _RESUMES = re.compile(
 #: "Cr" is not here: alone it may be credit. These are scales wherever they stand.
 _CR = ("Cr", "cr", "CR")
 _STRONG = {w for w in SCALE_WORDS if w not in ("cr", "k")}
+#: The scales of "in 100 million yen" and "$1m".
+_ONE = {**SCALE_WORDS, "m": 6, "mm": 6, "b": 9}
 #: After "₹ in", these say the numbers are written out in full.
 _IN_FULL = {"full", "units", "unit", "actuals", "actual", "absolute", "whole", "figures"}
 _COUNTS = {
@@ -74,14 +78,28 @@ _NO_UNIT = {
     "only", "each", "equivalent", "terms", "basis", "audited", "unaudited", "restated", "reported",
     "adjusted", "actual", "actuals", "forecast", "estimated", "estimate", "average", "nominal",
     "real", "constant", "local", "per", "rate", "change", "variance", "year", "month", "quarter",
+    "margin", "margins", "mix", "increase", "decrease",
 }
 #: 1,000 and 000,000, whose commas would look like the commas of a sentence.
-_ROUND = re.compile(r"(?<![0-9])(?<![0-9][.,])(?:1|0{2,3})(?:,0{2,3})+(?![0-9]|[.,][0-9])")
+_ROUND = re.compile(r"(?<![0-9])(?<![0-9][.,])(?:10{0,2}|0{2,3})(?:,0{2,3})+(?![0-9]|[.,][0-9])")
 #: Spellings that are one slip away from a scale, and are words of their own.
 _NOT_SLIPS = {
-    "billing", "billings", "bullion", "mission", "missions", "minion", "minions", "core", "cores",
-    "score", "scores", "credit", "lack", "lacks", "last",
+    "billing", "billings", "billiton", "bullion", "balloon", "balloons", "mission", "missions",
+    "minion", "minions", "milling", "milton", "mellon", "pillion", "mullion", "core", "cores",
+    "crowe", "chore", "chores", "lake", "lakes",
 }
+#: Scale names without their vowels, as in "Lkhs", "thsnds" and "blns".
+_CLIPPED = {"thsnd", "thnd", "mln", "bln", "trln", "lkh", "lk", "lack", "mn",
+            "bn"}
+_PLURAL = re.compile(r"(?<![\w&.'])(?:k|m|mm|mn|bn|cr)'s\b", re.IGNORECASE)
+#: Powers of ten and number formats: "$ 10^6", "€ 10³", "$ 1e6", "$0,000", "$ 000.0".
+_POWER = re.compile(
+    r"(?<![0-9.,])10\s?(?:\^|\*\*)\s?[0-9]|(?<![0-9.,])10[²³⁴-⁹]|(?<![A-Za-z0-9.,])(?:e|1[eE])[3-9]\b"
+    r"|(?<![0-9.,])0,000(?![0-9,])|(?<![0-9.,])000\.0"
+)
+#: Of the scales not read, those that are also the name of a column: "Bill ($)", "MD ($)".
+_NAMES = {"bill", "mill", "mills", "man", "md", "arab"}
+_BREAKS = ("", "(", ")", "[", "]", ",", ";", ":", "-", "|")
 _SCALE_NAMES = ("thousand", "thousands", "million", "millions", "billion", "billions", "trillion",
                 "trillions", "crore", "crores", "lakh", "lakhs")
 
@@ -91,24 +109,40 @@ def continental(text: str) -> bool:
     return any(word.lower() in CONTINENTAL for word in re.findall(r"[A-Za-z]+", tidy(text)))
 
 
+@lru_cache(maxsize=4096)
 def _slip(word: str) -> bool:
     """Whether ``word`` is a scale misspelt: "Millon", "Lkhs"."""
     word = word.lower()
     if len(word) < 3 or word in _NOT_SLIPS or word in SCALE_WORDS:
         return False
-    return any(
-        abs(len(word) - len(name)) <= 2 and _distance(word, name) <= (2 if len(name) > 6 else 1)
-        and word[0] == name[0]
-        for name in _SCALE_NAMES
-    )
+    if re.sub(r"(.)\1", r"\1", word).rstrip("s") in _CLIPPED:
+        return True
+    for name in _SCALE_NAMES:
+        long = len(name) > 6
+        if word[0] != name[0] and not long:
+            continue
+        # Another first letter, or none, only one slip away: "illions".
+        slips = 2 if long and word[0] == name[0] else 1
+        if (
+            abs(len(word) - len(name)) <= slips and len(set(name) - set(word)) <= slips
+            and _distance(word, name) <= slips
+        ):
+            return True
+    return False
 
 
 def _distance(a: str, b: str) -> int:
+    """How many letters to add, drop, change or swap with the next one to get ``b`` from ``a``."""
+    before: list[int] = []
     row = list(range(len(b) + 1))
     for i, x in enumerate(a, 1):
-        last, row[0] = row[0], i
+        now = [i]
         for j, y in enumerate(b, 1):
-            last, row[j] = row[j], min(row[j] + 1, row[j - 1] + 1, last + (x != y))
+            cost = min(row[j] + 1, now[-1] + 1, row[j - 1] + (x != y))
+            if i > 1 and j > 1 and x == b[j - 2] and y == a[i - 2]:
+                cost = min(cost, before[j - 2] + 1)
+            now.append(cost)
+        before, row = row, now
     return row[-1]
 
 
@@ -164,6 +198,9 @@ def detect_scale(text: str) -> Scale | None:
         raise TypeError(f"detect_scale reads text, not {type(text).__name__}")
     if len(text) > _MAX_LENGTH:
         raise AmbiguousAmount(f"too long for one header ({len(text)} characters)")
+    plural = _PLURAL.search(tidy(text)) or _POWER.search(text)
+    if plural:
+        raise AmbiguousAmount(f"{text!r} states a unit that is not understood: {plural.group()!r}")
     # £'m is £m; '000 keeps its mark.
     main = re.sub(r"(?<![a-z0-9])'(?=[A-Za-z])", "", tidy(text))
     main = _ROUND.sub(lambda m: m.group().replace(",", ""), main)
@@ -186,6 +223,7 @@ def _scan(main: str, text: str) -> tuple[int, tuple[str, ...]] | None:
         raise AmbiguousAmount(
             f"{text!r} states a unit that is not understood: {foreign.group().strip()!r}"
         )
+    money = any(_is_currency(token) for token in tokens)
     counted = _counted_unit(main, text)
     places: dict[int, str] = {}
     options: tuple[str, ...] = ()
@@ -218,8 +256,16 @@ def _scan(main: str, text: str) -> tuple[int, tuple[str, ...]] | None:
                 beside = _is_currency(previous) or _is_currency(("", following)) or (
                     previous[1] == "(" and i > 1 and _is_currency(tokens[i - 2])
                 )
-                if _slip(word) and (len(word) > 5 or beside or before == "in"):
+                alone = previous[1] in _BREAKS and (
+                    following in _BREAKS or (
+                        following == "of" and after + 1 < len(tokens)
+                        and _is_currency(tokens[after + 1])
+                    )
+                )
+                if _slip(word):
                     unread = word  # ₹ Millon
+                elif alone and money and word.lower() in (UNSURE if i else UNSURE - _NAMES):
+                    unread = word  # Revenue ($), mil
                 elif word.lower() in UNSURE and (beside or before == "in"):
                     unread = word  # $ mil
                 elif before == "in" and i > 1 and _is_currency(tokens[i - 2]):
@@ -243,6 +289,8 @@ def _scan(main: str, text: str) -> tuple[int, tuple[str, ...]] | None:
                     unread = f"/{word}"
             elif before in _COUNTS:
                 unread = f"{before} {word}"
+            elif before == "of" and i > 1 and tokens[i - 2][1].lower() in _COUNTS:
+                unread = f"{tokens[i - 2][1]} of {word}"
             elif any(t[1].lower() == "nearest" for t in tokens[max(i - 2, 0):i]):
                 # The figures may be cut to thousands, or written out and only rounded to them.
                 doubtful = word
@@ -256,13 +304,19 @@ def _scan(main: str, text: str) -> tuple[int, tuple[str, ...]] | None:
                 before == "in" and word not in UNIT_LETTERS
             ):
                 places[power] = word
+            elif money and previous[1] in _BREAKS and following in _BREAKS and word != "B":
+                doubtful = word  # Revenue ($) m
             elif before == "in" or (
                 before == "(" and following == ")" and word != "B"
             ) or len(tokens) == step:
                 doubtful = word
             i += max(step, 1)
             continue
-        if kind == "times":
+        following = tokens[i + 1][1] if i + 1 < len(tokens) else ""
+        beyond = tokens[i + 2:i + 3]
+        if kind == "times" and following == "of" and not any(map(_is_currency, beyond)):
+            doubtful = f"{word.strip()} of"  # "1000s of customers ($)"
+        elif kind == "times":
             places[word.count("0")] = word.strip()
         elif kind == "zeros" and word.count("0") > 2 and previous[0] != "num":
             # A bare 000 may be anything: it counts after a currency or "in", or in brackets.
@@ -310,14 +364,14 @@ def _counted_unit(main: str, text: str) -> int | None:
         tokens = [(str(m.lastgroup), m.group().strip("'. ")) for m in _TOKEN.finditer(clause)]
         numbers = [w for kind, w in tokens if kind == "num"]
         words = [w.lower() for kind, w in tokens if kind == "word" and not currency_of(w)]
-        scales = [w for w in words if w in _STRONG]
+        scales = [w for w in words if w in _ONE]
         others = set(words) - set(scales) - _IN_UNIT - _AROUND_UNIT
         if len(numbers) != 1 or len(scales) > 1 or others or not any(
             currency_of(w) for _, w in tokens
         ):
             continue
         number = re.sub(r"[^0-9.]", "", numbers[0])
-        places = number.count("0") + (SCALE_WORDS[scales[0]] if scales else 0)
+        places = number.count("0") + (_ONE[scales[0]] if scales else 0)
         if not re.fullmatch(r"10*", number) or places < 3:
             continue  # "(US$ 22 billion)" is an amount: units are powers of ten
         if _IN_UNIT & set(words):

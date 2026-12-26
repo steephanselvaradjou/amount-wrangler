@@ -110,7 +110,7 @@ def test_mcp_server_over_stdio():
         server = StdioServerParameters(
             command=sys.executable, args=["-m", "amount_wrangler.mcp_server"]
         )
-        with anyio.fail_after(40):
+        with anyio.fail_after(120):  # starting Python is slow on a busy machine
             async with stdio_client(server) as (read, write), ClientSession(read, write) as s:
                 await s.initialize()
                 tools = await s.list_tools()

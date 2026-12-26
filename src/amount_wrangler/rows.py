@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 
 from .types import AmbiguousAmount, Scale
 from .vocab import tidy
@@ -36,7 +37,14 @@ _NOT_MONEY = re.compile(
     r"\bratios?\b|\bpercentages?\b|%|\b(?:number|no\.|nos\.)\s+of\b"
     r"|\b(?:face|par|nominal)\s+value\b"
     r"|\bgrowth\W*$|\bgrowth\s+(?:rate|yoy|y-o-y|\()"
-    r"|\b(?:operating|profit|ebitda?|ebit|net|pat|pbt)\s+margins?\b"
+    r"|\b(?:operating|profit|ebitda?|ebit|net|interest|pat|pbt)\s+margins?\b"
+    r"|\bpay-?\s?out\W*$|(?<!insurance )\bcover\W*$|\bgearing\b|\badequacy\b|\bturns\W*$"
+    r"|\b(?:interest|credit)\s+spreads?\b"
+    r"|\bcost\s+of\s+(?:capital|equity|debt)\W*$"
+    r"|\b(?:share|strike|exercise)\s+price\W*$|\bas\s+a\s+(?:share|proportion|multiple)\s+of\b"
+    r"|\b(?:efficiency|productivity|density|payback)\W*$|\bdays\s+on\s+hand\b"
+    r"|(?:\bx|×|\btimes)\s+ebitda\b"
+    r"|\baverage\b.*\b(?:life|maturity|tenor|tenure|age|duration)\b|\((?:years|months)\)"
     r"|\byields?\W*$|\b(?:roe|roce|roi|roa|roic|ronw|irr|cagr|crar|nim)\b"
     # The return on a pension's plan assets is an amount.
     r"|\breturn\s+on\s+(?!(?:the\s+)?(?:plan\b|scheme\b))"
@@ -45,10 +53,74 @@ _NOT_MONEY = re.compile(
     # "Revenue per user", not "as per the balance sheet".
     r"|(?<!as )\bper\s+(?:user|customer|subscriber|member|employee|fte|head|capita|store|room"
     r"|day|month|sq|square|tonne|ton|kg|mt|barrel)\b|\bscore\W*$"
-    r"|\b(?:rate|leverage|coverage|multiple|occupancy|utili[sz]ation|attrition|churn)\W*$"
+    r"|\b(?:rate|rating|leverage|coverage|multiple|multiplier|occupancy|utili[sz]ation|attrition|churn)\W*$"
     r"|\bmarket\s+share\b|\bp/e\b|\bev\s?/|\bin\s+times\b|\((?:x|times|bps|days)\)|\bbps\W*$"
     # "Debtor days" and "Days payable", not "due within 90 days".
     r"|^\W*days\b|(?<![0-9])(?<![0-9]\s)\bdays\W*$|\bconversion\s+cycle\b",
+    re.IGNORECASE,
+)
+#: One figure that a ratio is made of, with what may stand before it: "adjusted EBITDA".
+_FIGURE = (
+    r"(?:(?:net|total|gross|average|avg\.?|adj\.?|adjusted|operating|current|fixed|working|tangible"
+    r"|risk[\s-]weighted|shareholders?'?|free|trade|interest|book|bad|long[\s-]term|short[\s-]term"
+    r"|other)\s+)*"
+    r"(?P<{0}>debts?|borrowings?|loans?|advances|credit|deposits?|equity|capital(?:\s+employed)?"
+    r"|(?:net\s+)?worth|assets?|liabilit(?:y|ies)|sales|revenues?|turnover|income|earnings"
+    r"|profits?|ebitda?r?|ebit|pat|pbt|cfo|ffo|fcf|cash(?:\s+flows?)?|costs?|expenses?|expenditure|opex|capex"
+    r"|depreciation|interest|price|book|value|ev|gdp|receivables|payables|inventor(?:y|ies)"
+    r"|provisions?|npas?|npls?|capitali[sz]ation|bill)"
+)
+#: What stands between the two figures of a ratio.
+_OVER = r"\s*(?:/|:|÷|\bover\b|\bto\b|\bvs\.?|\bversus\b|\bdivided\s+by\b)\s*"
+_END = r"(?:\s+before\s+(?:interest|tax)\b.*)?\W*(?:\([^)]*\)\W*)?"
+_RATIO = re.compile(
+    r"\W*" + _FIGURE.format("above") + _OVER + _FIGURE.format("below") + _END,
+    re.IGNORECASE,
+)
+#: "Capex to sales" and "Market cap to sales": whatever comes before "to", unless it moves there.
+_TO_FIGURE = re.compile(
+    r"(?P<above>.*\w.*)\bto\s+" + _FIGURE.format("below") + _END, re.IGNORECASE
+)
+#: "Tax/PBT": the first is not one of the figures, so it may be another name of the row.
+_SPLIT = re.compile(
+    r".*\w" + _OVER.replace("|:", "") + _FIGURE.format("below") + _END, re.IGNORECASE
+)
+_MOVES = re.compile(
+    r"\b(?:trans?fer|re-?class|adjust|reconcil|attribut|relat|pa(?:y|id)|due|add|charge|credited"
+    r"|debited|allocat|appropriat|contribut|carried|taken|recogni|conver|writ|movement|exposure"
+    r"|distribut|return|capitali[sz]ed|mov|revers|given|made|brought|apportion|assign|subject"
+    r"|equal|up|prior|respect|access|right|loss(?:es)?\s+due)",
+    re.IGNORECASE,
+)
+_PAIR = re.compile(
+    r"\W*(?:debt[\s-]+equity|loan[\s-]+deposit|credit[\s-]+deposit|cost-income|price-earnings"
+    r"|price-(?:to-)?book)\W*",
+    re.IGNORECASE,
+)
+#: Figures that are written beside each other as two names of one row: "Revenue / income".
+_ALIKE = (
+    {"sales", "revenue", "turnover", "income", "earning", "profit", "interest"},
+    {"debt", "borrowing", "loan", "advance", "credit", "deposit"},
+    {"equity", "capital", "worth"},
+    {"asset", "liabilitie", "liability"},
+    {"cost", "expense", "expenditure"},
+    {"receivable", "payable", "advance"},
+)
+#: What a ratio is not usually measured against, so "Income/expenses" is two sides of one row.
+_NOT_BELOW = {"cost", "expense", "expenditure", "liability", "liabilitie", "payable", "provision"}
+#: Rows with a word for money that may still be a rate, a price or a share.
+_DOUBTFUL = re.compile(
+    r"\bmargins?\b(?!\s+(?:money|deposits?|with|accounts?|calls?|loans?))|\bspreads?\W*$"
+    r"|\bcost\s+of\s+(?:funds|borrowings?|deposits)\W*$|\bcover\W*$|\bnp[al]s?\b"
+    r"|\b(?:change|increase|decrease|variance|conversion|yoy|y-o-y|qoq)\W*$"
+    r"|\b(?:yoy|qoq|vs|versus|average|profitability)\b|\beffective\s+interest\W*$"
+    r"|\b(?:mix|burden|incidence|intensity|penetration)\W*$"
+    r"|\b(?:revenue|sales|segment|profit)\s+share\W*$"
+    r"|\b(?:unit|market|selling|issue|share|strike|exercise)\b.*\bprices?\b"
+    # "Revenue per passenger", not "as per the books".
+    r"|(?<!as )\bper\s+(?!the\b|last\b|our\b|books?\b|notes?\b|schedule|annexure|audited"
+    r"|accounts?\b"
+    r"|statement|balance|financial|ind\b|ifrs|gaap|law\b|annum\b)[a-z]",
     re.IGNORECASE,
 )
 #: Rows named for something that is counted and nothing else: "Employees", "Total customers". With
@@ -147,7 +219,9 @@ def covers(scale: Scale, label: str) -> tuple[bool, bool]:
 
 
 def _money_row(scale: Scale, label: str) -> tuple[bool, bool]:
-    if scale.multiplier > 1 and (_NOT_MONEY.search(label) or _COUNTED.fullmatch(label)):
+    if scale.multiplier > 1 and (
+        _NOT_MONEY.search(label) or _COUNTED.fullmatch(label) or _ratio(label)
+    ):
         raise AmbiguousAmount(
             f"{label!r} is not an amount of money, or is one of a single share: the scale in "
             f"{scale.text!r} may not reach it"
@@ -155,9 +229,30 @@ def _money_row(scale: Scale, label: str) -> tuple[bool, bool]:
     return True, True
 
 
+@lru_cache(maxsize=1024)
+def _ratio(label: str) -> bool:
+    """Whether the row is one figure measured against another: "Debt/Equity", "Capex to sales"."""
+    label = re.sub(r"-to-", " to ", label, flags=re.IGNORECASE)
+    if _PAIR.fullmatch(label):
+        return True
+    found = _TO_FIGURE.fullmatch(label)
+    if found:
+        return not _MOVES.search(found["above"])
+    found = _RATIO.fullmatch(label)
+    if not found:
+        return False
+    above, below = (found[end].lower().split()[-1].rstrip("s") for end in ("above", "below"))
+    return below not in _NOT_BELOW and not any({above, below} <= alike for alike in _ALIKE)
+
+
+@lru_cache(maxsize=1024)
 def names_money(label: str) -> bool:
-    """Whether the row's name says that it holds an amount of money."""
-    return bool(_MONEY.search(tidy(label)))
+    """Whether the row's name says that it holds an amount of money, and nothing in it doubts it."""
+    label = tidy(label)
+    return bool(_MONEY.search(label)) and not (
+        _DOUBTFUL.search(label) or _RATIO.fullmatch(label)
+        or (_SPLIT.fullmatch(label) and not _MOVES.search(label))
+    )
 
 
 def only_taxes(exceptions: tuple[str, ...]) -> bool:

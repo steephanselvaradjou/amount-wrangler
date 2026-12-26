@@ -55,9 +55,22 @@
 {"id": "review-header-055", "category": "review-header", "header": "Revenue 2025 (USD)", "text": "100", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": "USD", "currency_open": false, "approximate": false}}
 {"id": "review-header-056", "category": "review-header", "header": "Loans above ₹10 lakh ($ in millions)", "text": "100", "expect": null}
 {"id": "review-header-057", "category": "review-header", "header": "₹ Zillions", "text": "100", "expect": null}
-{"id": "review-header-058", "category": "review-header", "header": "INR value", "text": "100", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
-{"id": "review-header-059", "category": "review-header", "header": "Billings ($)", "text": "100", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
-{"id": "review-header-060", "category": "review-header", "header": "Core revenue ($)", "text": "100", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "review-header-058", "category": "review-header", "header": "Revenue (₹) Lkhs", "text": "100", "expect": null}
+{"id": "review-header-059", "category": "review-header", "header": "Lkhs of ₹", "text": "100", "expect": null}
+{"id": "review-header-060", "category": "review-header", "header": "₹ 1000s", "text": "100", "expect": {"low": "100000", "high": "100000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "review-header-061", "category": "review-header", "header": "€ 10,000s", "text": "100", "expect": {"low": "1000000", "high": "1000000", "kind": "amount", "currency": "EUR", "currency_open": false, "approximate": false}}
+{"id": "review-header-062", "category": "review-header", "header": "Revenue ($) mil", "text": "100", "expect": null}
+{"id": "review-header-063", "category": "review-header", "header": "Milions, USD", "text": "100", "expect": null}
+{"id": "review-header-064", "category": "review-header", "header": "Revenue (€) m", "text": "100", "expect": null}
+{"id": "review-header-065", "category": "review-header", "header": "$ 10^6", "text": "100", "expect": null}
+{"id": "review-header-066", "category": "review-header", "header": "$ 1k", "text": "100", "expect": null}
+{"id": "review-header-067", "category": "review-header", "header": "1000s of customers ($)", "text": "100", "expect": null}
+{"id": "review-header-068", "category": "review-header", "header": "Great Lakes ($)", "text": "100", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "review-header-069", "category": "review-header", "header": "Bill ($)", "text": "100", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "review-header-070", "category": "review-header", "header": "Note (a) Note (b) S$'000", "text": "100", "expect": {"low": "100000", "high": "100000", "kind": "amount", "currency": "SGD", "currency_open": false, "approximate": false}}
+{"id": "review-header-071", "category": "review-header", "header": "INR value", "text": "100", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "review-header-072", "category": "review-header", "header": "Billings ($)", "text": "100", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "review-header-073", "category": "review-header", "header": "Core revenue ($)", "text": "100", "expect": {"low": "100", "high": "100", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
 {"id": "review-row-001", "category": "review-row", "header": "($ in millions)", "label": "Employees", "text": "42", "expect": null}
 {"id": "review-row-002", "category": "review-row", "header": "($ in millions)", "label": "Headcount", "text": "42", "expect": null}
 {"id": "review-row-003", "category": "review-row", "header": "($ in millions)", "label": "Total customers", "text": "42", "expect": null}
@@ -77,6 +90,18 @@
 {"id": "review-row-017", "category": "review-row", "header": "($ in millions)", "label": "Effect of exchange rate changes on cash", "text": "42", "expect": {"low": "42000000", "high": "42000000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
 {"id": "review-row-018", "category": "review-row", "header": "($ in millions)", "label": "Growth capital expenditure", "text": "42", "expect": {"low": "42000000", "high": "42000000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
 {"id": "review-row-019", "category": "review-row", "header": "($ in millions)", "label": "Revenue growth", "text": "12%", "expect": {"low": "12", "high": "12", "kind": "percent", "currency": null, "currency_open": false, "approximate": false}}
+{"id": "review-row-020", "category": "review-row", "header": "(₹ in crore)", "label": "Debt/Equity", "text": "2.5", "expect": null}
+{"id": "review-row-021", "category": "review-row", "header": "(₹ in crore)", "label": "Net debt to EBITDA", "text": "2.5", "expect": null}
+{"id": "review-row-022", "category": "review-row", "header": "(₹ in crore)", "label": "Dividend payout", "text": "2.5", "expect": null}
+{"id": "review-row-023", "category": "review-row", "header": "($ in millions)", "label": "Capex to sales", "text": "2.5", "expect": null}
+{"id": "review-row-024", "category": "review-row", "header": "($ in millions)", "label": "Interest cover", "text": "2.5", "expect": null}
+{"id": "review-row-025", "category": "review-row", "header": "($ in millions)", "label": "Cost of equity", "text": "2.5", "expect": null}
+{"id": "review-row-026", "category": "review-row", "header": "($ in millions)", "label": "Share price", "text": "2.5", "expect": null}
+{"id": "review-row-027", "category": "review-row", "header": "($ in millions)", "label": "Gross margin", "text": "2.5", "expect": {"low": "2500000", "high": "2500000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "review-row-028", "category": "review-row", "header": "($ in millions)", "label": "Deferred revenue/income", "text": "2.5", "expect": {"low": "2500000", "high": "2500000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "review-row-029", "category": "review-row", "header": "($ in millions)", "label": "Conversion of debt to equity", "text": "2.5", "expect": {"low": "2500000", "high": "2500000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "review-row-030", "category": "review-row", "header": "($ in millions)", "label": "Transfer to capital reserve", "text": "2.5", "expect": {"low": "2500000", "high": "2500000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
+{"id": "review-row-031", "category": "review-row", "header": "($ in millions)", "label": "Margin money deposits", "text": "2.5", "expect": {"low": "2500000", "high": "2500000", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
 {"id": "review-format-001", "category": "review-format", "text": "1 234,56 €", "expect": {"low": "1234.56", "high": "1234.56", "kind": "amount", "currency": "EUR", "currency_open": false, "approximate": false}}
 {"id": "review-format-002", "category": "review-format", "text": "€12 500", "expect": {"low": "12500", "high": "12500", "kind": "amount", "currency": "EUR", "currency_open": false, "approximate": false}}
 {"id": "review-format-003", "category": "review-format", "text": "R12 500", "expect": {"low": "12500", "high": "12500", "kind": "amount", "currency": "ZAR", "currency_open": false, "approximate": false}}

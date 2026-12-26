@@ -875,6 +875,19 @@ Asia ($) >>>> 100 | 100 | ?
 Revenue 2025 (USD) >>>> 100 | 100 | USD
 Loans above ₹10 lakh ($ in millions) >>>> 100 | x
 ₹ Zillions >>>> 100 | x
+Revenue (₹) Lkhs >>>> 100 | x
+Lkhs of ₹ >>>> 100 | x
+₹ 1000s >>>> 100 | 1e5 | INR
+€ 10,000s >>>> 100 | 1e6 | EUR
+Revenue ($) mil >>>> 100 | x
+Milions, USD >>>> 100 | x
+Revenue (€) m >>>> 100 | x
+$ 10^6 >>>> 100 | x
+$ 1k >>>> 100 | x
+1000s of customers ($) >>>> 100 | x
+Great Lakes ($) >>>> 100 | 100 | ?
+Bill ($) >>>> 100 | 100 | ?
+Note (a) Note (b) S$'000 >>>> 100 | 1e5 | SGD
 INR value >>>> 100 | 100 | INR
 Billings ($) >>>> 100 | 100 | ?
 Core revenue ($) >>>> 100 | 100 | ?
@@ -900,6 +913,18 @@ REVIEW["review-row"] = """
 ($ in millions) >> Effect of exchange rate changes on cash >> 42 | 4.2e7 | ?
 ($ in millions) >> Growth capital expenditure >> 42 | 4.2e7 | ?
 ($ in millions) >> Revenue growth >> 12% | 12% | -
+(₹ in crore) >> Debt/Equity >> 2.5 | x
+(₹ in crore) >> Net debt to EBITDA >> 2.5 | x
+(₹ in crore) >> Dividend payout >> 2.5 | x
+($ in millions) >> Capex to sales >> 2.5 | x
+($ in millions) >> Interest cover >> 2.5 | x
+($ in millions) >> Cost of equity >> 2.5 | x
+($ in millions) >> Share price >> 2.5 | x
+($ in millions) >> Gross margin >> 2.5 | 2.5e6 | ?
+($ in millions) >> Deferred revenue/income >> 2.5 | 2.5e6 | ?
+($ in millions) >> Conversion of debt to equity >> 2.5 | 2.5e6 | ?
+($ in millions) >> Transfer to capital reserve >> 2.5 | 2.5e6 | ?
+($ in millions) >> Margin money deposits >> 2.5 | 2.5e6 | ?
 """
 
 REVIEW["review-format"] = """

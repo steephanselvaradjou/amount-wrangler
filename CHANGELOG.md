@@ -29,6 +29,13 @@ Wrong without saying so:
   them.
 - `Employees`, `Revenue growth`, `Operating margin`, `Debtor days` and the like raise under a header
   with a scale. A row whose name does not show that it is money gets a note.
+- A misspelt or clipped unit raises wherever it stands: `Revenue (₹) Lkhs`, `Lkhs of ₹`, `USD, blns`,
+  `Revenue ($) mil`. They were taken as no scale, as were `₹ 1000s` and `10,000s`, which are read now,
+  and `$ 10^6` and `$ 1k`, which raise.
+- `Debt/Equity`, `Net debt to EBITDA`, `Capex to sales`, `Dividend payout`, `Interest cover`,
+  `Cost of equity`, `Share price` and the like raise under a header with a scale. `Gross margin`,
+  `Average order value`, `Deferred revenue/income` and others that may or may not be money are
+  scaled with a note.
 - `GST payable` under `₹ in crore (excluding GST)` was not scaled. It is unclear now.
 - Negative amounts, `-amount`, `abs()` and `format_amount` were rounded to the caller's decimal
   precision, 28 digits unless changed.
@@ -50,7 +57,8 @@ From published reports:
   taken as no scale, the others as a scale.
 - `US $` with a space is US dollars.
 
-- `benchmark/review.jsonl`: the cases from the review.
+- `benchmark/review.jsonl`: the cases from the review. `tests/test_guards.py`: misspelt units in many
+  header layouts, and names of ratios, prices and rates.
 - `benchmark/speed.py`. Reading a cell takes about a quarter less time than before.
 - `scripts/answer_sweep.py` lists every answer that differs between two versions. Each kind of
   difference it found against 0.1.0 is covered in these notes.

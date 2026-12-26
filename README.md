@@ -268,7 +268,8 @@ were from Asia, and none from the US.
 
 **A review of the code after that found more**, and most of them were wrong without saying so: a scale
 lost after "excluding tax", misspelt units taken as no scale, rows such as `Employees` scaled as
-money. The 103 cases in `review.jsonl` came from it.
+money. A second look found more of the same kinds, such as `Debt/Equity`.
+The 128 cases in `review.jsonl` came from both.
 
 All of these are fixed and now part of the tests, which says nothing about the next unusual header:
 check the ones you use with `diagnose`.
