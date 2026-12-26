@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- The description on PyPI, from the next release on. It showed "Math input error", because PyPI takes text between two dollar
+  signs for a formula.
+
 ## 0.2.0 — 2026-12-26
 
 Corrections from a review of the code, and from reading 28 published reports from Asia, Europe and
