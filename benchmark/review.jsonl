@@ -10,7 +10,7 @@
 {"id": "review-header-010", "category": "review-header", "header": "€ in milions", "text": "100", "expect": null}
 {"id": "review-header-011", "category": "review-header", "header": "₹ (Lkhs)", "text": "100", "expect": null}
 {"id": "review-header-012", "category": "review-header", "header": "$ mil", "text": "100", "expect": null}
-{"id": "review-header-013", "category": "review-header", "header": "R$ mil", "text": "100", "expect": null}
+{"id": "review-header-013", "category": "review-header", "header": "R$ mil", "text": "100", "expect": {"low": "100000", "high": "100000", "kind": "amount", "currency": "BRL", "currency_open": false, "approximate": false}}
 {"id": "review-header-014", "category": "review-header", "header": "£'m", "text": "100", "expect": {"low": "100000000", "high": "100000000", "kind": "amount", "currency": "GBP", "currency_open": false, "approximate": false}}
 {"id": "review-header-015", "category": "review-header", "header": "₹ in 00,000", "text": "100", "expect": {"low": "10000000", "high": "10000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
 {"id": "review-header-016", "category": "review-header", "header": "£'000,000", "text": "100", "expect": {"low": "100000000", "high": "100000000", "kind": "amount", "currency": "GBP", "currency_open": false, "approximate": false}}
@@ -43,9 +43,9 @@
 {"id": "review-header-043", "category": "review-header", "header": "RMB 10,000", "text": "100", "expect": null}
 {"id": "review-header-044", "category": "review-header", "header": "(US$1,000)", "text": "100", "expect": null}
 {"id": "review-header-045", "category": "review-header", "header": "¥ (百万円)", "text": "100", "expect": null}
-{"id": "review-header-046", "category": "review-header", "header": "(em milhares de reais)", "text": "100", "expect": null}
-{"id": "review-header-047", "category": "review-header", "header": "(en miles de €)", "text": "100", "expect": null}
-{"id": "review-header-048", "category": "review-header", "header": "tys. zł", "text": "100", "expect": null}
+{"id": "review-header-046", "category": "review-header", "header": "(em milhares de reais)", "text": "100", "expect": {"low": "100000", "high": "100000", "kind": "amount", "currency": "BRL", "currency_open": false, "approximate": false}}
+{"id": "review-header-047", "category": "review-header", "header": "(en miles de €)", "text": "100", "expect": {"low": "100000", "high": "100000", "kind": "amount", "currency": "EUR", "currency_open": false, "approximate": false}}
+{"id": "review-header-048", "category": "review-header", "header": "tys. zł", "text": "100", "expect": {"low": "100000", "high": "100000", "kind": "amount", "currency": "PLN", "currency_open": false, "approximate": false}}
 {"id": "review-header-049", "category": "review-header", "header": "₹ Arab", "text": "100", "expect": null}
 {"id": "review-header-050", "category": "review-header", "header": "¥ oku", "text": "100", "expect": null}
 {"id": "review-header-051", "category": "review-header", "header": "in Tausend €", "text": "100", "expect": {"low": "100000", "high": "100000", "kind": "amount", "currency": "EUR", "currency_open": false, "approximate": false}}

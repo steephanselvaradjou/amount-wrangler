@@ -40,9 +40,9 @@ mistakes, and a review of the code found more, such as a scale lost after "exclu
 fixed, and every one is now a test. The [benchmark](https://github.com/steephanselvaradjou/amount-wrangler/tree/main/benchmark) lists every case, and
 [How well it works](https://github.com/steephanselvaradjou/amount-wrangler#how-well-it-works) says what this does not show.
 
-It still does not read Chinese and Japanese scales (`5億`), most scale words in other languages, or a
-minus sign after the number. It refuses those. It cannot always tell that a row is not money: a name
-it does not know is scaled, with a note.
+It still does not read Chinese and Japanese scales (`5億`), the scale words of Eastern Europe outside
+Poland, or a minus sign after the number. It refuses those. It cannot always tell that a row is not
+money: a name it does not know is scaled, with a note.
 
 ## Install
 
@@ -111,14 +111,32 @@ the heading above it too, as in `Earnings per share: Diluted`. A cell with its o
 
 These raise instead of guessing, unless the cell is clear without its header, as `45%` is:
 
-- a unit that is misspelt, or in a form that is not read: `₹ Millon`, `$ mil`, `(em milhares de reais)`;
+- a unit that is misspelt, or in a form that is not read: `$ Millon`, `$ mil`, `tis. Kč`;
 - `(100 million yen)`, which is a unit or an amount. `in 100 million yen` is read as the unit;
 - a row that is not an amount of money: `Employees`, `Revenue growth`, `Debtor days`;
 - a header passed to `parse_amount` that states no scale or currency, such as `Revenue`;
-- `1.234` or `1,234` under `Mio. €`, `Mrd. €` or `TEUR`, where the comma may be the decimal mark.
+- `1.234` or `1,234` under `Mio. €`, `TEUR`, `en millions d'euros` and the like, where the comma may be the
+  decimal mark.
 
 A row whose name does not show that it is money, such as `Bluebirds`, is scaled, with a note and a
 lower `confidence`.
+
+### Headers in other languages
+
+```python
+>>> detect_scale("(en milliers d'euros)").multiplier
+1000
+>>> detect_scale("Mkr").multiplier
+1000000
+>>> parse_amount("12,5", scale="(milioni di euro)").value
+Decimal('12500000')
+
+```
+
+Headers are read in French, German, Italian, Spanish, Portuguese, Polish, Dutch, Swedish, Norwegian, Danish and
+Finnish. In these, `1,234` may be 1.234, so pass `decimal_mark` for the column. Rows named for a figure
+per share, a number of shares, a rate or staff are known in these languages. Most other row names
+are not, and get the note.
 
 ## pandas columns
 
@@ -272,6 +290,10 @@ under a header, 98.0% were right, 1.7% were refused, 0.2% were wrong with a note
 without one. Give each column its own header: a column of percentages under "in millions" looks like
 money.
 
+**Reports from 39 European companies** were used the same way: 20 to write the rules for their languages, 19 to
+test them. Of 2,819 amounts of money under a header, 97.6% were right, 2.3% were refused and 1 was wrong.
+The release before refused half of them. There were no German reports among them.
+
 **A review of the code after that found more**, and most of them were wrong without saying so: a scale
 lost after "excluding tax", misspelt units taken as no scale, rows such as `Employees` scaled as
 money. A second look found more of the same kinds, such as `Debt/Equity`.
@@ -292,8 +314,9 @@ gross or net, dates and fiscal years
 ([date-wrangler](https://github.com/steephanselvaradjou/date-wrangler)), finding amounts inside
 longer text, number words ("five million"), and digits other than 0-9.
 
-**Not read yet:** Chinese and Japanese scales (`5億`), short forms that differ by language (`R$ 5 mi`),
-and a minus sign after the number (`1,200-`). These are refused, not guessed.
+**Not read yet:** Chinese and Japanese scales (`5億`), Czech, Hungarian, Romanian, Greek and Russian
+ones (`tis. Kč`), short forms that differ by language (`R$ 5 mi`), words for 10^12 that others use for
+10^9 (`billones`), and a minus sign after the number (`1,200-`). These are refused, not guessed.
 
 ## What counts as a breaking change
 

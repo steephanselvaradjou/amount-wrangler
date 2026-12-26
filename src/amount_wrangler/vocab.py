@@ -25,11 +25,23 @@ UNSURE = frozenset({
     "mil", "mill", "mills", "mille", "mia", "md", "mds", "bil", "bill", "tril", "thou", "ths",
     "arab", "kharab", "hazar", "oku", "man",
 })
-#: Scales of other languages, not read. A header with one of these must not count as having none.
+#: Scales that languages.py does not read. A header with one must not count as having none.
 FOREIGN = re.compile(
-    r"\b(?:milliers|milhares|milh[oõ]es|milh[aã]o|bilh[oõ]es|mill[oó]n(?:es)?|billones"
-    r"|miles\s+de|migliaia|milioni|miliardi|miljoner|miljoen|miljarder|miljard|zehntausend|tys|tkr|mkr"
-    r"|тыс|млн|млрд)\b|[十百千万萬億亿兆]+\s*(?:円|元|日元|美元|港元|韩元|ドル|$|[)）])|[천만억]\s*원",
+    # 10^12 in most of Europe, and 10^9 to many who write in Spanish.
+    r"\b(?:billions?\s+de|en\s+billions?|bill[oó]n|billones|bili[aã]o|bili[oõ]es|biljoen|biljoner"
+    r"|biljon|billioner|bilion\w*|bilioni"
+    # Two scales in a row, and "hundreds of thousands".
+    r"|(?:tsd|mio|mrd|centaines?|cent|dix|dizaines|centinaia|decine|cientos|cien|decenas|centenas|cem"
+    r"|dezenas|setk[ia]\w*|dziesi[ąa]t\w+|hundra|hundre|tio|zehn|hundert|honderd|tien|satoja"
+    r"|kymmeni[äa])\s+(?:d[ei]\s+)?(?:tsd|mio|mrd)"
+    # Czech, Slovak, Hungarian, Romanian, Croatian, Slovene, Baltic and Turkish
+    r"|tis|tis[ií]c\w*|ezer|milli[oó]|milli[aá]|mili[oó]n\w*|mii\s+(?:de\s+)?(?:lei|ron|eur\w*)|milioane"
+    r"|miliarde|milijun\w*|milijon\w*|tisu[cć]\w*|tiso[cč]\w*|t[uū]kst\w*|milyon|milyar"
+    r"|bin\s+(?:tl|try)|\w+tausend|(?:honderd|tien)duizend\w*|(?:hundra|hundre|tio|ti)tusen\w*|ktkr|mila\s+euro"
+    # Russian, Ukrainian, Bulgarian and Greek
+    r"|тыс\w*|тис|хил|млн|млрд|миллион\w*|миллиард\w*|χιλ\w*|εκατ\w*|δισ\w*)\b"
+    # Chinese, Japanese and Korean
+    r"|[十百千万萬億亿兆]+\s*(?:円|元|日元|美元|港元|韩元|ドル|$|[)）])|[천만억]\s*원",
     re.IGNORECASE,
 )
 #: Letters whose case matters, all of them clear.
@@ -125,6 +137,7 @@ CURRENCY_WORDS: dict[str, tuple[str, ...]] = {
     "euro": ("EUR",), "euros": ("EUR",), "yen": ("JPY",), "rmb": ("CNY",), "yuan": ("CNY",),
     "renminbi": ("CNY",), "ringgit": ("MYR",), "baht": ("THB",), "reais": ("BRL",),
     "naira": ("NGN",), "rupiah": ("IDR",), "zloty": ("PLN",), "rand": ("ZAR",),
+    "kroner": ("NOK", "DKK"),
 }
 
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from functools import lru_cache
 
+from .languages import row_in_english, unit_in_english
 from .types import AmbiguousAmount, Scale
 from .vocab import tidy
 
@@ -54,7 +55,7 @@ _USED_FOR = re.compile(
 _FOOTNOTE = re.compile(r"(?:\s*\((?!x\))[a-z0-9]{1,2}\))+$|(?<=[a-z])[0-9¹²³]{1,2}$", re.IGNORECASE)
 #: A scale of the row's own: "Risk-weighted assets (in billions)".
 _OWN_SCALE = re.compile(
-    r"[(\[]([^()\[\]]*(?:\bin\b|000|\b(?:thousand|million|billion|lakh|crore)s?\b)[^()\[\]]*)[)\]]"
+    r"[(\[]([^()\[\]]*(?:\bin\b|000|\b(?:thousand|million|billion|lakh|crore)s?\b|\b(?:tsd|mio|mrd)\b)[^()\[\]]*)[)\]]"
     r"|\b(in\s+(?:thousands|millions|billions|lakhs|crores?))\W*$",
     re.IGNORECASE,
 )
@@ -224,7 +225,7 @@ _FILLER = {"data", "amount", "information", "figure", "and", "the", "for", "or"}
 def covers(scale: Scale, label: str) -> tuple[bool, bool]:
     """Whether the header's scale applies to the row ``label``, and whether its currency does."""
     label = _item(label)
-    left_out = " ".join(scale.exceptions)
+    left_out = " ".join(row_in_english(part) for part in scale.exceptions)
     per_share = bool(_PER_SHARE.search(label))
     if scale.multiplier > 1 and label and _UNDER_HEADING.fullmatch(label):
         raise AmbiguousAmount(
@@ -290,14 +291,15 @@ def not_money(name: str) -> bool:
 
 def row_scale(label: str) -> str | None:
     """The part of a row's name that may state a scale of its own, as in "Assets (in billions)"."""
-    found = _OWN_SCALE.search(label)
+    found = _OWN_SCALE.search(unit_in_english(tidy(label)))
     return (found[1] or found[2]) if found else None
 
 
 @lru_cache(maxsize=1024)
 def _item(label: str) -> str:
     """The row's name without footnote marks and without what only describes the item."""
-    label = _USED_FOR.sub("", _ABOUT.sub(" ", _FOOTNOTE.sub("", tidy(label)))).strip()
+    label = _FOOTNOTE.sub("", row_in_english(tidy(label)))
+    label = _USED_FOR.sub("", _ABOUT.sub(" ", label)).strip()
     if _COUNTS_GIVEN.fullmatch(label):
         return "stock"
     stock = _STOCK.fullmatch(label)

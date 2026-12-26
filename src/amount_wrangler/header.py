@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from functools import lru_cache
 
+from .languages import unit_in_english
 from .rows import names_money
 from .types import AmbiguousAmount, Scale
 from .vocab import (
@@ -113,7 +114,8 @@ _SCALE_NAMES = ("thousand", "thousands", "million", "millions", "billion", "bill
 
 def continental(text: str) -> bool:
     """Whether the scale is in a language that writes a decimal comma: ``Mio. €``, ``TEUR``."""
-    return any(word.lower() in CONTINENTAL for word in re.findall(r"[A-Za-z]+", tidy(text)))
+    words = re.findall(r"[A-Za-z]+", unit_in_english(tidy(text)))
+    return any(word.lower() in CONTINENTAL for word in words)
 
 
 @lru_cache(maxsize=4096)
@@ -209,7 +211,7 @@ def detect_scale(text: str) -> Scale | None:
     if plural:
         raise AmbiguousAmount(f"{text!r} states a unit that is not understood: {plural.group()!r}")
     # £'m is £m; '000 keeps its mark.
-    main = re.sub(r"(?<![a-z0-9])'(?=[A-Za-z])", "", tidy(text))
+    main = re.sub(r"(?<![a-z0-9])'(?=[A-Za-z])", "", unit_in_english(tidy(text)))
     main = _ROUND.sub(lambda m: m.group().replace(",", ""), main)
     main = _UNLESS.sub(" ", _MARKERS.sub(" ", main))
     shares = _SHARES_IN.search(main)
@@ -237,9 +239,7 @@ def _scan(main: str, text: str) -> tuple[int, tuple[str, ...]] | None:
     tokens = _join(_split_glued([(str(m.lastgroup), m.group()) for m in _TOKEN.finditer(main)]))
     foreign = FOREIGN.search(main)
     if foreign:
-        raise AmbiguousAmount(
-            f"{text!r} states a unit that is not understood: {foreign.group().strip()!r}"
-        )
+        raise _not_understood(text, " ".join(foreign.group().split()))
     money = any(_is_currency(token) for token in tokens)
     counted = _counted_unit(main, text)
     places: dict[int, str] = {}
@@ -363,7 +363,7 @@ def _scan(main: str, text: str) -> tuple[int, tuple[str, ...]] | None:
     if not places:
         unread = unread or unless_scaled
     if unread:
-        raise AmbiguousAmount(f"{text!r} states a unit that is not understood: {unread!r}")
+        raise _not_understood(text, unread)
     if len(places) > 1:
         raise AmbiguousAmount(
             f"{text!r} states more than one scale ({', '.join(places.values())})"
@@ -376,6 +376,12 @@ def _scan(main: str, text: str) -> tuple[int, tuple[str, ...]] | None:
     if not places and not (options and stated):
         return None
     return next(iter(places), 0), options
+
+
+def _not_understood(text: str, unit: str) -> AmbiguousAmount:
+    # The unit may have been put into other words by now: then the header has to do.
+    part = f": {unit!r}" if unit in text else ""
+    return AmbiguousAmount(f"{text!r} states a unit that is not understood{part}")
 
 
 def _is_currency(token: tuple[str, str]) -> bool:

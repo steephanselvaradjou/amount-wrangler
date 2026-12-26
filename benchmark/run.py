@@ -47,6 +47,7 @@ def amount_wrangler() -> Reader:
             a = parse_amount(
                 case["text"], scale=case.get("header"), label=case.get("label"),
                 default_currency=case.get("default_currency"),
+                decimal_mark=case.get("decimal_mark"),
             )
         except AmountError:
             return None

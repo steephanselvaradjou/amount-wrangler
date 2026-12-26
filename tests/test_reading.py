@@ -37,7 +37,7 @@ def test_headers_found_by_probing(header, want):
 
 
 @pytest.mark.parametrize("header", [
-    "₹ 100 crore", "(₹ in ten lakhs)", "Rs/Lakhs", "₹/million", "T£", "t€", "₹ in lkhs",
+    "₹ 100 crore", "(₹ in ten lakhs)", "Rs/Lakhs", "₹/million", "T£", "t£", "₹ in lkhs",
     "(₹ Lkhs)", "Revenue (Cr)", "Revenue (M)", "Volume in L", "Length in m", "Cr", "M",
     "₹ in crore / USD in million", "₹ in crore and lakh",
 ])

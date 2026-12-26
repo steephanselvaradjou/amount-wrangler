@@ -8,6 +8,7 @@ import run
 
 FILES = (
     "corpus.jsonl", "heldout.jsonl", "filings.jsonl", "review.jsonl", "annual_reports.jsonl",
+    "languages.jsonl", "european_reports.jsonl",
 )
 CASES = [(n, c) for n in FILES for c in run.load(n)]
 READ = run.amount_wrangler()
@@ -21,7 +22,7 @@ def test_case(case):
 
 @pytest.mark.parametrize(("name", "source"), [
     ("corpus.jsonl", build_corpus.CASES), ("filings.jsonl", build_corpus.FILINGS),
-    ("review.jsonl", build_corpus.REVIEW),
+    ("review.jsonl", build_corpus.REVIEW), ("languages.jsonl", build_corpus.LANGUAGES),
 ])
 def test_the_file_matches_its_source(name, source):
     assert run.load(name) == json.loads(json.dumps(build_corpus.build(source)))

@@ -830,7 +830,7 @@ Revenue net of tax (€ million) >>>> 100 | 1e8 | EUR
 € in milions >>>> 100 | x
 ₹ (Lkhs) >>>> 100 | x
 $ mil >>>> 100 | x
-R$ mil >>>> 100 | x
+R$ mil >>>> 100 | 1e5 | BRL
 £'m >>>> 100 | 1e8 | GBP
 ₹ in 00,000 >>>> 100 | 1e7 | INR
 £'000,000 >>>> 100 | 1e8 | GBP
@@ -863,9 +863,9 @@ Expressed in US$1,000 >>>> 100 | 1e5 | USD
 RMB 10,000 >>>> 100 | x
 (US$1,000) >>>> 100 | x
 ¥ (百万円) >>>> 100 | x
-(em milhares de reais) >>>> 100 | x
-(en miles de €) >>>> 100 | x
-tys. zł >>>> 100 | x
+(em milhares de reais) >>>> 100 | 1e5 | BRL
+(en miles de €) >>>> 100 | 1e5 | EUR
+tys. zł >>>> 100 | 1e5 | PLN
 ₹ Arab >>>> 100 | x
 ¥ oku >>>> 100 | x
 in Tausend € >>>> 100 | 1e5 | EUR
@@ -955,6 +955,132 @@ B$5 | x
 """
 
 
+#: Headers, rows and amounts in other European languages. The phrases are those of annual reports.
+LANGUAGES: dict[str, str] = {}
+
+LANGUAGES["language-header"] = """
+(en milliers d'euros) >>>> 100 | 1e5 | EUR
+(en milliers d’euros, sauf indication contraire) >>>> 100 | 1e5 | EUR
+En millions d’euros >>>> 100 | 1e8 | EUR
+en milliards d'euros >>>> 100 | 1e11 | EUR
+Chiffre d'affaires hors taxes (en M€) >>>> 100 | 1e8 | EUR
+(en Md€) >>>> 100 | 1e11 | EUR
+En millions de dollars >>>> 100 | 1e8 | ?
+en billions d'euros >>>> 100 | x
+centaines de milliers d'euros >>>> 100 | x
+(In migliaia di Euro) >>>> 100 | 1e5 | EUR
+(milioni di euro) >>>> 100 | 1e8 | EUR
+miliardi di euro >>>> 100 | 1e11 | EUR
+€/migliaia >>>> 100 | 1e5 | EUR
+Euro/000 >>>> 100 | 1e5 | EUR
+Importi in migliaia di euro, salvo diversa indicazione >>>> 100 | 1e5 | EUR
+Miles de euros >>>> 100 | 1e5 | EUR
+Cifras en miles de euros, salvo indicación contraria >>>> 100 | 1e5 | EUR
+Millones de euros >>>> 100 | 1e8 | EUR
+en miles de millones de euros >>>> 100 | 1e11 | EUR
+Millones de dólares estadounidenses >>>> 100 | 1e8 | USD
+billones de pesos >>>> 100 | x
+Valores expressos em milhares de euros >>>> 100 | 1e5 | EUR
+Em milhões de reais >>>> 100 | 1e8 | BRL
+mil milhões de euros >>>> 100 | 1e11 | EUR
+Em R$ mil >>>> 100 | 1e5 | BRL
+w tys. zł, o ile nie podano inaczej >>>> 100 | 1e5 | PLN
+(wszystkie dane w tysiącach złotych) >>>> 100 | 1e5 | PLN
+dane w mln PLN >>>> 100 | 1e8 | PLN
+mld zł >>>> 100 | 1e11 | PLN
+w złotych >>>> 100 | 100 | PLN
+Belopp i tkr om inte annat anges >>>> 100 | 1e5 | ?
+Mkr >>>> 100 | 1e8 | ?
+Mdkr >>>> 100 | 1e11 | ?
+(miljoner kronor) >>>> 100 | 1e8 | SEK
+TSEK >>>> 100 | 1e5 | SEK
+MSEK om ej annat anges >>>> 100 | 1e8 | SEK
+Beløp i 1.000 kr. >>>> 100 | 1e5 | ?
+(Tall i mill. NOK) >>>> 100 | 1e8 | NOK
+NOK mill. >>>> 100 | 1e8 | NOK
+i 1 000 NOK >>>> 100 | 1e5 | NOK
+Beløp i hele tusen kroner >>>> 100 | 1e5 | ?
+t.kr. >>>> 100 | 1e5 | ?
+DKKt >>>> 100 | 1e5 | DKK
+DKK mio. >>>> 100 | 1e8 | DKK
+DKK mia. >>>> 100 | 1e11 | DKK
+tuhatta euroa >>>> 100 | 1e5 | EUR
+milj. euroa, ellei toisin mainita >>>> 100 | 1e8 | EUR
+Miljoonaa euroa >>>> 100 | 1e8 | EUR
+bedragen x € 1.000 >>>> 100 | 1e5 | EUR
+(x € 1 miljoen) >>>> 100 | 1e8 | EUR
+in duizenden euro's, tenzij anders vermeld >>>> 100 | 1e5 | EUR
+miljard euro >>>> 100 | 1e11 | EUR
+in Tausend Euro, soweit nicht anders angegeben >>>> 100 | 1e5 | EUR
+Angaben in T€ >>>> 100 | 1e5 | EUR
+tEUR >>>> 100 | 1e5 | EUR
+Hunderttausend Euro >>>> 100 | x
+(1 000 €) >>>> 100 | x
+tis. Kč >>>> 100 | x
+mil. Kč >>>> 100 | x
+ezer Ft >>>> 100 | x
+mii lei >>>> 100 | x
+χιλιάδες ευρώ >>>> 100 | x
+тыс. руб. >>>> 100 | x
+en millions d'euros >>>> 1,234 | x
+en millions d'euros >>>> 12,5 | 12500000 | EUR
+in migliaia di euro >>>> 1.234 | x
+Miles driven ($) >>>> 100 | 100 | ?
+"""
+
+LANGUAGES["language-row"] = """
+(en millions d'euros) >> Chiffre d'affaires >> 5 | 5e6 | EUR
+(en millions d'euros) >> Résultat par action >> 5 | x
+(en millions d'euros) >> Résultat dilué >> 5 | x
+(en millions d'euros) >> Résultat de base >> 5 | x
+(en millions d'euros) >> Nombre d'actions >> 5 | x
+(en millions d'euros) >> Taux d'imposition >> 5 | x
+(en millions d'euros) >> Dette nette (en milliards d'euros) >> 5 | 5e9 | EUR
+(en milliers d'euros, sauf données par action) >> Résultat par action >> 3,30 | 3.3 | EUR
+(en milliers d'euros, sauf données par action) >> Résultat net >> 330 | 330000 | EUR
+(valori in milioni di Euro, eccetto utile per azione) >> Utile per azione >> 0,31 | 0.31 | EUR
+milioni di euro >> Utile per azione >> 5 | x
+milioni di euro >> Numero di azioni >> 5 | x
+Millones de euros >> Beneficio por acción >> 5 | x
+Em milhões de reais, exceto lucro por ação >> Lucro por ação >> 1,25 | 1.25 | BRL
+tys. zł z wyjątkiem zysku na akcję >> Zysk na akcję >> 1,25 | 1.25 | PLN
+w mln zł >> Liczba akcji >> 5 | x
+w mln zł >> Podstawowy >> 5 | x
+in milhares de euros >> Resultado básico por acção (Euros) >> 5 | x
+Mkr >> Resultat per aktie >> 5 | x
+Mkr >> Efter utspädning >> 5 | x
+mill. NOK >> Resultat per aksje >> 5 | x
+DKK mio. >> Resultat pr. aktie >> 5 | x
+Mio. EUR außer Ergebnis je Aktie >> Ergebnis je Aktie >> 1,25 | 1.25 | EUR
+in Mio. € >> Mitarbeiter >> 5 | x
+€ miljoen >> Winst per aandeel >> 5 | x
+milj. euroa >> Osakekohtainen tulos >> 5 | x
+"""
+
+LANGUAGES["language-amount"] = """
+12,5 millions d'euros | 12500000 | EUR
+3,2 Md€ | 3.2e9 | EUR
+5 billions d'euros | x
+5 milioni di euro | 5e6 | EUR
+5 miles de millones de euros | 5e9 | EUR
+5 mil milhões de euros | 5e9 | EUR
+R$ 5 milhões | 5e6 | BRL
+R$ 5 mi | x
+500 tys. zł | 5e5 | PLN
+1,5 miljoner kronor | 1.5e6 | SEK
+12,5 mkr | 12500000 | ?
+NOK 5 mill. | 5e6 | NOK
+DKK 5 mia. | 5e9 | DKK
+DKK 5t | x
+5 miljoen euro | 5e6 | EUR
+5 miljoonaa euroa | 5e6 | EUR
+1.234 millones | x
+5 miles | x
+506 -645 | x
+506 - 645 | 506..645
+"""
+
+
 def plain(number: str) -> str:
     text = f"{Decimal(number):f}"
     return text.rstrip("0").rstrip(".") if "." in text else text
@@ -997,6 +1123,7 @@ def build(source: dict[str, str]) -> list[dict]:
 if __name__ == "__main__":
     for name, source in (
         ("corpus.jsonl", CASES), ("filings.jsonl", FILINGS), ("review.jsonl", REVIEW),
+        ("languages.jsonl", LANGUAGES),
     ):
         cases = build(source)
         keys = [tuple(c.get(k) for k in ("text", "header", "label", "default_currency"))

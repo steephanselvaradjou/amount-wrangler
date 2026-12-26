@@ -3,7 +3,8 @@
 ## Unreleased
 
 Corrections from the annual reports (10-K) of 71 US companies. Each number in them is tagged with its
-scale, unit and value by the company itself, so the answers are not ours.
+scale, unit and value by the company itself, so the answers are not ours. Then headers in ten more
+languages, checked the same way on the reports of 39 European companies.
 
 ### Changes answers
 
@@ -20,8 +21,25 @@ Wrong without saying so:
 - `read_column` raises when the column is named for a ratio, a rate, a count or a figure per share and
   the header has a scale, as with `Effective interest rate` under `(in millions)`.
 
+- `DKKt` was trillions of kroner. It is thousands, as are `TSEK`, `TNOK` and `t.kr.`, which were refused.
+  `DKK 5t` is unclear.
+- `Euro/000`, `€/000`, `£/000`, `€ x 1.000`, `i 1 000 NOK`, `tusen kr` and `duizenden euro's` were taken
+  as no scale, and are read now. `(1 000 €)`, `tis. Kč` and `Hunderttausend Euro` were too, and raise.
+- `en billions d'euros` was 10^9 and is 10^12 in French. It raises.
+- `1,234` under `en millions d'euros` is unclear, since French has a decimal comma. It was taken as
+  1234 million. `decimal_mark` settles it.
+- `506 -645` is unclear: it may be two columns of a table. It was a range, as `506 - 645` still is.
+
 Refused, and read now:
 
+- Headers in French, Italian, Spanish, Portuguese, Polish, Dutch, Swedish, Norwegian, Danish, Finnish and
+  more of German: `(en milliers d'euros)`, `€/migliaia`, `en miles de millones de euros` (10^9), `Em R$ mil`,
+  `w tys. zł, o ile nie podano inaczej`, `x € 1.000`, `Mkr`, `mill. NOK`, `DKK mia.`, `tuhatta euroa`. Their
+  figures may have a decimal comma, so `1,234` and `1.234` need `decimal_mark`.
+- What such a header leaves out, as in `sauf données par action`. Rows named for a figure per share, a number
+  of shares, a rate or staff are kept out of the scale in these languages too. Other rows get a note
+  that they were taken to be money.
+- Amounts with these words: `12,5 millions d'euros`, `NOK 5 mill.`, `500 tys. zł`.
 - `(Dollars in tables in millions, except per share amounts)`, and `Dollars in millions; shares in
   thousands`. Rows that count shares are unclear under the second.
 - `5.875% notes due 2026`, `Impact of a 10% change`, `Occupancy`, `Interest rates`, `Tax at the statutory
@@ -29,7 +47,8 @@ Refused, and read now:
 
 ### Added
 
-- `benchmark/annual_reports.jsonl`: 539 rows from those reports.
+- `benchmark/annual_reports.jsonl`: 539 rows from the US reports, and `benchmark/european_reports.jsonl`: 192
+  rows from the European ones. `benchmark/languages.jsonl`: 113 cases in other languages.
 
 ### Fixed
 
