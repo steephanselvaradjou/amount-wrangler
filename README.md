@@ -34,16 +34,16 @@ pip install "amount-wrangler[pandas]"
 
 | Written | Read as |
 |---|---|
-| `50k`, `$2.5M`, `USD 3.75 mn`, `€2.5bn`, `£1.2tn`, `$2.5MM` | thousands to trillions |
-| `1,234,567.89`, `€1.234,56` | a decimal point or a decimal comma; broken grouping is refused |
+| `50k`, `$2.5M`, `USD 3.75 mn`, `€2.5bn`, `3,4 Mrd. €`, `£1.2tn` | thousands to trillions |
+| `1,234,567.89`, `€1.234,56`, `1 234,56 €`, `CHF 1'234.50` | either decimal mark; broken grouping is refused |
 | `(1,200)`, `-$1,200` | negatives |
 | `50-60k`, `$900k to $1.2 million` | a range: `.low` and `.high` |
 | `~$5M`, `approx 5 million` | `.approximate` is true |
 | `12.5%`, `25 bps` | a percentage, which never mixes with amounts |
 | `₹5.2 crore`, `80 lakh`, `1,00,000` | South Asian scales and grouping |
 
-Currencies are read from `$`, `€`, `£`, `¥`, `₹`, marks such as `US$`, `A$` and `HK$`, and ISO codes
-(`CHF 1,200`, `5 million AED`).
+Currencies are read from their symbols (`$`, `€`, `£`, `¥`, `₹`, `₩`, `₦`, `₱`, `₺` and others), marks such
+as `US$`, `A$`, `R$`, `kr` and `RM`, and ISO codes (`CHF 1,200`, `5 million AED`).
 
 `.value` is always a `Decimal`. `$5.0M` and `$5M` are equal, and `.quantum`, the size of the
 last digit written, tells them apart.
@@ -86,9 +86,16 @@ Pass the row's `label`: it is how "except per share data" is applied. Without it
 scaled, with a note that it was not checked. A row called only `Diluted` is unclear: pass
 the heading above it too, as in `Earnings per share: Diluted`. A cell with its own scale (`$45k` under
 `$ in millions`) keeps it. A cell in another currency than its header raises `CurrencyMismatch`.
-A header whose unit is not understood raises; it is never taken as "no scale". So does a row
-that is not an amount of money, such as `Debt equity ratio` or `Face value`, unless its cell is clear
-without the header (`45%`).
+
+These raise instead of guessing, unless the cell is clear without its header, as `45%` is:
+
+- a unit that is misspelt or differs by language: `₹ Millon`, `$ mil`;
+- a row that is not an amount of money: `Employees`, `Revenue growth`, `Debtor days`;
+- a header passed to `parse_amount` that states no scale or currency, such as `Revenue`;
+- `1.234` or `1,234` under `Mio. €`, `Mrd. €` or `TEUR`, where the comma may be the decimal mark.
+
+A row whose name does not show that it is money, such as `Bluebirds`, is scaled, with a note and a
+lower `confidence`.
 
 ## pandas columns
 
@@ -112,7 +119,7 @@ print(result)
 
 `result.values` is a column of `Decimal` with the same index, and `None` where nothing was read.
 `result.issues` lists the cells that were not read, and those where something was assumed. A
-dash is left empty, not read as 0.
+dash is left empty, not read as 0. What holds for many rows is in `result.notes`.
 
 Without a header, the column's own name is used, as in `df["Revenue ($ in millions)"]`. If the name
 and the header disagree, it raises. `values` raises too if the column mixes currencies, gross
@@ -179,8 +186,10 @@ get the value, `currency=None`, the possible currencies in `currency_options`, a
 | Setting | Settles |
 |---|---|
 | `default_currency="USD"` | `$100`, `¥100`, and numbers with no currency |
-| `decimal_mark="."` or `","` | `1.234` and `12,50` |
+| `decimal_mark="."` or `","` | `1.234`, `12,50` and `12 500` |
 | `cr="crore"` or `"credit"` | `Cr` after a number, where it could be either |
+
+The command line and the MCP tool take the same settings.
 
 | `confidence` | Means |
 |---|---|
@@ -234,6 +243,10 @@ headers and rows vary or are awkward. Version 0.1.0 got 13 of them wrong. They a
 part of the tests, which says nothing about the next unusual header: check the ones you use with
 `diagnose`. Most were from Asia, and none from the US.
 
+**A review of the code after that found more**, and most of them were wrong without saying so: a scale
+lost after "excluding tax", misspelt units taken as no scale, rows such as `Employees` scaled as
+money. The 80 cases in `review.jsonl` came from it, and all are read correctly now.
+
 **It is not a claim about AI models.** In a small test before this library was written, Claude
 Sonnet answered 58 of 60 such questions as expected, and the other two are open to debate. The
 use here is checking and loading data in code, where the same input has to give the same answer
@@ -246,8 +259,8 @@ gross or net, dates and fiscal years
 ([date-wrangler](https://github.com/steephanselvaradjou/date-wrangler)), finding amounts inside
 longer text, number words ("five million"), and digits other than 0-9.
 
-**Not read yet:** symbols such as `R$`, `₩`, `₦`, `zł` and `kr` (use the ISO code: `BRL 5 million`),
-thousands grouped with spaces or apostrophes (`1 234,56`, `1'234.50`), and `Mrd` and `T€`.
+**Not read yet:** Chinese and Japanese scales (`5億`), short forms that differ by language (`R$ 5 mi`),
+and a minus sign after the number (`1,200-`). These are refused, not guessed.
 
 ## License
 

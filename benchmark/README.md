@@ -5,6 +5,10 @@ the rules below, before the parser existed. `heldout.jsonl` was written from the
 by an author who had not seen the parser or the corpus. `filings.jsonl` holds headers, row labels
 and cells as printed in published reports, collected after 0.1.0; the parser was corrected where
 it got them wrong, so its score there shows that they are fixed, not how it does on new ones.
+`review.jsonl` is the same for the faults that a review of the code found after 0.1.0.
+
+Two answers in `corpus.jsonl` changed after 0.1.0: a plain number under a header that states no
+scale or currency (`Revenue`) now has no answer. It used to be taken as written.
 
     python benchmark/run.py                     # amount-wrangler, and any other reader installed
     python benchmark/run.py --file heldout.jsonl
@@ -21,7 +25,7 @@ wrong answer without saying so. Only the last does damage, so it is counted sepa
 of percent: `12.5%` is `12.5`, `25 bps` is `0.25`.
 
 **Scales.** k/K/thousand 10^3; lakh/lac/L 10^5; M/Mn/MM/million 10^6; crore/cr/Cr 10^7;
-B/Bn/billion 10^9; tn/trillion 10^12; thousand crore 10^10; lakh crore 10^12.
+B/Bn/billion/Mrd/Mld 10^9; Tsd 10^3; Mio 10^6; tn/trillion 10^12; thousand crore 10^10; lakh crore 10^12.
 Parts in falling order add up: `1 crore 25 lakh`.
 
 **Unclear value: no answer.** The text has two sensible readings with different values:
@@ -39,6 +43,10 @@ Parts in falling order add up: `1 crore 25 lakh`.
   A rupee sign does not settle it: `₹1,23,456.00 Cr` is unclear too.
 - `90-1.2 Cr`: a range whose first number cannot share the scale of the second.
 - `2 crore 50`: a trailing number with no scale.
+- `12 500`: one number with a space in it, or two numbers. Clear with a currency in front
+  (`€12 500`), a decimal comma (`1 234,56`), a non-breaking space or an apostrophe (`1'234`).
+- `1.234` and `1,234` with a scale from a language that has a decimal comma (`1.234 Mio. €`, or
+  under `in Mio. €`): 1234 or 1.234.
 
 **Not an amount: no answer.** Empty text, words, dates, `nil`, one-sided bounds (`over 5 Cr`,
 `5 Cr+`), broken grouping (`1,0000`), a debit (`500 Dr`), units, two unrelated amounts,
@@ -64,9 +72,10 @@ A `$` or `Rs` on one side is settled by a full currency on the other. A cell who
 the header has no answer. `except per share data` leaves out rows whose label is per share;
 those keep the currency. `except share data` leaves out per share rows and numbers of shares. A
 per share row under a header that says nothing about per share data has no answer, and neither has
-a ratio, a percentage without its sign, a face value or a number of things: the header is about
-amounts of money. A cell that needs no header (`45%`, `₹4 crore`) is clear in any row.
-A unit that is not understood, and figures "rounded to the nearest thousand", have no answer. `12,50` stays unclear under any header, and a lone dash is not an amount.
+a ratio, a percentage, rate, margin or growth without its sign, a face value, a number of days or a
+number of things: the header is about amounts of money. `excluding GST` says how the figures were
+worked out: every row is scaled, and only a row named for that tax is unclear. A cell that needs no header (`45%`, `₹4 crore`) is clear in any row.
+A unit that is not understood or misspelt, a plain number under a header that states no scale, and figures "rounded to the nearest thousand", have no answer. `12,50` stays unclear under any header, and a lone dash is not an amount.
 
 ## Case format
 

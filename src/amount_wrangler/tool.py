@@ -40,6 +40,14 @@ _PROPERTIES: dict[str, dict[str, Any]] = {
         "type": "string",
         "description": "ISO code to use for a bare number, or for $, ¥ or Rs, when it is known.",
     },
+    "decimal_mark": {
+        "type": "string", "enum": [".", ","],
+        "description": "Only when the source shows which it uses: settles '1.234' and '12,50'.",
+    },
+    "cr": {
+        "type": "string", "enum": ["crore", "credit"],
+        "description": "Only when the source shows it: what 'Cr' after a number means.",
+    },
 }
 _DESCRIPTION = (
     "Turn one written business amount into its exact full value. Reads thousand, million, "
@@ -97,8 +105,10 @@ def call(arguments: dict[str, Any]) -> dict[str, Any]:
     for key, value in given.items():
         if not isinstance(value, str):
             raise ToolInputError(f"{key!r} must be a string, as written in the source")
-    if given.get("basis") not in (None, "gross", "net"):
-        raise ToolInputError("'basis' must be 'gross' or 'net'")
+    for key in ("basis", "decimal_mark", "cr"):
+        allowed = _PROPERTIES[key]["enum"]
+        if key in given and given[key] not in allowed:
+            raise ToolInputError(f"{key!r} must be {allowed[0]!r} or {allowed[1]!r}")
     currency = given.get("default_currency")
     if currency is not None and currency.upper() not in CODES:
         raise ToolInputError(f"unknown currency code {currency!r}")
@@ -106,6 +116,7 @@ def call(arguments: dict[str, Any]) -> dict[str, Any]:
     found = diagnose(
         given["text"], scale=given.get("header"), label=given.get("label"),
         basis=given.get("basis"), default_currency=currency,
+        decimal_mark=given.get("decimal_mark"), cr=given.get("cr"),
     )
     amount = found.amount
     if amount is None:

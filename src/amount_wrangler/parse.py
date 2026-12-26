@@ -12,8 +12,9 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 from decimal import Decimal
 
-from .header import covers, detect_scale
-from .numbers import Number, read_number
+from .header import continental, detect_scale
+from .numbers import Number, join_groups, read_number
+from .rows import ASSUMED_MONEY, covers, names_money, only_taxes
 from .types import (
     AmbiguousAmount,
     Amount,
@@ -24,14 +25,18 @@ from .types import (
     Kind,
     NotAnAmount,
     Scale,
+    currencies,
     exact_add,
+    narrow,
     shift,
 )
 from .vocab import (
-    CODES,
+    CONTINENTAL,
+    MARKS,
     SCALE_LETTERS,
     SCALE_WORDS,
     UNIT_LETTERS,
+    currency_code,
     currency_of,
     stacked,
     tidy,
@@ -40,8 +45,9 @@ from .vocab import (
 __all__ = ["parse_amount", "diagnose", "Diagnostic"]
 
 _MAX_LENGTH = 200
+_MAX_LABEL = 500
 _TOKEN = re.compile(
-    r"(?P<cur>(?<![A-Za-z])(?:US|HK|NZ|CA|AU|SG|A|C|S)\$|[₹$€£¥₨])"
+    rf"(?P<cur>{MARKS})"
     r"|(?P<num>\.?[0-9][0-9.,]*)"
     r"|(?P<word>[A-Za-z]+\.?)"
     r"|(?P<sym>/-|/=|[%()+~<>,-])"
@@ -88,9 +94,13 @@ class _Context:
     default_currency: str | None
     decimal_mark: str | None
     cr: str | None
-    #: Set when the header may not cover this row. It matters only if the header is needed: a
-    #: cell with its own scale or a percent sign is clear without it.
-    row_unclear: AmbiguousAmount | None = None
+    #: Set when the header states no scale, or may not cover this row. It matters only if the
+    #: header is needed: a cell with its own scale or a percent sign is clear without it.
+    header_unclear: AmbiguousAmount | None = None
+    #: What to say if the header's scale is used.
+    row_note: str = ""
+    #: The header's scale is written as in "Mio. €", so its figures may be too.
+    continental: bool = False
     notes: list[tuple[str, float]] = field(default_factory=list)
 
     def note(self, text: str, confidence: float = 0.8) -> None:
@@ -130,18 +140,22 @@ def parse_amount(
     if cr not in (None, "crore", "credit"):
         raise ValueError(f'cr must be "crore" or "credit", got {cr!r}')
     if default_currency is not None:
-        if default_currency.upper() not in CODES:
-            raise ValueError(f"unknown currency code {default_currency!r}")
-        default_currency = default_currency.upper()
+        default_currency = currency_code(default_currency)
     declared = Basis(basis) if basis is not None else Basis.UNSPECIFIED
 
     context = _Context(None, default_currency, decimal_mark, cr)
     if isinstance(scale, str):
         found = detect_scale(scale)
         if found is None:
-            context.note(f"the header {scale!r} does not state a scale")
+            context.header_unclear = AmbiguousAmount(
+                f"the header {scale!r} states no scale or currency: leave it out if the numbers "
+                "are written in full"
+            )
         scale = found
+    if label is not None and len(label) > _MAX_LABEL:
+        raise AmbiguousAmount(f"the label is too long for one row's name ({len(label)} characters)")
     if scale is not None:
+        context.continental = continental(scale.text)
         context.scale = _for_row(scale, label, context)
 
     amount = _read(text, context)
@@ -160,7 +174,7 @@ def parse_amount(
 def _for_row(scale: Scale, label: str | None, context: _Context) -> Scale:
     """The header as it applies to this row."""
     if label is None or not label.strip():
-        if scale.exceptions and scale.multiplier > 1:
+        if scale.exceptions and scale.multiplier > 1 and not only_taxes(scale.exceptions):
             context.note(
                 f"the header leaves out {' and '.join(scale.exceptions)}: "
                 "pass label= to check that this row is not one of them"
@@ -169,9 +183,11 @@ def _for_row(scale: Scale, label: str | None, context: _Context) -> Scale:
     try:
         covered, keeps_currency = covers(scale, label)
     except AmbiguousAmount as exc:
-        context.row_unclear = exc
+        context.header_unclear = exc
         return scale
     if covered:
+        if scale.multiplier > 1 and not names_money(label):
+            context.row_note = f"{label!r} {ASSUMED_MONEY}"
         return scale
     context.note(f"{label!r} is left out of the header's scale", 1.0)
     if keeps_currency:
@@ -182,9 +198,9 @@ def _for_row(scale: Scale, label: str | None, context: _Context) -> Scale:
 # ---- tokens --------------------------------------------------------------------------------
 
 
-def _tokenize(text: str) -> list[_Token]:
+def _tokenize(text: str, mark: str | None) -> list[_Token]:
     tokens = []
-    for match in _TOKEN.finditer(tidy(text)):
+    for match in _TOKEN.finditer(join_groups(tidy(text), mark)):
         kind = str(match.lastgroup)
         if kind == "bad":
             char = match.group()
@@ -199,7 +215,7 @@ def _tokenize(text: str) -> list[_Token]:
 def _read(text: str, context: _Context) -> Amount:
     if len(text) > _MAX_LENGTH:
         raise NotAnAmount(f"too long for one amount ({len(text)} characters)")
-    tokens = _tokenize(text)
+    tokens = _tokenize(text, context.decimal_mark)
     if not any(t.kind == "num" for t in tokens):
         raise NotAnAmount(f"no number in {text!r}")
     if any(t.word in _ONE_SIDED for t in tokens) or tokens[-1].text == "+":
@@ -360,10 +376,8 @@ def _percent(tokens: list[_Token]) -> tuple[int | None, int]:
 
 
 def _narrow(a: tuple[str, ...], b: tuple[str, ...], text: str) -> tuple[str, ...]:
-    if not a or not b:
-        return a or b
-    shared = tuple(c for c in a if c in b)
-    if not shared:
+    shared = narrow(a, b)
+    if a and b and not shared:
         raise NotAnAmount(f"{text!r} has two different currencies")
     return shared
 
@@ -376,7 +390,7 @@ def _money(options: Iterable[str], context: _Context) -> bool:
     header = context.scale
     return bool(
         tuple(options) or context.default_currency
-        or (header and (header.currency or header.currency_options))
+        or (header and currencies(header))
     )
 
 
@@ -415,6 +429,10 @@ def _exponent(
     return SCALE_WORDS[word.lower()]
 
 
+def _is_continental(run: list[_Token], context: _Context) -> bool:
+    return any(t.word in CONTINENTAL for t in run) if run else context.continental
+
+
 def _cr(number: Number, word: str, alone: bool, text: str, context: _Context) -> int:
     if context.cr == "credit":
         context.note("Cr was read as a credit", 1.0)
@@ -441,6 +459,7 @@ def _value(side: _Side, money: bool, settled: bool, text: str, context: _Context
         number = read_number(
             digits, mark=context.decimal_mark,
             dot_settled=settled or bool(run) or side.percent is not None,
+            continental=side.percent is None and _is_continental(run, context),
         )
         if not run and not alone:
             raise AmbiguousAmount(
@@ -459,7 +478,8 @@ def _value(side: _Side, money: bool, settled: bool, text: str, context: _Context
     total = parts[0]
     for part in parts[1:]:
         total = exact_add(total, part)
-    return (-total if side.negative and total else total), quantum
+    # Not -total: that rounds to the caller's decimal precision.
+    return (total.copy_negate() if side.negative and total else total), quantum
 
 
 def _single(side: _Side, text: str, context: _Context) -> Amount:
@@ -480,10 +500,12 @@ def _single(side: _Side, text: str, context: _Context) -> Amount:
 
 
 def _under_header(value: Decimal, quantum: Decimal, context: _Context) -> tuple[Decimal, Decimal]:
+    if context.header_unclear is not None:
+        raise context.header_unclear
     if context.scale is None:
         return value, quantum
-    if context.row_unclear is not None:
-        raise context.row_unclear
+    if context.row_note:
+        context.note(context.row_note)
     return shift(value, context.scale.places), shift(quantum, context.scale.places)
 
 
@@ -498,17 +520,14 @@ def _currency(
 ) -> tuple[str | None, tuple[str, ...]]:
     header = context.scale
     if header is not None:
-        stated = (header.currency,) if header.currency else header.currency_options
-        if options and stated:
-            shared = tuple(c for c in options if c in stated)
-            if not shared:
-                raise CurrencyMismatch(
-                    f"{text!r} is in {'/'.join(options[:3])}, "
-                    f"but its header says {'/'.join(stated[:3])}"
-                )
-            options = shared
-        else:
-            options = options or stated
+        stated = currencies(header)
+        shared = narrow(options, stated)
+        if options and stated and not shared:
+            raise CurrencyMismatch(
+                f"{text!r} is in {'/'.join(options[:3])}, "
+                f"but its header says {'/'.join(stated[:3])}"
+            )
+        options = shared
     default = context.default_currency
     if default is not None and len(options) != 1:
         if not options:
@@ -561,7 +580,10 @@ def _range(low: _Side, high: _Side, text: str, context: _Context) -> Amount:
 def _share_scale(low: _Side, high: _Side, settled: bool, text: str, context: _Context) -> None:
     """``50-60k`` shares its scale; ``₹50,000 - 1 lakh`` does not."""
     first, second = (
-        read_number(s.numbers[0], mark=context.decimal_mark, dot_settled=settled).value
+        read_number(
+            s.numbers[0], mark=context.decimal_mark, dot_settled=settled,
+            continental=_is_continental(high.scales[0], context),
+        ).value
         for s in (low, high)
     )
     if first < second:

@@ -36,7 +36,7 @@ def test_headers_found_by_probing(header, want):
 
 
 @pytest.mark.parametrize("header", [
-    "₹ in 100 crore", "(₹ in ten lakhs)", "Rs/Lakhs", "₹/million", "TEUR", "T€", "₹ in lkhs",
+    "₹ in 100 crore", "(₹ in ten lakhs)", "Rs/Lakhs", "₹/million", "T£", "t€", "₹ in lkhs",
     "(₹ Lkhs)", "Revenue (Cr)", "Revenue (M)", "Volume in L", "Length in m", "Cr", "M",
     "₹ in crore / USD in million", "₹ in crore and lakh",
 ])
@@ -116,7 +116,9 @@ def test_header_and_cell_disagree():
         parse_amount("$5.2", scale="₹ in crore")
     own = parse_amount("45 lakh", scale="₹ in crore")
     assert own.value == 4_500_000 and "own scale" in own.notes[0]
-    assert "does not state a scale" in parse_amount("5", scale="Revenue").notes[0]
+    with pytest.raises(AmbiguousAmount, match="leave it out"):
+        parse_amount("5", scale="Revenue")
+    assert parse_amount("5 million", scale="Revenue").value == 5_000_000
 
 
 def test_settings_settle_what_is_unclear():
@@ -152,7 +154,7 @@ def test_basis_is_declared_or_written():
 
 
 @pytest.mark.parametrize("text", [
-    "₹5.2 Cr,", "5 Cr!", "1,200-", "5 % p.a.", "1/2 crore", "5 crore plus", "1'000", "0x10",
+    "₹5.2 Cr,", "5 Cr!", "1,200-", "5 % p.a.", "1/2 crore", "5 crore plus", "1'00", "0x10",
     "NZ$5 AUD", "5 million crore", "5 K Cr", "₹5₹", "5" * 201, "(" * 200, "5 lakh and", "5 pp",
 ])
 def test_unread_text_is_never_skipped(text):
@@ -174,3 +176,49 @@ def test_diagnose():
     for value in (None, 5, 5.2, b"5"):
         with pytest.raises(TypeError):
             diagnose(value)
+
+
+def test_a_row_that_may_not_be_money_gets_a_note():
+    header = detect_scale("($ in millions)")
+    assert header.apply("5", label="Revenue").notes == header.apply("5").notes
+    odd = header.apply("5", label="Bluebirds")
+    assert odd.value == 5_000_000 and "'Bluebirds' was taken to be" in odd.notes[0]
+    assert not any("taken to be" in n for n in header.apply("5 billion", label="Bluebirds").notes)
+
+
+def test_taxes_left_out_describe_every_row():
+    assert parse_amount("5", scale="Revenue excluding GST (₹ in crore)").confidence == 1
+    assert "label=" in parse_amount("5", scale="₹ in crore, except per share data").notes[0]
+
+
+def test_a_scale_only_in_what_is_left_out_raises():
+    with pytest.raises(AmbiguousAmount, match="left out"):
+        detect_scale("Revenue excluding GST ₹ crore")
+
+
+def test_settings_reach_a_cell_under_a_header():
+    header = detect_scale("in Mio. €")
+    assert header.apply("1.234", decimal_mark=",").value == 1_234_000_000
+    assert header.apply("1.234", decimal_mark=".").value == 1_234_000
+    assert detect_scale("(₹)").apply("1,23,456.00 Cr", cr="credit").value == 123_456
+    # A number has no doubt about its dot.
+    assert Scale(1).apply(D("1.234")).value == D("1.234")
+    assert header.apply(D("1.234")).value == 1_234_000
+
+
+@pytest.mark.parametrize("mark", [".", ","])
+def test_a_decimal_mark_settles_a_space(mark):
+    assert parse_amount("12 500", decimal_mark=mark).value == 12_500
+    assert parse_amount(f"12 500{mark}5", decimal_mark=mark).value == D("12500.5")
+    with pytest.raises(AmountError):
+        parse_amount("12 500,5" if mark == "." else "12 500.5", decimal_mark=mark)
+    assert parse_amount("12\u202f500").value == 12_500
+
+
+def test_long_text_is_refused_quickly():
+    header = detect_scale("(₹ in crore, except share data)")
+    for word in ("shares ", "weighted ", "per a ", "net of ", "(", "days "):
+        with pytest.raises(AmbiguousAmount, match="too long"):
+            header.apply("5", label=word * 10_000)
+        with pytest.raises(AmbiguousAmount, match="too long"):
+            detect_scale(word * 10_000)

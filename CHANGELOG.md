@@ -2,10 +2,28 @@
 
 ## Unreleased
 
-Corrections from reading 28 published reports from India, Pakistan, the UK, Germany, Australia,
+Corrections from a review of the code, and from reading 28 published reports from India, Pakistan, the UK, Germany, Australia,
 Singapore and Hong Kong, and 31 results filed with the NSE. **All of these change answers.**
 
 ### Fixed
+
+Wrong without saying so:
+
+- `Revenue excluding GST (₹ in crore)` lost its scale, as did every header with the scale after what
+  it leaves out.
+- `₹ Millon`, `$ mil`, `(Lkhs ₹)` and `B$ million` raise, and `£'m`, `₹ in 00,000`, `£'000,000`,
+  `Rs.(000)`, `$ x 1,000`, `in Mrd. €` and `TEUR` are read. Most were taken as no scale.
+- `R$ million` was an open dollar. It is Brazilian reais.
+- `500 T€` was 500 trillion. It is 500 thousand, as is `500 TEUR`.
+- `1.234` under `in Mio. €` was 1.234 million, and in German it is 1,234 million. It is unclear now,
+  and `decimal_mark` settles it.
+- `Employees`, `Revenue growth`, `Operating margin`, `Debtor days` and the like raise under a header
+  with a scale. A row whose name does not show that it is money gets a note.
+- `GST payable` under `₹ in crore (excluding GST)` was not scaled. It is unclear now.
+- Negative amounts, `-amount`, `abs()` and `format_amount` were rounded to the caller's decimal
+  precision, 28 digits unless changed.
+
+From published reports:
 
 - Rows that are not amounts of money are no longer scaled by the header. Under `Amount in (Lakhs)`,
   `Debt equity ratio` and `Face value of equity share capital` came out 100,000 times too large.
@@ -19,13 +37,30 @@ Singapore and Hong Kong, and 31 results filed with the NSE. **All of these chang
   taken as no scale, the others as a scale.
 - `US $` with a space is US dollars.
 
+- `benchmark/review.jsonl`: the cases from the review.
+
 ### Changed
 
+- `parse_amount` raises for a plain number under a header that states no scale or currency. It used
+  to add a note, while `read_column` raised.
+- `Amount` and `Scale` accept ISO 4217 codes only, in any case: `"inr"` is `"INR"`.
+- `str()` and `format_amount` write gross or net, so the text reads back as the same amount.
 - The message for broken digit grouping is shorter. The documentation and examples use currencies
-  from around the world; what is read has not changed because of it.
+  from around the world.
+
+- `total()` warnings point at the caller's line.
+- `Scale.apply` with a `Decimal` never finds its decimal point unclear.
+- Very long headers and row names are refused at once. The time they took grew with the
+  square of their length.
 
 ### Added
 
+- Currency symbols and marks: `R$`, `NT$`, `₩`, `₦`, `₱`, `₺`, `฿`, `₫`, `₪`, `zł`, `kr`, `RM`, `Rp`, `R` and
+  others, more currency names, and every ISO 4217 code.
+- Numbers grouped with spaces or apostrophes, `1 234,56` and `1'234.50`, and the scales `Mrd`, `Mld`,
+  `milliard`, `Tsd` and `thous`.
+- `decimal_mark` and `cr` in `Scale.apply`, the command line and the MCP tool, whose errors
+  already told you to pass them.
 - `amount_wrangler.pandas.read_column` reads a pandas column using its header or its name, and
   lists the cells it did not read. Needs `amount-wrangler[pandas]`; the core still has no
   dependencies.

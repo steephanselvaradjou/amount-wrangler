@@ -22,8 +22,17 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      # The MCP extra too: mypy checks the server against it, and its tests run.
-      - run: pip install -e ".[dev,mcp]"
+      # A version can be uploaded once, so a tag that names another one stops here.
+      - name: Check that the tag is the version
+        if: github.event_name == 'push'
+        run: |
+          version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' src/amount_wrangler/__init__.py)
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::the tag is $GITHUB_REF_NAME and the version is $version"
+            exit 1
+          fi
+      # Both extras: mypy checks the server against the SDK, and the MCP and pandas tests run.
+      - run: pip install -e ".[dev,mcp,pandas]"
       - name: Gate on the full suite
         run: |
           ruff check src tests benchmark

@@ -192,3 +192,17 @@ def test_the_input_is_not_changed():
 def test_values_add_up():
     values = read_column(pd.Series(["1.1", "-", "2.2"]), "₹ in crore").values
     assert values.sum() == 33_000_000 and values.astype(float).sum() == 33_000_000
+
+
+def test_a_scale_after_what_is_left_out():
+    result = read_column(pd.Series(["100"], name="Revenue excluding GST (₹ in crore)"))
+    assert result.values.tolist() == [1_000_000_000] and result.issues.empty
+
+
+def test_rows_that_may_not_be_money_are_named_once():
+    labels = ["Revenue", "Bluebirds", "Employees"]
+    result = read_column(pd.Series(["1", "2", "3"]), "$ in millions", labels=labels)
+    assert result.values.tolist() == [1_000_000, 2_000_000, None]
+    assert result.issues.index.tolist() == [2] and result.issues["status"].tolist() == ["unclear"]
+    assert "as the header says: 'Bluebirds'" in result.notes[-1]
+    assert result.amounts[1].confidence < 1

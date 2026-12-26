@@ -1,6 +1,6 @@
 import pickle
 import warnings
-from decimal import Decimal as D
+from decimal import Decimal as D, localcontext
 
 import pytest
 
@@ -12,6 +12,7 @@ from amount_wrangler import (
     Kind,
     MismatchError,
     RangeNotSupported,
+    Scale,
     TypeMismatch,
     UnspecifiedWarning,
     parse_amount,
@@ -191,3 +192,36 @@ def test_amounts_are_values():
     with pytest.raises(AttributeError):
         a.low = D(1)
     assert a.kind is Kind.AMOUNT
+
+
+def test_signs_and_formatting_ignore_the_callers_precision():
+    digits = "1" + "23456789" * 5
+    with localcontext() as context:
+        context.prec = 3
+        for amount in (parse_amount(f"({digits})"), -parse_amount(digits)):
+            assert str(amount.value) == f"-{digits}"
+            assert str(abs(amount).value) == digits
+            assert parse_amount(str(amount)) == amount
+        assert str(total([parse_amount("12345"), parse_amount("1")]).value) == "12346"
+
+
+def test_currencies_are_checked():
+    assert Amount.of(5, "inr") == Amount.of(5, "INR")
+    assert Scale(1000, "eur").currency == "EUR"
+    for make in (lambda: Amount.of(5, "banana"), lambda: Scale(1, "XYZ"),
+                 lambda: Amount(1, 1, currency_options=("USD", "nope"))):
+        with pytest.raises(ValueError, match="unknown currency"):
+            make()
+
+
+def test_the_basis_is_written():
+    net = parse_amount("€5 million net")
+    assert str(net) == "€5 million net" and parse_amount(str(net)) == net
+
+
+def test_warnings_point_at_the_caller():
+    a, b = parse_amount("₹5"), parse_amount("5")
+    for combine in (lambda: a + b, lambda: a < b, lambda: total([a, b]), lambda: sum([a, b])):
+        with pytest.warns(UnspecifiedWarning) as caught:
+            combine()
+        assert caught[0].filename == __file__

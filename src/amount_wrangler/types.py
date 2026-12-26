@@ -3,14 +3,15 @@
 from __future__ import annotations
 
 import warnings
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from decimal import Context, Decimal, Inexact
 from enum import Enum
+from typing import Any
 
-from .vocab import exponent_of
+from .vocab import currency_code, exponent_of
 
 __all__ = [
     "Kind", "Basis", "Amount", "Scale", "total", "strict_mode",
@@ -123,6 +124,16 @@ def shift(number: Decimal, places: int) -> Decimal:
     return Decimal(text)
 
 
+def _check_currency(of: Amount | Scale) -> None:
+    """Known codes only, in capitals: "inr" would not match "INR"."""
+    if of.currency is not None and of.currency_options:
+        raise ValueError("give a currency or its options, not both")
+    if of.currency is not None:
+        object.__setattr__(of, "currency", currency_code(of.currency))
+    options = tuple(currency_code(code) for code in of.currency_options)
+    object.__setattr__(of, "currency_options", options)
+
+
 def _decimal(value: Decimal | int, name: str) -> Decimal:
     if isinstance(value, bool) or not isinstance(value, (Decimal, int)):
         raise TypeError(
@@ -171,8 +182,7 @@ class Amount:
         object.__setattr__(self, "basis", Basis(self.basis))
         if self.low > self.high:
             raise ValueError(f"low {self.low} is above high {self.high}")
-        if self.currency is not None and self.currency_options:
-            raise ValueError("give a currency or its options, not both")
+        _check_currency(self)
         if self.kind is Kind.PERCENT and (self.currency or self.currency_options):
             raise ValueError("a percentage has no currency")
 
@@ -229,7 +239,9 @@ class Amount:
 
     def __neg__(self) -> Amount:
         value = self.value
-        return replace(self, low=-value if value else value, high=-value if value else value)
+        # Not -value: that rounds to the caller's decimal precision.
+        value = value.copy_negate() if value else value
+        return replace(self, low=value, high=value)
 
     def __abs__(self) -> Amount:
         return -self if self.value < 0 else self
@@ -301,10 +313,9 @@ def _agree(
             raise RangeNotSupported(f"cannot {verb} the range {one._short()}")
     notes: list[str] = []
 
-    first = (a.currency,) if a.currency else a.currency_options
-    second = (b.currency,) if b.currency else b.currency_options
+    first, second = currencies(a), currencies(b)
+    shared = narrow(first, second)
     if first and second:
-        shared = tuple(c for c in first if c in second)
         if not shared:
             raise CurrencyMismatch(
                 f"cannot {verb} {_names(first)} and {_names(second)} amounts"
@@ -312,19 +323,14 @@ def _agree(
         if set(first) != set(second):
             _assume(notes, CurrencyMismatch,
                     f"{_names(max(first, second, key=len))} was taken as {_names(shared)}")
-    else:
-        shared = first or second
-        if shared:
-            _assume(notes, CurrencyMismatch,
-                    f"one amount has no currency; it was taken as {_names(shared)}")
+    elif shared:
+        _assume(notes, CurrencyMismatch,
+                f"one amount has no currency; it was taken as {_names(shared)}")
 
-    basis = a.basis
+    basis = _one_basis(a.basis, b.basis)
+    if basis is None:
+        raise BasisMismatch(f"cannot {verb} {a.basis.value} and {b.basis.value} amounts")
     if a.basis is not b.basis:
-        if Basis.UNSPECIFIED not in (a.basis, b.basis):
-            raise BasisMismatch(
-                f"cannot {verb} {a.basis.value} and {b.basis.value} amounts"
-            )
-        basis = b.basis if a.basis is Basis.UNSPECIFIED else a.basis
         _assume(notes, BasisMismatch,
                 f"one amount does not say gross or net; it was taken as {basis.value}")
 
@@ -342,6 +348,70 @@ def _assume(notes: list[str], error: type[MismatchError], note: str) -> None:
     notes.append(note)
 
 
+def currencies(of: Amount | Scale) -> tuple[str, ...]:
+    """What the currency can be; empty if nothing states one."""
+    return (of.currency,) if of.currency else of.currency_options
+
+
+def narrow(a: tuple[str, ...], b: tuple[str, ...]) -> tuple[str, ...]:
+    """What two currencies can both be. Empty if they are different, or if neither is stated."""
+    return tuple(c for c in a if c in b) if a and b else a or b
+
+
+def _one_basis(a: Basis, b: Basis) -> Basis | None:
+    """The basis two amounts share, one that states none taking the other's; None if they differ."""
+    if a is b or b is Basis.UNSPECIFIED:
+        return a
+    return b if a is Basis.UNSPECIFIED else None
+
+
+def one_meaning(rows: Sequence[tuple[Any, Amount]]) -> tuple[str, ...]:
+    """The currencies that every amount in a column can be, each given with its row's name.
+
+    The rules of ``+`` for many amounts at once: raises :class:`MismatchError`, naming the rows,
+    where adding them would. Ranges are allowed, since nothing is added.
+    """
+    percent = [i for i, a in rows if a.kind is Kind.PERCENT]
+    if percent and len(percent) < len(rows):
+        raise TypeMismatch(f"percentages (rows {_rows(percent)}) among amounts")
+    shared: tuple[str, ...] = ()
+    basis: Basis | None = Basis.UNSPECIFIED
+    unstated, no_basis = [], []
+    stated: dict[str, Any] = {}
+    for i, a in rows:
+        mine = currencies(a)
+        met = narrow(shared, mine)
+        if shared and mine and not met:
+            raise CurrencyMismatch(
+                f"row {stated['currency']!r} is in {_names(shared)} and row {i!r} in {_names(mine)}"
+            )
+        shared = met
+        if mine:
+            stated.setdefault("currency", i)
+        else:
+            unstated.append(i)
+        basis = _one_basis(basis or Basis.UNSPECIFIED, a.basis)
+        if basis is None:
+            raise BasisMismatch(
+                f"row {stated['basis']!r} and row {i!r}: one is gross and the other net"
+            )
+        if a.basis is Basis.UNSPECIFIED:
+            no_basis.append(i)
+        else:
+            stated.setdefault("basis", i)
+    if _STRICT.get():
+        if shared and unstated:
+            raise CurrencyMismatch(f"strict mode: no currency in rows {_rows(unstated)}")
+        if basis is not Basis.UNSPECIFIED and no_basis:
+            raise BasisMismatch(f"strict mode: neither gross nor net in rows {_rows(no_basis)}")
+    return shared
+
+
+def _rows(names: list[Any]) -> str:
+    shown = ", ".join(repr(name) for name in names[:3])
+    return shown + (f" and {len(names) - 3} more" if len(names) > 3 else "")
+
+
 def _names(codes: tuple[str, ...]) -> str:
     if len(codes) == 1:
         return codes[0]
@@ -356,7 +426,8 @@ def total(amounts: Iterable[Amount], *, strict: bool | None = None) -> Amount:
     with strict_mode(_STRICT.get() if strict is None else strict):
         result = _amount(items[0], "add")
         for item in items[1:]:
-            result = result + item
+            # Not ``+``: this way a warning points at the line that called total().
+            result = _combine(result, _amount(item, "add"), "add")
     return result
 
 
@@ -375,6 +446,7 @@ class Scale:
     text: str = field(default="", compare=False)
 
     def __post_init__(self) -> None:
+        _check_currency(self)
         digits = str(self.multiplier)
         if type(self.multiplier) is not int or digits.strip("0") != "1" or digits[0] != "1":
             raise ValueError(f"multiplier must be 1, 10, 100, ..., got {self.multiplier!r}")
@@ -387,13 +459,17 @@ class Scale:
     def apply(
         self, cell: str | int | Decimal, *, label: str | None = None,
         basis: Basis | str | None = None, default_currency: str | None = None,
+        decimal_mark: str | None = None, cr: str | None = None,
     ) -> Amount:
         """Read one cell under this header. ``label`` is the row's name, which decides
-        whether an exception such as "except per share data" covers it."""
+        whether an exception such as "except per share data" covers it. The other settings are
+        those of :func:`parse_amount`."""
         from .parse import parse_amount
 
         if not isinstance(cell, str):
-            cell = f"{_decimal(cell, 'cell'):f}"
+            # In a number the dot is the decimal point.
+            cell, decimal_mark = f"{_decimal(cell, 'cell'):f}", "."
         return parse_amount(
-            cell, scale=self, label=label, basis=basis, default_currency=default_currency
+            cell, scale=self, label=label, basis=basis, default_currency=default_currency,
+            decimal_mark=decimal_mark, cr=cr,
         )
