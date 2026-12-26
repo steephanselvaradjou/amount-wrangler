@@ -5,15 +5,16 @@ build-backend = "hatchling.build"
 [project]
 name = "amount-wrangler"
 dynamic = ["version"]
-description = "Turns messy business amounts (₹5.2 Cr, $52 million, a cell under '₹ in crore') into exact values, and refuses to combine amounts that don't mean the same thing."
+description = "Turns messy business amounts ($2.5M, €1.234,56, a cell under 'US$ in millions') into exact values, and refuses to combine amounts that don't mean the same thing."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Steephan Selvaradjou" }]
 keywords = [
-    "amount", "money", "currency", "parser", "lakh", "crore", "million", "billion", "scale",
-    "indian-numbering", "inr", "decimal", "finance", "analytics", "data-quality", "agents", "mcp",
+    "amount", "money", "currency", "parser", "million", "billion", "scale", "accounting",
+    "financial-data", "decimal", "finance", "analytics", "data-quality", "pandas", "agents", "mcp",
+    "lakh", "crore",
 ]
 classifiers = [
     "Development Status :: 4 - Beta",

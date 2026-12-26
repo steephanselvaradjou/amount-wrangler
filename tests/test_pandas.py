@@ -23,7 +23,7 @@ np = pytest.importorskip("numpy")
 from amount_wrangler.pandas import read_column  # noqa: E402
 
 
-def test_the_example_in_the_readme():
+def test_a_statement_column():
     df = pd.DataFrame({
         "Item": ["Revenue", "Finance costs", "Tax", "Basic EPS", "Other income"],
         "FY2025": ["48,213.60", "(1,203.75)", "-", "42.18", "61,2.45"],

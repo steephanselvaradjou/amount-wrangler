@@ -1,4 +1,4 @@
-"""What a table header or note says about scale: ``(₹ in crore)``, ``Rs. '000``, ``USD mn``."""
+"""What a table header or note says about scale: ``(US$ in millions)``, ``£'000``, ``₹ crore``."""
 
 from __future__ import annotations
 
