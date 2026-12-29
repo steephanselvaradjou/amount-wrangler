@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Changes answers
+
+Wrong without saying so:
+
+- `$5.25 to $185.10 K` is unclear. With a currency on both sides the first number may be written out in full,
+  and it was read as $5,250. Where the ends are within ten times of each other, as in `$5 to $10 million`, the
+  first still shares the scale, now with a note and at confidence 0.8. `$5-10 million` is as it was.
+
 ## 0.3.0 — 2026-12-29
 
 Corrections from the annual reports (10-K) of 71 US companies. Each number in them is tagged with its

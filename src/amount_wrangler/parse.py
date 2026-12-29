@@ -621,8 +621,17 @@ def _range(low: _Side, high: _Side, text: str, context: _Context) -> Amount:
     return Amount(a, b, Kind.AMOUNT, currency, options, quantum=last)
 
 
+#: How many times the first end the second may be, if both have a currency and one a scale.
+_CLOSE = 10
+
+
 def _share_scale(low: _Side, high: _Side, settled: bool, text: str, context: _Context) -> None:
-    """``50-60k`` shares its scale; ``₹50,000 - 1 lakh`` does not."""
+    """``50-60k`` shares its scale; ``₹50,000 - 1 lakh`` does not.
+
+    A currency on both sides, as in ``$5 to $10 million``, leaves a doubt: people mean 5 million,
+    but a program that writes each end by itself means $5. Reports that write it so have ends
+    close together, so far apart is unclear, and close is read with a note.
+    """
     first, second = (
         read_number(
             s.numbers[0], mark=context.decimal_mark, dot_settled=settled,
@@ -631,6 +640,13 @@ def _share_scale(low: _Side, high: _Side, settled: bool, text: str, context: _Co
         for s in (low, high)
     )
     if first < second:
+        if low.options and high.options and first:
+            if second > _CLOSE * first:
+                raise AmbiguousAmount(
+                    f"the first number in {text!r} has a currency and no scale: it may be written "
+                    "out in full, or share the second's scale"
+                )
+            context.note("the first number was taken to share the second's scale")
         low.scales = [high.scales[0]]
     elif first < 1000 or (context.scale is not None and context.scale.multiplier > 1):
         raise AmbiguousAmount(
