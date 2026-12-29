@@ -10,10 +10,11 @@ from __future__ import annotations
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
+from decimal import Decimal
 
-from .header import _slip
-from .parse import Diagnostic, diagnose
-from .types import Amount, Basis
+from .header import _slip, detect_scale
+from .parse import _CLOSE, Diagnostic, diagnose
+from .types import Amount, Basis, Scale
 from .vocab import (
     _NAMED,
     _RAND,
@@ -88,6 +89,30 @@ _RATE_AFTER = re.compile(
     r"|mile|barrel|litre|liter|piece|item|sq|square)\b",
     re.IGNORECASE,
 )
+#: What stands between the amounts of "$381, $356 and $301 million", and before the last one.
+_LISTED = re.compile(r"\s?,\s{1,3}|\s?,?\s{1,3}(?:and|or|&)\s{1,3}")
+_LAST = re.compile(r"\s?,?\s{1,3}(?:and|or|&)\s{1,3}")
+#: What makes "$1" the price of one thing in a text whose amounts are in millions.
+_ONE_AFTER = re.compile(
+    r"\s{0,2}/\s?[^\W\d_]{2,}|\s{1,3}(?:per|a|an|each)\s+(?!(?:cent|annum|year|quarter)\b)[^\W\d_]"
+    r"|,?\s{1,3}(?:par|stated|face)\s+value"
+    r"|\s{1,3}each\b",
+    re.IGNORECASE,
+)
+_ONE_BEFORE = re.compile(
+    r"\b(?:per\s+(?:\w+\s+)?(?:share|unit|ADS|warrant|option)|(?:par|stated)\s+value"
+    r"|(?:stock|share|unit|exercise|strike|closing|conversion|market|redemption|offering)\s+prices?"
+    r"|liquidation\s+(?:preference|value))\b[^.;]{0,60}$|\b(?:each|every|per)\s+$",
+    re.IGNORECASE,
+)
+_STATED = re.compile(
+    r"\bin\s(?:[^\W\d_]+\s|[A-Z]{0,3}[$€£¥₹]\s?)?"
+    r"(?:thousands|millions|billions|trillions|crores?|lakhs?)\b"
+    r"(?!\sof\s(?!US|dollars|euros?|pounds|yen|rupees))",
+    re.IGNORECASE,
+)
+#: Currencies with small units, whose amounts run to a thousand times as many.
+_LARGE = {"JPY", "KRW", "IDR", "VND", "INR", "PKR", "LKR", "HUF", "CLP", "COP", "NGN", "PHP", "TWD"}
 _JOIN = re.compile(rf"({_GAP})(-|–|—|to|and)({_GAP})(?=[-−]?\S)")
 _BETWEEN = re.compile(r"\b(between|from)\s{1,3}$", re.IGNORECASE)
 _YEAR = re.compile(r"(?:19|20)[0-9]{2}")
@@ -146,6 +171,12 @@ class _Piece:
     #: A lone letter for a scale, and whether a space stands before it.
     letter: str = ""
     apart: bool = False
+    #: Whether it is a range, and whether that has no scale at either end.
+    ranged: bool = False
+    bare: bool = False
+    #: The scale at the end of the list it is in, and the number that has it.
+    listed: str = ""
+    last: str = ""
 
     @property
     def counts(self) -> bool:
@@ -160,6 +191,7 @@ def find_amounts(
     decimal_mark: str | None = None,
     cr: str | None = None,
     plain_numbers: bool = False,
+    scale: Scale | str | None = None,
 ) -> list[Found]:
     """Every amount in ``text``, in order: its place, and what it says or why that is unclear.
 
@@ -173,16 +205,34 @@ def find_amounts(
     words, such as ``five million``, are found and refused. "From $5 to $7 million" is a range, and
     "from $5 million to $7 million" gives two amounts, since it may be a change.
 
+    ``scale``: the unit of a text that states it once, as in "(dollars in millions)", and then
+    writes ``$510``. It goes to amounts with a currency and no scale of their own, with a note.
+    One that is about a single share, has cents or is written out in full is left as it stands,
+    with a note, and one that may be either is unclear. Plain numbers are never scaled. A currency
+    in ``scale`` is the ``default_currency``, unless that is given. Without ``scale``, a text that
+    says "in millions" itself gets a note on each such amount, which is read as it stands.
+
     The other settings are those of :func:`parse_amount`.
     """
     if not isinstance(text, str):
         raise TypeError(f"find_amounts reads text, not {type(text).__name__}")
+    if not isinstance(scale, str | Scale | None):
+        raise TypeError(f"scale is a header or a Scale, not {type(scale).__name__}")
+    unit = detect_scale(scale) if isinstance(scale, str) else scale
+    if scale is not None and unit is None:
+        raise ValueError(f"{scale!r} does not state a scale")
+    if unit is not None and default_currency is None:
+        default_currency = unit.currency
     settings = {
         "basis": basis and Basis(basis).value, "default_currency": default_currency,
         "decimal_mark": decimal_mark, "cr": cr,
     }
     diagnose("1", **settings)  # a wrong setting raises, whether or not there are amounts
-    found = [_read(text, piece, lead, settings) for piece, lead in _pieces(text, plain_numbers)]
+    pieces = list(_pieces(text, plain_numbers))
+    _share(text, [piece for piece, _ in pieces])
+    said = _STATED.search(text) if unit is None else None
+    stated = " ".join(said.group().split()) if said else ""
+    found = [_read(text, piece, lead, settings, unit, stated) for piece, lead in pieces]
     taken = [(f.start, f.end) for f in found]
     for words in _IN_WORDS.finditer(text):
         if not any(start < words.end() and words.start() < end for start, end in taken):
@@ -208,6 +258,7 @@ def _pieces(text: str, plain: bool) -> Iterator[tuple[_Piece, str]]:
         if join:
             second = _next(text, join.end(), join.end())
             if second is not None and _is_range(piece, second, join, word):
+                piece.ranged, piece.bare = True, not (piece.scale or second.scale)
                 piece.end, piece.scale = second.end, True
                 at = piece.end
                 yield piece, "between " if join[2] == "and" else ""
@@ -215,6 +266,25 @@ def _pieces(text: str, plain: bool) -> Iterator[tuple[_Piece, str]]:
             held = second
         if piece.counts or plain:
             yield piece, ""
+
+
+def _share(text: str, pieces: list[_Piece]) -> None:
+    """Give "$381" and "$356" the scale at the end of "$381, $356 and $301 million"."""
+    for i in range(len(pieces) - 1, 0, -1):
+        last = pieces[i]
+        if not (last.before and last.scale) or last.ranged or last.percent:
+            continue
+        written = text[last.start:last.end]
+        scale = written[written.rindex(last.digits) + len(last.digits):].strip(") ")
+        between = _LAST
+        for j in range(i - 1, -1, -1):
+            one = pieces[j]
+            if not one.before or one.after or one.scale or one.percent or not between.fullmatch(
+                text, one.end, pieces[j + 1].start
+            ):
+                break
+            one.listed, one.last = scale, last.digits
+            between = _LISTED
 
 
 def _is_range(first: _Piece, second: _Piece, join: re.Match[str], word: str) -> bool:
@@ -396,7 +466,10 @@ def _belongs_to_next(text: str, at: int) -> bool:
     return not (word and _is_money(word[2].rstrip(".")))
 
 
-def _read(text: str, piece: _Piece, lead: str, settings: dict[str, str | None]) -> Found:
+def _read(
+    text: str, piece: _Piece, lead: str, settings: dict[str, str | None], unit: Scale | None,
+    stated: str,
+) -> Found:
     written = text[piece.start:piece.end]
     near = text[max(piece.start - 40, 0):piece.start]
     about = _APPROXIMATE.search(near)
@@ -413,6 +486,17 @@ def _read(text: str, piece: _Piece, lead: str, settings: dict[str, str | None]) 
             reason=f"{piece.letter!r} in {written!r} may be a scale or a word of its own",
         )
     notes = []
+    if piece.listed:
+        reading, note = _in_a_list(reading, written, piece, settings)
+        notes.extend(note)
+    elif (piece.before or piece.after) and (piece.bare or not (piece.scale or piece.percent)):
+        if unit is not None and unit.multiplier > 1:
+            reading, note = _in_the_unit(reading, text, piece, settings, unit)
+            notes.extend(note)
+        elif stated and reading.amount is not None and reading.amount.high and not (
+            _has_cents(reading.amount) or _ONE_AFTER.match(text, piece.end)
+        ):
+            notes.append(f"the text says {stated!r}: pass scale if that covers this amount")
     if piece.letter and not money and not piece.percent:
         notes.append(f"{piece.letter!r} was taken as a scale; no currency says that this is money")
     after = _LIMIT_AFTER.match(text, piece.end)
@@ -426,6 +510,71 @@ def _read(text: str, piece: _Piece, lead: str, settings: dict[str, str | None]) 
     if around == "()" and not piece.scale and not piece.percent:
         notes.append("it is in brackets, which in accounts make an amount negative")
     return Found(written, piece.start, piece.end, _with(reading, written, notes), word)
+
+
+def _in_a_list(
+    alone: Diagnostic, written: str, piece: _Piece, settings: dict[str, str | None]
+) -> tuple[Diagnostic, list[str]]:
+    """The reading of an amount whose list ends in a scale, and what to note."""
+    shared = diagnose(f"{_spaces(written)} {piece.listed}", **settings)
+    last = diagnose(f"{piece.last} {piece.listed}", **settings)
+    if alone.amount is None or not alone.amount.low or shared.amount is None or last.amount is None:
+        return alone, []
+    ends = sorted((abs(shared.amount.low), abs(last.amount.low)))
+    if ends[1] > _CLOSE * ends[0]:
+        return Diagnostic(
+            written, "unclear", readings=(f"{alone.amount.low:f}", f"{shared.amount.low:f}"),
+            reason=f"{written!r} may be written out in full, or share {piece.listed!r} with the "
+                   "end of its list",
+        ), []
+    return _approximately(shared, alone), [
+        f"{piece.listed!r} was taken from the end of the list it is in"
+    ]
+
+
+def _in_the_unit(
+    alone: Diagnostic, text: str, piece: _Piece, settings: dict[str, str | None], unit: Scale
+) -> tuple[Diagnostic, list[str]]:
+    """The reading of an amount without a scale in a text that states one, and what to note."""
+    amount = alone.amount
+    if amount is None or not amount.high:
+        return alone, []
+    written = text[piece.start:piece.end]
+    scaled = diagnose(_spaces(written), scale=unit, **settings)
+    stated = unit.text or f"a multiplier of {unit.multiplier}"
+    if scaled.amount is None:
+        return replace(scaled, text=written), []
+    unclear = Diagnostic(
+        written, "unclear", readings=(f"{amount.low:f}", f"{scaled.amount.low:f}"),
+        reason=f"{written!r} may be written out in full, or be in the unit of the text, {stated!r}",
+    )
+    as_written = f"it was read as it stands, and not as {stated!r}"
+    size = 1000 if amount.currency in _LARGE else 1
+    high, total = abs(amount.high), abs(scaled.amount.high)
+    if _ONE_AFTER.match(text, piece.end):
+        return alone, [as_written]
+    if _has_cents(amount):
+        return (alone, [as_written]) if unit.places <= 6 else (unclear, [])
+    if high >= 10**6 * size and total >= 10**12 * size:
+        return alone, [as_written]
+    if high >= 10**5 * size and total >= 10**11 * size:
+        return unclear, []
+    if _ONE_BEFORE.search(text, max(piece.start - 90, 0), piece.start):
+        return unclear, []
+    return _approximately(scaled, alone), [f"the unit of the text was used: {stated}"]
+
+
+def _has_cents(amount: Amount) -> bool:
+    return amount.quantum is not None and amount.quantum < Decimal("0.1")
+
+
+def _approximately(reading: Diagnostic, alone: Diagnostic) -> Diagnostic:
+    """``reading``, approximate if ``alone`` is: "about" stands outside the amount."""
+    if reading.amount is None or alone.amount is None:
+        return reading
+    return replace(
+        reading, amount=replace(reading.amount, approximate=alone.amount.approximate)
+    )
 
 
 def _with(reading: Diagnostic, written: str, notes: list[str]) -> Diagnostic:

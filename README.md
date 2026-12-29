@@ -124,8 +124,22 @@ Each one has its place in the text and what `diagnose` says about it. Plain numb
 left out. What cannot be read, such as `$5 mil` or `five million`, is reported and not dropped, and so is a
 word that changes the meaning: `over`, `about`, `per share`.
 
-An amount is read as it stands in the sentence. If a report says elsewhere that its figures are in
-millions, `$510` is still 510 dollars.
+A report often states its unit once and then writes `$510` for 510 million. Pass that unit as `scale`:
+
+```python
+>>> text = "Cash was $510, up from $381 and $402 million. The dividend was $2.75 per share."
+>>> for found in find_amounts(text, scale="(US$ in millions)"):
+...     print(found.text, "=", found.amount.value)
+$510 = 510000000
+$381 = 381000000
+$402 million = 402000000
+$2.75 = 2.75
+
+```
+
+Each amount that takes the unit has a note, since `$25` in such a text can still be 25 dollars. What is
+about one share, has cents or is written out in full stays as it is, and what may be either is unclear.
+Without `scale`, `$510` is 510 dollars, with a note if the text itself says "in millions".
 
 ## Does a figure match its source?
 
@@ -350,7 +364,9 @@ The release before refused half of them. There were no German reports among them
 
 **The sentences of 40 of the US reports** tested `find_amounts` before its rules had seen them. Of 6,019 tagged
 amounts whose unit is in the sentence, 6,013 were right. One was misread, two were not found, and three
-had a tag that does not fit the text. Another 761 were like `$510` above, with the unit said elsewhere.
+had a tag that does not fit the text. Amounts like `$510`, whose unit is said elsewhere, were tested in the
+same way with `scale`: of 773, 763 were right, 5 were unclear and 5 were wrong with a note. Of 400 amounts
+in plain dollars in the same texts, 16 were taken to be in the unit, with a note.
 
 **A review of the code after that found more**, and most of them were wrong without saying so: a scale
 lost after "excluding tax", misspelt units taken as no scale, rows such as `Employees` scaled as

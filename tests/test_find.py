@@ -6,7 +6,7 @@ import pytest
 import run
 from hypothesis import given, strategies as st
 
-from amount_wrangler import Kind, diagnose, find_amounts
+from amount_wrangler import AmountError, Kind, Scale, diagnose, find_amounts
 
 
 def spell(found):
@@ -115,6 +115,82 @@ CASES = [c for name in ("corpus.jsonl", "heldout.jsonl") for c in run.load(name)
          if not c.get("header") and c["text"].strip()]
 
 
+@pytest.mark.parametrize("text, want", [
+    ("fell by $381, $356 and $301 million", ["381000000 ?", "356000000 ?", "301000000 ?"]),
+    ("€5, €6, or €7bn", ["5000000000 EUR", "6000000000 EUR", "7000000000 EUR"]),
+    ("losses of $(12) and $(37) million", ["-12000000 ?", "-37000000 ?"]),
+    ("$0 and $7 million", ["0 ?", "7000000 ?"]),
+    ("$434 and $1.2 billion", ["unclear", "1200000000 ?"]),
+    ("$434; $1.2 billion", ["434 ?", "1200000000 ?"]),
+    ("€1.25 and 5% of €7 million", ["1.25 EUR", "5 %", "7000000 EUR"]),
+    ("about €5 and €7 million", ["5000000 EUR ~", "7000000 EUR"]),
+])
+def test_a_list_shares_the_scale_at_its_end(text, want):
+    assert [spell(f) for f in find_amounts(text)] == want
+
+
+def test_a_scale_from_a_list_is_noted():
+    first, last = find_amounts("€5 and €7 million")
+    assert "end of the list" in first.amount.notes[0] and first.amount.confidence == 0.8
+    assert last.amount.notes == ()
+
+
+@pytest.mark.parametrize("text, want", [
+    ("cash of $510, about $25 of it", ["510000000 USD", "25000000 USD ~"]),
+    ("$510-$620, or ($37)", ["510000000..620000000 USD", "37000000 USD"]),
+    ("$373 per annum", ["373000000 USD"]),
+    ("$2 billion, 5 million and 12%", ["2000000000 USD", "5000000 USD", "12 %"]),
+    ("$1 par value, $25,000 per share, $1.25", ["1 USD", "25000 USD", "1.25 USD"]),
+    ("$0 of $55,582,452,531", ["0 USD", "55582452531 USD"]),
+    ("a fee of $444,627", ["unclear"]),
+    ("a par value of $100", ["unclear"]),
+    ("each $1,000 principal amount", ["unclear"]),
+    ("€30", ["refused"]),
+    ("$381 and $402 million", ["381000000 USD", "402000000 USD"]),
+])
+def test_the_unit_of_the_text(text, want):
+    found = find_amounts(text, scale="(US$ in millions)")
+    assert [spell(f) for f in found] == want
+    for f in found:  # whatever depends on the unit says so
+        changed = f.amount and f.amount != find_amounts(f.text, default_currency="USD")[0].amount
+        assert not changed or f.amount.notes
+
+
+def test_the_unit_of_the_text_in_other_currencies():
+    yen, = find_amounts("sales of ¥1,234,567", scale="(in millions of yen)")
+    assert spell(yen) == "1234567000000 JPY"
+    billions, = find_amounts("sales of $1.25", scale="(US$ in billions)")
+    assert spell(billions) == "unclear"
+    dollars, = find_amounts("sales of $510", scale=Scale(1, "USD"))
+    assert (spell(dollars), dollars.amount.notes) == ("510 USD", ())
+    given, = find_amounts("sales of $510", scale="($ in millions)", default_currency="CAD")
+    assert spell(given) == "510000000 CAD"
+
+
+def test_plain_numbers_do_not_take_the_unit():
+    found = find_amounts("510 staff", scale="(US$ in millions)", plain_numbers=True)
+    assert found[0].amount.low == 510
+
+
+@pytest.mark.parametrize("text, noted", [
+    ("(in millions): €685", True), ("dollars in thousands. Cash was €685", True),
+    ("in millions of dollars: €685", True), ("€685 for toys in millions of homes", False),
+    ("€685", False), ("in millions, except €2.75", False), ("in millions, €1 per share", False),
+])
+def test_a_text_that_states_its_unit_gets_a_note(text, noted):
+    amount = find_amounts(text)[0].amount
+    assert any("pass scale" in n for n in amount.notes) is noted
+    assert amount.low < 1000
+
+
+@pytest.mark.parametrize("scale, error", [
+    ("hello", ValueError), ("(in zillions)", AmountError), (6, TypeError),
+])
+def test_a_scale_that_cannot_be_used(scale, error):
+    with pytest.raises(error):
+        find_amounts("$5", scale=scale)
+
+
 def test_an_amount_in_a_sentence_is_the_amount_alone():
     """Or it is found as several, or reported: never as one other amount without a note."""
     for case in CASES:
@@ -145,7 +221,8 @@ def test_places_are_in_order_and_do_not_overlap(parts):
 
 
 def test_time_grows_with_the_length_of_the_text():
-    for unit in (" ", "1", ",", "1,", "1 000 ", "$5-", "one ", "5 to ", "between 5 ", "(5) ", "\n"):
+    for unit in (" ", "1", ",", "1,", "1 000 ", "$5-", "one ", "5 to ", "between 5 ", "(5) ", "\n",
+                 "$5, ", "$5 and $6m, ", "per share "):
         started = time.perf_counter()
-        find_amounts(unit * (30_000 // len(unit)))
+        find_amounts(unit * (30_000 // len(unit)), scale="(US$ in millions)")
         assert time.perf_counter() - started < 10, unit
