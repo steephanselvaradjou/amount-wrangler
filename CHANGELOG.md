@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 — 2026-12-29
 
 Corrections from the annual reports (10-K) of 71 US companies. Each number in them is tagged with its
 scale, unit and value by the company itself, so the answers are not ours. Then headers in ten more
@@ -10,8 +10,8 @@ languages, checked the same way on the reports of 39 European companies.
 
 Wrong without saying so:
 
-- `Common stock, $0.01 par value; 5,000 shares authorized` and `Dividends ($1.50 per share)` are money.
-  Under `(in millions, except per share data)` they were left unscaled, as if they were per share.
+- `Dividends ($1.50 per share)` is money. Under `(in millions, except per share data)` it was left unscaled,
+  as if it were per share.
 - `Assets (in billions)` under a header in millions is in billions. The row's own scale was ignored.
 - `Diluted earnings` and `Basic income/(loss)` raise under a header with a scale: they are usually per
   share. They were scaled.
@@ -40,6 +40,7 @@ Refused, and read now:
   of shares, a rate or staff are kept out of the scale in these languages too. Other rows get a note
   that they were taken to be money.
 - Amounts with these words: `12,5 millions d'euros`, `NOK 5 mill.`, `500 tys. zł`.
+- `Common stock, $0.01 par value; 5,000 shares authorized`, which is money under a header with a scale.
 - `(Dollars in tables in millions, except per share amounts)`, and `Dollars in millions; shares in
   thousands`. Rows that count shares are unclear under the second.
 - `5.875% notes due 2026`, `Impact of a 10% change`, `Occupancy`, `Interest rates`, `Tax at the statutory
