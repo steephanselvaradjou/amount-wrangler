@@ -7,8 +7,47 @@ and cells as printed in published reports, collected after 0.1.0; the parser was
 it got them wrong, so its score there shows that they are fixed, not how it does on new ones.
 `review.jsonl` is the same for the faults that a review of the code found after 0.1.0.
 
-Two answers in `corpus.jsonl` changed after 0.1.0: a plain number under a header that states no
-scale or currency (`Revenue`) now has no answer. It used to be taken as written.
+`annual_reports.jsonl` holds rows from the annual reports (10-K) of US companies, with the nearest text
+that states a unit as the header. The answers are the values the companies tagged in the reports
+themselves. The rows were picked at random, a few from each company, and 14 were left out: rows named
+only `Interest rate` or the like, which are refused, and a total loss printed on a row named "per share".
+
+The better test was made before that file. The rules were corrected on 38 reports, and then run on 33
+others that nobody had looked at. Of the 53,019 amounts of money tagged there, 9,545 had no text about a
+unit near them. The other 43,474:
+
+| | 0.2.0 | corrected |
+|---|---:|---:|
+| Right | 96.0% | 98.0% |
+| Refused | 3.2% | 1.7% |
+| Wrong, with a note | 0.6% | 0.2% |
+| Wrong, without one | 84 | 14 |
+
+What those 33 showed was corrected afterwards, and is not counted in the table.
+
+The headers of other European languages were tested the same way: the rules were written from the
+reports of 20 companies in ten countries, and then run on 19 others. Those had 5,396 tagged amounts of
+money. For 2,577 the text around them gave no single number or no unit. The other 2,819:
+
+| | 0.2.0 | with the languages |
+|---|---:|---:|
+| Right | 47.6% | 97.6% |
+| Refused | 52.3% | 2.3% |
+| Wrong, without a note | 3 | 1 |
+
+About two thirds of the right ones come with a note, because the names of their rows are not known to be money.
+German is not in this test: no German reports could be had. Its cases, in `languages.jsonl`, are ours.
+`european_reports.jsonl` holds rows from all 39 reports, picked at random, with the companies' own values.
+`languages.jsonl` holds the phrases, and its answers are worked out by hand.
+
+The tables were run with one header for the whole table. Percentages, prices and numbers of shares in a column of
+their own are often scaled then, since the row's name does not say what they are. Give each column its
+own header.
+
+Four answers in `review.jsonl` changed after 0.2.0, because their language is read now: `R$ mil`, `(em
+milhares de reais)`, `(en miles de €)` and `tys. zł`. Two answers in `corpus.jsonl` changed after 0.2.0: a header whose only currency is in an amount, such as
+`Revenue grew ₹5 crore`, has no answer now. Two others changed after 0.1.0: a plain number under a
+header that states no scale or currency (`Revenue`) now has no answer. It used to be taken as written.
 
     python benchmark/run.py                     # amount-wrangler, and any other reader installed
     python benchmark/run.py --file heldout.jsonl
@@ -26,7 +65,7 @@ wrong answer without saying so. Only the last does damage, so it is counted sepa
 of percent: `12.5%` is `12.5`, `25 bps` is `0.25`.
 
 **Scales.** k/K/thousand 10^3; lakh/lac/L 10^5; M/Mn/MM/million 10^6; crore/cr/Cr 10^7;
-B/Bn/billion/Mrd/Mld 10^9; Tsd 10^3; Mio 10^6; tn/trillion 10^12; thousand crore 10^10; lakh crore 10^12.
+B/Bn/billion/Mrd/Mld 10^9; Tsd 10^3; Mio 10^6; the words for these in the languages of `languages.jsonl`; tn/trillion 10^12; thousand crore 10^10; lakh crore 10^12.
 Parts in falling order add up: `1 crore 25 lakh`.
 
 **Unclear value: no answer.** The text has two sensible readings with different values:
@@ -81,7 +120,7 @@ worked out: every row is scaled, and only a row named for that tax is unclear. A
 ## Case format
 
     {"id": "...", "category": "...", "text": "₹5.2 Cr",
-     "header": "optional", "label": "optional row label", "default_currency": "optional",
+     "header": "optional", "label": "optional row label", "default_currency": "optional", "decimal_mark": "optional",
      "expect": {"low": "52000000", "high": "52000000", "kind": "amount" | "percent",
                 "currency": "INR" | null, "currency_open": false, "approximate": false}}
 

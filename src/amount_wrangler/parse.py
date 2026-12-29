@@ -13,8 +13,9 @@ from dataclasses import dataclass, field, replace
 from decimal import Decimal
 
 from .header import continental, detect_scale
+from .languages import unit_in_english
 from .numbers import Number, join_groups, read_number
-from .rows import ASSUMED_MONEY, covers, names_money, only_taxes
+from .rows import ASSUMED_MONEY, covers, names_money, only_taxes, row_scale
 from .types import (
     AmbiguousAmount,
     Amount,
@@ -55,6 +56,9 @@ _TOKEN = re.compile(
     r"|(?P<bad>.)",
     re.DOTALL,
 )
+#: "506 -645" may be two columns of a table, "506 - 645" and "506-645" are ranges.
+_TWO_NUMBERS = re.compile(r"[0-9]\s+-[0-9]")
+_NORDIC = re.compile(r"(?:\b|[0-9])(?:NOK|SEK|DKK|ISK|kr)(?![A-Za-z])", re.IGNORECASE)
 _APPROXIMATE = {
     "approx", "approximately", "about", "around", "roughly", "nearly", "almost", "circa", "ca",
     "~",
@@ -179,6 +183,24 @@ def _finish(amount: Amount, **fields: object) -> Amount:
     return amount
 
 
+def _scale_of_row(scale: Scale, label: str) -> Scale | None:
+    """The scale in the row's own name, "Assets (in billions)", if the header states another."""
+    part = row_scale(label)
+    if part is None:
+        return None
+    try:
+        own = detect_scale(part)
+    except AmbiguousAmount:
+        return None
+    if own is None or own.multiplier in (1, scale.multiplier):
+        return None
+    money = own if currencies(own) else scale
+    return replace(
+        scale, multiplier=own.multiplier, currency=money.currency,
+        currency_options=money.currency_options,
+    )
+
+
 def _for_row(scale: Scale, label: str | None, context: _Context) -> Scale:
     """The header as it applies to this row."""
     if label is None or not label.strip():
@@ -188,6 +210,10 @@ def _for_row(scale: Scale, label: str | None, context: _Context) -> Scale:
                 "pass label= to check that this row is not one of them"
             )
         return scale
+    own = _scale_of_row(scale, label)
+    if own is not None:
+        context.note(f"{label!r} states its own scale", 1.0)
+        scale = own
     try:
         covered, keeps_currency = covers(scale, label)
     except AmbiguousAmount as exc:
@@ -208,7 +234,7 @@ def _for_row(scale: Scale, label: str | None, context: _Context) -> Scale:
 
 def _tokenize(text: str, mark: str | None) -> list[_Token]:
     tokens = []
-    for match in _TOKEN.finditer(join_groups(tidy(text), mark)):
+    for match in _TOKEN.finditer(join_groups(unit_in_english(tidy(text), header=False), mark)):
         kind = str(match.lastgroup)
         if kind == "bad":
             char = match.group()
@@ -223,6 +249,11 @@ def _tokenize(text: str, mark: str | None) -> list[_Token]:
 def _read(text: str, context: _Context) -> Amount:
     if len(text) > _MAX_LENGTH:
         raise NotAnAmount(f"too long for one amount ({len(text)} characters)")
+    if _TWO_NUMBERS.search(tidy(text)):
+        raise AmbiguousAmount(
+            f"{text!r} is a range or two numbers: write a range with a space on both sides of its "
+            "dash, or on neither"
+        )
     tokens = _tokenize(text, context.decimal_mark)
     if not any(t.kind == "num" for t in tokens):
         raise NotAnAmount(f"no number in {text!r}")
@@ -427,6 +458,11 @@ def _exponent(
         return SCALE_LETTERS[word]
     if word in UNIT_LETTERS:
         places, unit = UNIT_LETTERS[word]
+        if word in "tT" and _NORDIC.search(text):
+            raise AmbiguousAmount(
+                f"{word!r} in {text!r} is thousands in Nordic reports and trillions in English: "
+                "write the full word"
+            )
         if money or not alone:
             return places
         value = shift(number.value, places)

@@ -1,5 +1,72 @@
 # Changelog
 
+## Unreleased
+
+Corrections from the annual reports (10-K) of 71 US companies. Each number in them is tagged with its
+scale, unit and value by the company itself, so the answers are not ours. Then headers in ten more
+languages, checked the same way on the reports of 39 European companies.
+
+### Changes answers
+
+Wrong without saying so:
+
+- `Common stock, $0.01 par value; 5,000 shares authorized` and `Dividends ($1.50 per share)` are money.
+  Under `(in millions, except per share data)` they were left unscaled, as if they were per share.
+- `Assets (in billions)` under a header in millions is in billions. The row's own scale was ignored.
+- `Diluted earnings` and `Basic income/(loss)` raise under a header with a scale: they are usually per
+  share. They were scaled.
+- An amount in a header says nothing about the figures below it: `(last year: £0.4m)`, `Revenue grew ₹5
+  crore` and `Dividends ($1.86 per share)` state no scale and no currency now. They gave the currency and
+  no scale.
+- `read_column` raises when the column is named for a ratio, a rate, a count or a figure per share and
+  the header has a scale, as with `Effective interest rate` under `(in millions)`.
+
+- `DKKt` was trillions of kroner. It is thousands, as are `TSEK`, `TNOK` and `t.kr.`, which were refused.
+  `DKK 5t` is unclear.
+- `Euro/000`, `€/000`, `£/000`, `€ x 1.000`, `i 1 000 NOK`, `tusen kr` and `duizenden euro's` were taken
+  as no scale, and are read now. `(1 000 €)`, `tis. Kč` and `Hunderttausend Euro` were too, and raise.
+- `en billions d'euros` was 10^9 and is 10^12 in French. It raises.
+- `1,234` under `en millions d'euros` is unclear, since French has a decimal comma. It was taken as
+  1234 million. `decimal_mark` settles it.
+- `506 -645` is unclear: it may be two columns of a table. It was a range, as `506 - 645` still is.
+
+Refused, and read now:
+
+- Headers in French, Italian, Spanish, Portuguese, Polish, Dutch, Swedish, Norwegian, Danish, Finnish and
+  more of German: `(en milliers d'euros)`, `€/migliaia`, `en miles de millones de euros` (10^9), `Em R$ mil`,
+  `w tys. zł, o ile nie podano inaczej`, `x € 1.000`, `Mkr`, `mill. NOK`, `DKK mia.`, `tuhatta euroa`. Their
+  figures may have a decimal comma, so `1,234` and `1.234` need `decimal_mark`.
+- What such a header leaves out, as in `sauf données par action`. Rows named for a figure per share, a number
+  of shares, a rate or staff are kept out of the scale in these languages too. Other rows get a note
+  that they were taken to be money.
+- Amounts with these words: `12,5 millions d'euros`, `NOK 5 mill.`, `500 tys. zł`.
+- `(Dollars in tables in millions, except per share amounts)`, and `Dollars in millions; shares in
+  thousands`. Rows that count shares are unclear under the second.
+- `5.875% notes due 2026`, `Impact of a 10% change`, `Occupancy`, `Interest rates`, `Tax at the statutory
+  rate` and `Amortization of premium to interest expense`, some with a note.
+
+Written differently:
+
+- `format_amount` rounds halves away from zero, as spreadsheets and browsers do: 0.125 to two decimals is 0.13.
+  They went to the even digit.
+
+### Added
+
+- `find_amounts(text)`: the amounts inside a longer text, each with its place and what `diagnose` says. A word
+  that changes the meaning is reported with it, such as `over`, `about` or `per share`.
+- `agrees(written, source)`: whether one figure is another, or the other rounded, and if not, why.
+  `find_agreeing` checks one against many.
+- `format_amount` takes `unit`, `symbol`, `unit_name`, `rounded_mark` and `step_down`, to write a whole column
+  alike, and `choose_unit` picks the unit.
+- `cases/`: what `format_amount` and `choose_unit` give, as JSON, for code in other languages.
+- `benchmark/annual_reports.jsonl`: 539 rows from the US reports, and `benchmark/european_reports.jsonl`: 192
+  rows from the European ones. `benchmark/languages.jsonl`: 113 cases in other languages.
+
+### Fixed
+
+- The description on PyPI, from the next release on. It showed "Math input error", because PyPI takes
+  text between two dollar signs for a formula.
+
 ## 0.2.0 — 2026-12-26
 
 Corrections from a review of the code, and from reading 28 published reports from Asia, Europe and

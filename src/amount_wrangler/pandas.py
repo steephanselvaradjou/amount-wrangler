@@ -19,7 +19,7 @@ import pandas as pd
 
 from .header import detect_scale
 from .parse import Diagnostic, diagnose
-from .rows import ASSUMED_MONEY
+from .rows import ASSUMED_MONEY, not_money
 from .types import (
     AmbiguousAmount,
     Basis,
@@ -205,6 +205,11 @@ def _scale(header: str | Scale | None, name: object) -> Scale | None:
         scale = detect_scale(header)
         if scale is None:
             raise AmbiguousAmount(f"the header {header!r} states no scale or currency")
+    if scale is not None and scale.multiplier > 1 and isinstance(name, str) and not_money(name):
+        raise AmbiguousAmount(
+            f"the column is named {name!r}, which is not an amount of money: the scale in "
+            f"{scale.text or str(scale)!r} may not reach it. Read it without the header"
+        )
     try:
         own = detect_scale(name) if isinstance(name, str) else None
     except AmbiguousAmount:

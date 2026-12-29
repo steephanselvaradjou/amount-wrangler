@@ -206,3 +206,12 @@ def test_rows_that_may_not_be_money_are_named_once():
     assert result.issues.index.tolist() == [2] and result.issues["status"].tolist() == ["unclear"]
     assert "as the header says: 'Bluebirds'" in result.notes[-1]
     assert result.amounts[1].confidence < 1
+
+
+@pytest.mark.parametrize("name", [
+    "Effective interest rate", "% of total", "Debt/Equity", "Price per share", "Employees",
+])
+def test_a_column_that_is_not_money_is_not_scaled(name):
+    with pytest.raises(AmbiguousAmount, match="not an amount of money"):
+        read_column(pd.Series(["4.92"], name=name), "(US$ in millions)")
+    assert read_column(pd.Series(["4.92"], name="2025"), "(US$ in millions)").values[0] == 4920000

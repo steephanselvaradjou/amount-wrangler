@@ -642,8 +642,8 @@
 {"id": "header-traps-037", "category": "header-traps", "header": "($ in millions, excluding per share data)", "label": "Diluted EPS", "text": "4.27", "expect": {"low": "4.27", "high": "4.27", "kind": "amount", "currency": null, "currency_open": true, "approximate": false}}
 {"id": "header-traps-038", "category": "header-traps", "header": "(₹ in crore)", "label": "Revenue", "text": "5.2", "expect": {"low": "52000000", "high": "52000000", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
 {"id": "header-traps-039", "category": "header-traps", "header": "(₹ in crore)", "label": "Earnings per share", "text": "42.18", "expect": null}
-{"id": "header-traps-040", "category": "header-traps", "header": "Revenue grew ₹5 crore", "text": "1,234", "expect": {"low": "1234", "high": "1234", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
-{"id": "header-traps-041", "category": "header-traps", "header": "Deals above ₹10 lakh", "text": "1,234", "expect": {"low": "1234", "high": "1234", "kind": "amount", "currency": "INR", "currency_open": false, "approximate": false}}
+{"id": "header-traps-040", "category": "header-traps", "header": "Revenue grew ₹5 crore", "text": "1,234", "expect": null}
+{"id": "header-traps-041", "category": "header-traps", "header": "Deals above ₹10 lakh", "text": "1,234", "expect": null}
 {"id": "header-traps-042", "category": "header-traps", "header": "Form 10-K (in millions)", "text": "2,871", "expect": {"low": "2871000000", "high": "2871000000", "kind": "amount", "currency": null, "currency_open": false, "approximate": false}}
 {"id": "header-traps-043", "category": "header-traps", "header": "Series B funding (USD mn)", "text": "12", "expect": {"low": "12000000", "high": "12000000", "kind": "amount", "currency": "USD", "currency_open": false, "approximate": false}}
 {"id": "header-traps-044", "category": "header-traps", "header": "Total expenses (B)", "text": "1,234", "expect": null}

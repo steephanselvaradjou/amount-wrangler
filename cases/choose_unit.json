@@ -1,0 +1,16 @@
+[
+  {"values": ["250", "1200000", "3500000"], "style": "international", "by": "largest", "expect": "M"},
+  {"values": ["250", "1200000", "3500000"], "style": "indian", "by": "largest", "expect": "L"},
+  {"values": ["99999"], "style": "indian", "by": "largest", "expect": "one"},
+  {"values": ["100000"], "style": "indian", "by": "largest", "expect": "L"},
+  {"values": ["999999"], "style": "international", "by": "largest", "expect": "one"},
+  {"values": ["4200000000"], "style": "international", "by": "largest", "expect": "B"},
+  {"values": ["2500000000000"], "style": "indian", "by": "largest", "expect": "Cr"},
+  {"values": ["2500000000000"], "style": "international", "by": "largest", "expect": "T"},
+  {"values": ["1480", "2100", "30000000"], "style": "indian", "by": "largest", "expect": "Cr"},
+  {"values": ["1480", "2100", "30000000"], "style": "indian", "by": "middle", "expect": "one"},
+  {"values": ["-4200000000", null, "5"], "style": "international", "by": "largest", "expect": "B"},
+  {"values": [], "style": "international", "by": "largest", "expect": "one"},
+  {"values": ["0"], "style": "international", "by": "largest", "expect": "one"},
+  {"values": ["5", "2000000"], "style": "international", "by": "middle", "expect": "one"}
+]

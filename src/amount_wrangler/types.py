@@ -124,6 +124,10 @@ def shift(number: Decimal, places: int) -> Decimal:
     return Decimal(text)
 
 
+def in_strict_mode() -> bool:
+    return _STRICT.get()
+
+
 def _check_currency(of: Amount | Scale) -> None:
     """Known codes only, in capitals: "inr" would not match "INR"."""
     if of.currency is not None and of.currency_options:

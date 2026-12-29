@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from functools import lru_cache
 
+from .languages import unit_in_english
 from .rows import names_money
 from .types import AmbiguousAmount, Scale
 from .vocab import (
@@ -64,6 +65,13 @@ _COUNTS = {
     "eighty", "ninety", "hundred", "hundreds", "million", "millions", "crore", "crores", "lakh",
     "lakhs", "thousand", "thousands",
 }
+#: "Dollars in millions, shares in thousands": the second is for rows that count shares.
+_SHARES_IN = re.compile(
+    r"[;,]?\s*(?:\band\s+)?(?:\bthe\s+)?(?:\bnumber\s+of\s+)?\b(?:common\s+|ordinary\s+)?shares"
+    r"(?:\s+(?:data|amounts?|are|is|stated|outstanding|which|reflected))*\s+in\s+"
+    r"(?:thousands|millions|billions)\b",
+    re.IGNORECASE,
+)
 #: Row markers and the sums made of them, "(f)" and "[(a)/(b)]": "(b)" is not billions.
 _MARKERS = re.compile(r"^\s*\(?[a-z]\)\s+(?=\w)|\([a-z]\)(?:\s*[-+/*x]\s*\([a-z]\))+")
 
@@ -106,7 +114,8 @@ _SCALE_NAMES = ("thousand", "thousands", "million", "millions", "billion", "bill
 
 def continental(text: str) -> bool:
     """Whether the scale is in a language that writes a decimal comma: ``Mio. €``, ``TEUR``."""
-    return any(word.lower() in CONTINENTAL for word in re.findall(r"[A-Za-z]+", tidy(text)))
+    words = re.findall(r"[A-Za-z]+", unit_in_english(tidy(text)))
+    return any(word.lower() in CONTINENTAL for word in words)
 
 
 @lru_cache(maxsize=4096)
@@ -202,9 +211,19 @@ def detect_scale(text: str) -> Scale | None:
     if plural:
         raise AmbiguousAmount(f"{text!r} states a unit that is not understood: {plural.group()!r}")
     # £'m is £m; '000 keeps its mark.
-    main = re.sub(r"(?<![a-z0-9])'(?=[A-Za-z])", "", tidy(text))
+    main = re.sub(r"(?<![a-z0-9])'(?=[A-Za-z])", "", unit_in_english(tidy(text)))
     main = _ROUND.sub(lambda m: m.group().replace(",", ""), main)
-    main, exceptions = _exceptions(_UNLESS.sub(" ", _MARKERS.sub(" ", main)))
+    main = _UNLESS.sub(" ", _MARKERS.sub(" ", main))
+    shares = _SHARES_IN.search(main)
+    if shares:
+        rest = main[: shares.start()] + main[shares.end():]
+        if _states(rest):
+            main = rest
+        else:
+            shares = None  # "Shares in thousands" and nothing else: the column counts shares
+    main, exceptions = _exceptions(main)
+    if shares:
+        exceptions += (re.sub(r"^\W*(?:and\s+)?", "", shares.group()),)
     found = _scan(main, text)
     if found is None:
         return None
@@ -220,9 +239,7 @@ def _scan(main: str, text: str) -> tuple[int, tuple[str, ...]] | None:
     tokens = _join(_split_glued([(str(m.lastgroup), m.group()) for m in _TOKEN.finditer(main)]))
     foreign = FOREIGN.search(main)
     if foreign:
-        raise AmbiguousAmount(
-            f"{text!r} states a unit that is not understood: {foreign.group().strip()!r}"
-        )
+        raise _not_understood(text, " ".join(foreign.group().split()))
     money = any(_is_currency(token) for token in tokens)
     counted = _counted_unit(main, text)
     places: dict[int, str] = {}
@@ -232,6 +249,10 @@ def _scan(main: str, text: str) -> tuple[int, tuple[str, ...]] | None:
     #: Set where a unit is stated but not understood. Taking it as "no scale" would be a
     #: silent error of the size of the scale.
     unread: str | None = None
+    unless_scaled: str | None = None
+    #: Whether a currency stands anywhere but at an amount: "costs were $950 million" says nothing
+    #: about the figures below it.
+    stated = False
     while i < len(tokens):
         kind, word = tokens[i][0], tokens[i][1].rstrip(".")
         previous = tokens[i - 1] if i else ("", "")
@@ -245,6 +266,11 @@ def _scan(main: str, text: str) -> tuple[int, tuple[str, ...]] | None:
             if not shared:
                 raise AmbiguousAmount(f"{text!r} names two currencies: which one applies here?")
             options = shared
+            next_kind = [kind for kind, sign in tokens[i + 1:i + 3] if sign != "."][:1]  # "$.01"
+            in_amount = "num" in (previous[0], *next_kind) or (
+                previous[1].lower().rstrip(".") in _STRONG and i > 1 and tokens[i - 2][0] == "num"
+            )
+            stated = stated or not in_amount
             i += 1
             continue
         if kind == "word":
@@ -270,7 +296,7 @@ def _scan(main: str, text: str) -> tuple[int, tuple[str, ...]] | None:
                     unread = word  # $ mil
                 elif before == "in" and i > 1 and _is_currency(tokens[i - 2]):
                     if word.lower() not in _IN_FULL:
-                        unread = word
+                        unless_scaled = word  # not "Dollars in tables in millions"
                 elif (
                     _is_currency(previous) and following == ")" and tokens[i - 2][1] == "("
                     and word.lower() not in _IN_FULL | {"only", "net", "gross", "each"}
@@ -334,8 +360,10 @@ def _scan(main: str, text: str) -> tuple[int, tuple[str, ...]] | None:
             unread = word  # "₹ Zillions": a header that is all unit
     if counted is not None:
         places = {counted: "the unit"}
+    if not places:
+        unread = unread or unless_scaled
     if unread:
-        raise AmbiguousAmount(f"{text!r} states a unit that is not understood: {unread!r}")
+        raise _not_understood(text, unread)
     if len(places) > 1:
         raise AmbiguousAmount(
             f"{text!r} states more than one scale ({', '.join(places.values())})"
@@ -345,9 +373,15 @@ def _scan(main: str, text: str) -> tuple[int, tuple[str, ...]] | None:
             f"{doubtful!r} in {text!r} may not be the scale of the figures: "
             "if it is, pass it as a full word, such as \"crore\""
         )
-    if not places and not options:
+    if not places and not (options and stated):
         return None
     return next(iter(places), 0), options
+
+
+def _not_understood(text: str, unit: str) -> AmbiguousAmount:
+    # The unit may have been put into other words by now: then the header has to do.
+    part = f": {unit!r}" if unit in text else ""
+    return AmbiguousAmount(f"{text!r} states a unit that is not understood{part}")
 
 
 def _is_currency(token: tuple[str, str]) -> bool:
