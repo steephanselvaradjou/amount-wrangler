@@ -248,8 +248,11 @@ _SAME = str.maketrans({
 
 def tidy(text: str) -> str:
     """``text`` with dashes, quotes, invisible characters and currency names made uniform."""
-    text = re.sub(r"\bU\.\s?S\.(?:\s?A\.)?", "US", text.translate(_SAME))
-    text = re.sub(r"\b(US|HK|NZ|NT) \$", r"\1$", text)
+    text = text.translate(_SAME)
+    if "U." in text:
+        text = re.sub(r"\bU\.\s?S\.(?:\s?A\.)?", "US", text)
+    if " $" in text:
+        text = re.sub(r"\b(US|HK|NZ|NT) \$", r"\1$", text)
     if "T" in text:
         text = _TAUSEND.sub("Tsd ", text)
     if "R" in text:

@@ -30,6 +30,12 @@ With a note now, and the same value:
   `$510`. In 40 US annual reports that its rules had not seen, 763 of 773 such amounts were right, and none
   was wrong without a note. Amounts per share, with cents or written out in full are left as they are.
 
+### Faster
+
+- Texts that differ only in their digits, such as `$12.5M` and `$48.3M`, go through the rules once. 3,000
+  mixed amounts take about 0.05 seconds instead of 0.5, and 3,000 cells under a header 0.02 instead of 1.
+  No answer changes. Ranges, and cells whose row names all differ, gain less.
+
 ## 0.3.0 — 2026-12-29
 
 Corrections from the annual reports (10-K) of 71 US companies. Each number in them is tagged with its

@@ -6,7 +6,7 @@ import warnings
 from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field, fields, replace
 from decimal import Context, Decimal, Inexact
 from enum import Enum
 from typing import Any
@@ -117,6 +117,8 @@ def shift(number: Decimal, places: int) -> Decimal:
     """``number`` times ten to the ``places``, exact and written out in full."""
     if not number:
         return Decimal(0)
+    if not places and number.as_tuple().exponent == 0:
+        return number
     sign, digits, exponent = number.as_tuple()
     text = f"{Decimal((sign, digits, int(exponent) + places)):f}"
     if places and "." in text:
@@ -199,6 +201,22 @@ class Amount:
         number = _decimal(value, "value")
         return cls(number, number, Kind(kind), currency, basis=Basis(basis))
 
+    def _with_value(self, value: Decimal, text: str) -> Amount:
+        """A copy with another value, for the parser: nothing is checked again."""
+        new = object.__new__(Amount)
+        _LOW(new, value)
+        _HIGH(new, value)
+        _TEXT(new, text)
+        _KIND(new, self.kind)
+        _CURRENCY(new, self.currency)
+        _OPTIONS(new, self.currency_options)
+        _BASIS(new, self.basis)
+        _APPROXIMATE(new, self.approximate)
+        _QUANTUM(new, self.quantum)
+        _CONFIDENCE(new, self.confidence)
+        _NOTES(new, self.notes)
+        return new
+
     @property
     def is_range(self) -> bool:
         return self.low != self.high
@@ -273,6 +291,13 @@ class Amount:
 
     def _short(self) -> str:
         return repr(self.text) if self.text else str(self)
+
+
+#: The setters of the slots themselves, since a frozen class refuses "new.low = value".
+(
+    _LOW, _HIGH, _KIND, _CURRENCY, _OPTIONS, _BASIS, _APPROXIMATE, _QUANTUM, _CONFIDENCE, _NOTES,
+    _TEXT,
+) = (Amount.__dict__[f.name].__set__ for f in fields(Amount))
 
 
 def _amount(other: object, verb: str) -> Amount:

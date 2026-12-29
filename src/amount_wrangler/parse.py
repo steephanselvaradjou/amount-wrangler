@@ -11,6 +11,8 @@ import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 from decimal import Decimal
+from functools import lru_cache
+from typing import NamedTuple
 
 from .header import continental, detect_scale
 from .languages import unit_in_english
@@ -71,14 +73,10 @@ _ONE_SIDED = {
 _PERCENT = {"%": 0, "percent": 0, "pct": 0, "bps": -2, "bp": -2}
 
 
-@dataclass(frozen=True, slots=True)
-class _Token:
+class _Token(NamedTuple):
     kind: str
     text: str
-
-    @property
-    def word(self) -> str:
-        return self.text.rstrip(".").lower()
+    word: str
 
 
 @dataclass(slots=True)
@@ -136,6 +134,26 @@ def parse_amount(
     Raises :class:`AmbiguousAmount` when the text has two readings, :class:`NotAnAmount` when
     it has none, and :class:`CurrencyMismatch` when it contradicts its header.
     """
+    settings = (scale, label, basis, default_currency, decimal_mark, cr)
+    form = _form(text, settings)
+    if form is None:
+        return _parse(text, *settings)
+    key, digits, match = form
+    try:
+        known = _FORMS.get(key)
+    except TypeError:  # a setting of the wrong type, for the rules to refuse
+        return _parse(text, *settings)
+    if known is not None:
+        return _filled(known, digits, text)
+    amount = _parse(text, *settings)
+    _remember(key, digits, match, amount)
+    return amount
+
+
+def _parse(
+    text: str, scale: Scale | str | None, label: str | None, basis: Basis | str | None,
+    default_currency: str | None, decimal_mark: str | None, cr: str | None,
+) -> Amount:
     if not isinstance(text, str):
         raise TypeError(
             f"parse_amount reads text, not {type(text).__name__}: use Amount.of() for a number"
@@ -150,7 +168,7 @@ def parse_amount(
 
     context = _Context(None, default_currency, decimal_mark, cr)
     if isinstance(scale, str):
-        found = detect_scale(scale)
+        found = _header(scale)
         if found is None:
             context.header_unclear = AmbiguousAmount(
                 f"the header {scale!r} states no scale or currency: leave it out if the numbers "
@@ -174,6 +192,89 @@ def parse_amount(
         amount, text=text, notes=tuple(n for n, _ in context.notes),
         confidence=min((c for _, c in context.notes), default=1.0),
     )
+
+
+@lru_cache(maxsize=256)
+def _header(text: str) -> Scale | None:
+    """A column's header is the same for every cell in it."""
+    return detect_scale(text)
+
+
+# ---- texts that differ only in their digits -------------------------------------------------
+#
+# "$12.5M" and "$48.3M" are read by the same rules to the same currency, scale and notes: no rule
+# looks at which digits there are, only at how many, where the marks are, and whether the first
+# is a zero. So the rules run for the first text of each form, and the next ones get its answer
+# with their own digits. A zero is remembered as it was written. Two numbers, as in a range, and
+# whatever was refused always go through the rules.
+
+_ONE_NUMBER = re.compile(r"([^0-9]*)([0-9][0-9.,]*)([^0-9]*)")
+#: Every digit as 1, in bytes: that is faster than in text.
+_ANY_DIGIT = bytes.maketrans(b"0123456789", b"1111111111")
+_LONGEST_FORM = 60
+_MOST_FORMS = 4096
+
+
+class _Known(NamedTuple):
+    #: The place of the last written digit, as a power of ten.
+    exponent: int
+    #: Whether zeros at the end stay, as in "5.00".
+    zeros: bool
+    negative: bool
+    amount: Amount
+
+
+_FORMS: dict[tuple[object, ...], _Known] = {}
+
+
+def _form(
+    text: str, settings: tuple[object, ...]
+) -> tuple[tuple[object, ...], str, re.Match[str]] | None:
+    """What this text has in common with others, its digits, and its parts."""
+    if type(text) is not str or len(text) > _LONGEST_FORM:
+        return None
+    match = _ONE_NUMBER.fullmatch(text)
+    if match is None:
+        return None
+    before, number, after = match.groups()
+    digits = number.replace(".", "").replace(",", "")
+    shape: object = number.encode().translate(_ANY_DIGIT)
+    if number[0] == "0":
+        shape = (shape, "" if digits.strip("0") else number)
+    scale = settings[0]
+    # Two scales are equal whatever their text, which says if their language has decimal commas.
+    written = scale.text if type(scale) is Scale else None
+    return (before, shape, after, written, settings), digits, match
+
+
+def _remember(key: tuple[object, ...], digits: str, match: re.Match[str], amount: Amount) -> None:
+    if amount.is_range or not amount.quantum:
+        return
+    exponent = amount.quantum.adjusted()
+    before, number, _ = match.groups()
+    mark = max(number.rfind("."), number.rfind(","))
+    fraction = len(number) - 1 - mark if mark >= 0 else 0
+    if exponent < 0 and not fraction and before.endswith("."):
+        return  # ".5": the mark is not in the number here
+    known = _Known(exponent, exponent == -fraction, amount.low.is_signed(), amount)
+    if _filled(known, digits, amount.text).low.as_tuple() != amount.low.as_tuple():
+        return
+    if len(_FORMS) >= _MOST_FORMS:
+        _FORMS.clear()
+    _FORMS[key] = known
+
+
+def _filled(known: _Known, digits: str, text: str) -> Amount:
+    exponent, zeros, negative, amount = known
+    if exponent >= 0:
+        value = Decimal(digits + "0" * exponent)
+    elif digits.strip("0"):
+        digits = digits.zfill(1 - exponent)
+        written = f"{digits[:exponent]}.{digits[exponent:]}"
+        value = Decimal(written if zeros else written.rstrip("0").rstrip("."))
+    else:
+        value = Decimal(0)
+    return amount._with_value(value.copy_negate() if negative else value, text)
 
 
 def _finish(amount: Amount, **fields: object) -> Amount:
@@ -233,13 +334,10 @@ def _for_row(scale: Scale, label: str | None, context: _Context) -> Scale:
 # ---- tokens --------------------------------------------------------------------------------
 
 
-def _plain(text: str) -> str:
-    return unit_in_english(unit_after(tidy(text)), header=False)
-
-
-def _tokenize(text: str, mark: str | None) -> list[_Token]:
+def _tokenize(text: str, tidied: str, mark: str | None) -> list[_Token]:
     tokens = []
-    for match in _TOKEN.finditer(join_groups(_plain(text), mark)):
+    plain = unit_in_english(unit_after(tidied), header=False)
+    for match in _TOKEN.finditer(join_groups(plain, mark)):
         kind = str(match.lastgroup)
         if kind == "bad":
             char = match.group()
@@ -247,19 +345,21 @@ def _tokenize(text: str, mark: str | None) -> list[_Token]:
                 raise NotAnAmount(f"{char!r} is not a digit 0-9; other digits are not read yet")
             raise NotAnAmount(f"unexpected {char!r} in {text!r}")
         if kind != "space":
-            tokens.append(_Token(kind, match.group()))
+            written = match.group()
+            tokens.append(_Token(kind, written, written.rstrip(".").lower()))
     return tokens
 
 
 def _read(text: str, context: _Context) -> Amount:
     if len(text) > _MAX_LENGTH:
         raise NotAnAmount(f"too long for one amount ({len(text)} characters)")
-    if _TWO_NUMBERS.search(tidy(text)):
+    tidied = tidy(text)
+    if _TWO_NUMBERS.search(tidied):
         raise AmbiguousAmount(
             f"{text!r} is a range or two numbers: write a range with a space on both sides of its "
             "dash, or on neither"
         )
-    tokens = _tokenize(text, context.decimal_mark)
+    tokens = _tokenize(text, tidied, context.decimal_mark)
     if not any(t.kind == "num" for t in tokens):
         raise NotAnAmount(f"no number in {text!r}")
     if any(t.word in _ONE_SIDED for t in tokens) or tokens[-1].text == "+":
