@@ -8,4 +8,5 @@ to the same answers. Python's tests run every case.
 - `choose_unit.json`: `values` with `null` for an empty one.
 
 Two rules cause most differences. Halves round away from zero, on the number as it is written: 1.005 to two
-decimals is 1.01, though a float holds slightly less. A value that rounds to zero has no minus sign.
+decimals is 1.01, though a float holds slightly less. An amount that `digits` would
+cut to zero keeps two digits instead: 4,000 euros in millions is 0.004, and 1,234 is 0.0012.

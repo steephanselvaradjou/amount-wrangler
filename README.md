@@ -99,8 +99,16 @@ For a column, choose one unit and use it in every cell:
 >>> unit = choose_unit(column)
 >>> [format_amount(a, unit=unit, digits=2, rounded_mark=False) for a in column]
 ['US$0.25 M', 'US$1.20 M', 'US$35.00 M']
+>>> from amount_wrangler import format_header
+>>> format_header(unit, "USD")
+'(US$ M)'
+>>> [format_amount(a, unit=unit, digits=2, symbol=False, unit_name=False) for a in column]
+['0.25', '1.20', '35.00']
 
 ```
+
+The second list is for a column under that header, which `detect_scale` reads back. An amount that would be
+cut to zero keeps two digits: 4,000 dollars is `US$0.004 M`, never `US$0.00 M`.
 
 `symbol="$"` changes the mark, `symbol=False` and `unit_name=False` leave a bare number for a column whose
 header says the rest, and `step_down=True` writes very small amounts in a smaller unit. The
@@ -157,6 +165,25 @@ Without `scale`, `$510` is 510 dollars, with a note if the text itself says "in 
 
 The written figure may round its source, and not the other way round. `max_error="0.05"` refuses coarse
 rounding. `find_agreeing(figure, sources)` checks one figure against many.
+
+`check_text` does it for a whole text, such as a summary that a language model wrote from your data:
+
+```python
+>>> from amount_wrangler import check_text
+>>> data = ["US$1,343.1 million", "12.5%", "-US$20 million"]
+>>> summary = "Sales rose 12.5% to US$1.34 billion, and costs fell 8.1%. The loss was US$20 million."
+>>> for figure in check_text(summary, data):
+...     print(figure.found.text, figure.status, *figure.notes, sep=" | ")
+12.5% | ok
+US$1.34 billion | ok
+8.1% | missing | no source has this figure
+US$20 million | unclear | a source has this figure with the other sign
+
+```
+
+`missing` means that no source has the figure: it was made up, worked out or copied wrongly. It does not check that
+the words around a figure are true, or plain numbers such as `1,200 customers`. The sources can also be a
+text: `check_text(summary, find_amounts(report))`.
 
 ## Tables: the scale is in the header
 
