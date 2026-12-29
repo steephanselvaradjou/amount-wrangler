@@ -12,12 +12,20 @@ Wrong without saying so:
 - `find_amounts` reads `$381` in `$381, $356 and $301 million` as 381 million, with a note. It was 381
   dollars. In `$434 and $1.2 billion`, whose amounts are more than ten times apart, `$434` is unclear.
 
+- `find_amounts` reads the unit in `Mio. EUR 5`, `EUR 5,1 Mrd.ausgewiesen` and `$5 million.The`, and in
+  `$5 million2` with a footnote. It gave 5 or raised. `5 million EUR 2024` leaves the year alone, and
+  `2025/26 235,5 Mio. €` is 235.5 million, not 26,235.5 million.
+
 With a note now, and the same value:
 
 - `find_amounts` on an amount without a scale, such as `$510`, in a text that says "in millions".
 
 ### Added
 
+- A unit before its number, as German reports write it: `TEUR 478`, `T€ 450`, `MSEK 5`, `Mio. EUR 5`,
+  `EUR 5 Mio.` in a sentence, `Euro 1.000,00`. After it: `5 MEUR`, `5 MSEK`. `1 Milliarde Euro` too.
+  `TUSD 5` is still refused, since it may be thousands or trillions.
+- `benchmark/german_reports.jsonl`: 120 rows from 30 German and Austrian reports, with the companies' own values.
 - `find_amounts(text, scale="(US$ in millions)")`, for a text that states its unit once and then writes
   `$510`. In 40 US annual reports that its rules had not seen, 763 of 773 such amounts were right, and none
   was wrong without a note. Amounts per share, with cents or written out in full are left as they are.

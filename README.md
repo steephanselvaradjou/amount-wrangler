@@ -63,6 +63,7 @@ pip install "amount-wrangler[pandas]"
 | `50-60k`, `$900k to $1.2 million` | a range: `.low` and `.high` |
 | `~$5M`, `approx 5 million` | `.approximate` is true |
 | `12.5%`, `25 bps` | a percentage, which never mixes with amounts |
+| `TEUR 478`, `Mio. EUR 5`, `5 MSEK` | a unit before the number, or joined to the currency |
 | `₹5.2 crore`, `80 lakh`, `1,00,000` | South Asian scales and grouping |
 
 Currencies are read from their symbols (`$`, `€`, `£`, `¥`, `₹`, `₩`, `₦`, `₱`, `₺` and others), marks such
@@ -360,7 +361,14 @@ money.
 
 **Reports from 39 European companies** were used the same way: 20 to write the rules for their languages, 19 to
 test them. Of 2,819 amounts of money under a header, 97.6% were right, 2.3% were refused and 1 was wrong.
-The release before refused half of them. There were no German reports among them.
+The release before refused half of them.
+
+**Reports in German** came later: 5 to write the rules, then 31 from Austria that the rules had not seen. Of
+the 7,725 amounts of money in the tables of 26 that have a text with a unit near them, 7,223 were right, 476 were
+refused and 26 were wrong. Most of the refused and wrong ones had a footnote taken for the header, or digits
+that the PDF had split. For sentences, such as `TEUR 9.088 (2024: TEUR 8.473)`, the last 7 of the 31 were
+kept back until the code was finished: of 2,769 amounts, 2,753 were right and 16 were refused. The release
+before did not find 886 of them.
 
 **The sentences of 40 of the US reports** tested `find_amounts` before its rules had seen them. Of 6,019 tagged
 amounts whose unit is in the sentence, 6,013 were right. One was misread, two were not found, and three

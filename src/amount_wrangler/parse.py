@@ -41,6 +41,7 @@ from .vocab import (
     currency_of,
     stacked,
     tidy,
+    unit_after,
 )
 
 __all__ = ["parse_amount", "diagnose", "Diagnostic"]
@@ -232,9 +233,13 @@ def _for_row(scale: Scale, label: str | None, context: _Context) -> Scale:
 # ---- tokens --------------------------------------------------------------------------------
 
 
+def _plain(text: str) -> str:
+    return unit_in_english(unit_after(tidy(text)), header=False)
+
+
 def _tokenize(text: str, mark: str | None) -> list[_Token]:
     tokens = []
-    for match in _TOKEN.finditer(join_groups(unit_in_english(tidy(text), header=False), mark)):
+    for match in _TOKEN.finditer(join_groups(_plain(text), mark)):
         kind = str(match.lastgroup)
         if kind == "bad":
             char = match.group()

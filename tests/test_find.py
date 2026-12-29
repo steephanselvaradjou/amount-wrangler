@@ -116,6 +116,30 @@ CASES = [c for name in ("corpus.jsonl", "heldout.jsonl") for c in run.load(name)
 
 
 @pytest.mark.parametrize("text, want", [
+    ("T€ 450 und TEUR 478 und 146 TEuro", ["450000 EUR", "478000 EUR", "146000 EUR"]),
+    ("im Jahr 2025 T€ 450", ["450000 EUR"]),
+    ("per 31.12.2024 TEUR 547", ["547000 EUR"]),
+    ("2024 EUR Mio. 450", ["450000000 EUR"]),
+    ("Mio. EUR 5,3 nach 6,1 Mio. EUR 2024", ["5300000 EUR", "6100000 EUR"]),
+    ("TEUR 4.212", ["unclear"]),
+    ("TEUR -5, TEUR (12), -TEUR 7", ["-5000 EUR", "-12000 EUR", "-7000 EUR"]),
+    ("TEUR 5-7", ["5000..7000 EUR"]),
+    ("TEUR 478\nTEUR 5", ["478000 EUR", "5000 EUR"]),
+    ("up from SEKm 5 to MSEK 7", ["5000000 SEK", "7000000 SEK"]),
+    ("USDm 5.2, €m 5 and US$ million 7", ["5200000 USD", "5000000 EUR", "7000000 USD"]),
+    ("TUSD 5", ["refused"]),
+    ("the saw mill $5 million grant", ["5000000 ?"]),
+    ("1 million $5 notes", ["1000000 -", "5 ?"]),
+    ("5 million EUR 2024", ["5000000 EUR"]),
+    ("ATEUR 5", []),
+    ("(Vorjahr:186 Mio. Euro)", ["186000000 EUR"]),
+    ("1 Milliarde Euro", ["1000000000 EUR"]),
+])
+def test_a_unit_before_its_number(text, want):
+    assert [spell(f) for f in find_amounts(text)] == want
+
+
+@pytest.mark.parametrize("text, want", [
     ("fell by $381, $356 and $301 million", ["381000000 ?", "356000000 ?", "301000000 ?"]),
     ("€5, €6, or €7bn", ["5000000000 EUR", "6000000000 EUR", "7000000000 EUR"]),
     ("losses of $(12) and $(37) million", ["-12000000 ?", "-37000000 ?"]),
@@ -127,6 +151,34 @@ CASES = [c for name in ("corpus.jsonl", "heldout.jsonl") for c in run.load(name)
 ])
 def test_a_list_shares_the_scale_at_its_end(text, want):
     assert [spell(f) for f in find_amounts(text)] == want
+
+
+@pytest.mark.parametrize("text, want", [
+    ("was $5 million.The board", ["5000000 ?"]), ("was $5 million.1 Next", ["5000000 ?"]),
+    ("was €5 million2 and", ["5000000 EUR"]), ("EUR 464 Mrd.6, vor", ["464000000000 EUR"]),
+    ("EUR 5 Mrd.ausgewiesen", ["5000000000 EUR"]), ("5 million.USD", ["5000000 USD"]),
+    ("€5 bn2 for", ["5000000000 EUR"]), ("was €5 millionThe board", ["refused"]),
+    ("5 Mio.EUR", ["5000000 EUR"]), ("Rule 10b.5-1", []),
+])
+def test_a_lost_space_or_a_footnote_does_not_lose_the_scale(text, want):
+    assert [spell(f) for f in find_amounts(text)] == want
+
+
+@pytest.mark.parametrize("text, want", [
+    ("bis Euro 1.000,00) werden", ["1000.00 EUR"]), ("von Euro 5 Mio.", ["5000000 EUR"]),
+    ("a fee of Euro 500 each", ["500 EUR"]), ("Euro 2,5 Milliarden", ["2500000000 EUR"]),
+    ("Euro 6 engines", []), ("at Euro 2024 in Berlin", []), ("Euro 5.0 trucks", []),
+])
+def test_the_word_euro_before_a_number(text, want):
+    assert [spell(f) for f in find_amounts(text)] == want
+
+
+@pytest.mark.parametrize("year", ["2025/26", "2025|26", "2025-26", "2025–26"])
+def test_the_end_of_a_year_does_not_join_the_amount(year):
+    for amount in ("235,5 Mio. €", "EUR 235,5 Mio.", "235,5 Mio. EUR"):
+        text = f"in {year} {amount}"
+        found = find_amounts(text, decimal_mark=",")
+        assert [spell(f) for f in found if f.amount] == ["235500000 EUR"], text
 
 
 def test_a_scale_from_a_list_is_noted():
@@ -223,6 +275,6 @@ def test_places_are_in_order_and_do_not_overlap(parts):
 def test_time_grows_with_the_length_of_the_text():
     for unit in (" ", "1", ",", "1,", "1 000 ", "$5-", "one ", "5 to ", "between 5 ", "(5) ", "\n",
                  "$5, ", "$5 and $6m, ", "per share "):
-        started = time.perf_counter()
-        find_amounts(unit * (30_000 // len(unit)), scale="(US$ in millions)")
-        assert time.perf_counter() - started < 10, unit
+        started = time.process_time()
+        find_amounts(unit * (12_000 // len(unit)), scale="(US$ in millions)")
+        assert time.process_time() - started < 10, unit

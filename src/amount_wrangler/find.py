@@ -21,6 +21,7 @@ from .vocab import (
     MARKS,
     SCALE_LETTERS,
     SCALE_WORDS,
+    UNIT_FIRST,
     UNIT_LETTERS,
     UNSURE,
     currency_of,
@@ -30,6 +31,7 @@ __all__ = ["Found", "find_amounts"]
 
 _GAP = r"[^\S\n]{0,3}\n?[^\S\n]{0,3}"
 _NUMBER = re.compile(
+    r"(?<!(?:19|20)[0-9]{2}[-–—/|])"  # "in 2025/26 235.5 million" holds two numbers
     r"[1-9][0-9]{0,2}(?:([ '’\u00a0\u202f\u2009])[0-9]{3}(?![0-9]|-[A-Za-z]))"
     r"(?:\1[0-9]{3}(?![0-9]|-[A-Za-z]))*"  # "a $800 364-day loan" holds two numbers
     r"(?:[.,][0-9]+)?"
@@ -38,8 +40,17 @@ _NUMBER = re.compile(
 #: A currency before a number. Words such as "dollars" come after it.
 _BEFORE = re.compile(
     rf"(?:\bU\.\s?S\.\s?\$|\b(?:US|HK|NZ|NT)\s\$|{MARKS}|T€|(?<![A-Za-z])(?:[A-Z]{{3,4}}|[A-Z]{{1,3}}\$"
-    r"|R[Ss]\.?|rs\.?|kr\.?|Kr\.?|RM|Rp|KSh|Ksh|R|usd|inr|eur|gbp))[^\S\n]{0,3}$"
+    r"|R[Ss]\.?|rs\.?|kr\.?|Kr\.?|RM|Rp|KSh|Ksh|R|usd|inr|eur|gbp|[Ee]uro))[^\S\n]{0,3}$"
 )
+#: "Euro 1.000,00", "Euro 5 Mio.". "Euro 6" may be a standard, "Euro 2024" a tournament.
+_EURO = re.compile(
+    r"[0-9][0-9 .,]*(?:[.,][0-9]{2}"
+    r"|[^\S\n]?(?i:thousand|million|billion|tsd|tausend|mio|mrd|mill?iarde))"
+    r"|(?!(?:19|20)[0-9]{2}(?![0-9]))[0-9]{3}"
+)
+#: "TEUR 478", "Mio. EUR 5": a unit with its scale before the number.
+_UNIT_BEFORE = re.compile(UNIT_FIRST + r"[^\S\n]{0,3}$")
+_UNIT_NEXT = re.compile(r"\s{0,3}" + UNIT_FIRST + r"[^\S\n]{0,3}[-−–(]?[0-9]")
 _SIGN = re.compile(r"(?:^|(?<=[\s(\[:=]))[-−–+][^\S\n]?$|[~≈∼][^\S\n]?$")
 #: The sign of "€ -640k" and "₹~5 Cr".
 _SIGN_INSIDE = re.compile(r"[-−–~≈][^\S\n]?$")
@@ -54,7 +65,7 @@ _FOREIGN_SCALE = (
     r"(?:milliers|migliaia|milion[ei]|miliard[oi]|miles(?=\s+de\b)|mil(?=\s+mil)|millones|millón|billones"
     r"|milhares|milhões|milhão|bilhões|tys\b\.?|tysi[ąaęe]c\w*|milion(?:y|ów)|miliard(?:y|ów)|tusen|miljoner"
     r"|miljarder|millioner|milliarder|[tm]kr|mdkr|milj\b\.?|duizend|miljoen|miljard|tuhatta|miljoonaa"
-    r"|miljardia|[tmk](?:eur|chf|sek|nok|dkk|usd)|(?:millions?|milliards?|billions?)(?=\s+(?:de\s|d['’]))|mill\b\.?|mia\b\.?"
+    r"|miljardia|[tmk](?:euro?|chf|sek|nok|dkk|usd)|(?:millions?|milliards?|billions?)(?=\s+(?:de\s|d['’]))|mill\b\.?|mia\b\.?"
     r"|m[rd]?ds?\b\.?(?=\s?€))"
 )
 _FOREIGN = re.compile(
@@ -116,11 +127,16 @@ _LARGE = {"JPY", "KRW", "IDR", "VND", "INR", "PKR", "LKR", "HUF", "CLP", "COP", 
 _JOIN = re.compile(rf"({_GAP})(-|–|—|to|and)({_GAP})(?=[-−]?\S)")
 _BETWEEN = re.compile(r"\b(between|from)\s{1,3}$", re.IGNORECASE)
 _YEAR = re.compile(r"(?:19|20)[0-9]{2}")
+_DATE = re.compile(r"(?:[0-9]{1,2}\.){1,2}(?:19|20)?[0-9]{2}")
 #: Money that parse_amount does not know, or not under this name: "5 million pounds" may be weight.
 _UNREAD = {
     "pound", "pounds", "peso", "pesos", "franc", "francs", "lira", "liras", "dirham", "dirhams",
     "riyal", "riyals", "shekel", "shekels", "taka", "crowns",
 }
+#: "$5 millionThe": a space was lost, as in text taken from a PDF.
+_RUN_ON = re.compile(
+    r"(?:(?i:thousand|million|billion|trillion|crore|lakh|milliarden?)|Mio|Mrd)[A-Z]"
+)
 #: Units that come with no scale: reported, since parse_amount does not know them either.
 _SMALL = {"cents", "pence", "paise", "percentage"}
 _NUMERALS = (
@@ -168,6 +184,8 @@ class _Piece:
     after: bool = False
     scale: bool = False
     percent: bool = False
+    #: Whether the scale stands before the number, as in "TEUR 478".
+    leads: bool = False
     #: A lone letter for a scale, and whether a space stands before it.
     letter: str = ""
     apart: bool = False
@@ -294,7 +312,7 @@ def _is_range(first: _Piece, second: _Piece, join: re.Match[str], word: str) -> 
         return False  # "Item 5 - $10 million"
     if not second.counts:
         # "$1,500-2,500", and not "$5 million - 10 customers"
-        return first.before and not first.scale and join[2] in "-–—" and not (
+        return first.before and (first.leads or not first.scale) and join[2] in "-–—" and not (
             _YEAR.fullmatch(second.digits)
         )
     if join[2] == "and":
@@ -317,6 +335,13 @@ def _next(text: str, at: int, only: int | None = None) -> _Piece | None:
             return None
         place = number.end()
         written = number.group().rstrip(".,")
+        end = number.start() + len(written)
+        unit = _unit_before(text, number.start(), end, at)
+        if unit is not None and only in (None, unit[0]):
+            piece = _Piece(*unit, written, before=True, scale=True, leads=True)
+            if len(written) == len(number.group()):
+                _after(text, piece)
+            return piece
         start, before = _before(text, number.start(), at)
         if start is None or (only is not None and start != only):
             if only is not None:
@@ -325,7 +350,6 @@ def _next(text: str, at: int, only: int | None = None) -> _Piece | None:
             glued = re.compile(r"\w*").match(text, place)
             place = glued.end() if glued else place
             continue
-        end = number.start() + len(written)
         if start > at and text[start - 1] == "(" and text[end:end + 1] == ")":
             # "$(5.2) million" and "($5.2) million", where the brackets say it is negative.
             opened, money = _before(text, start - 1, at)
@@ -339,6 +363,29 @@ def _next(text: str, at: int, only: int | None = None) -> _Piece | None:
         if len(written) == len(number.group()) or end > number.end():
             _after(text, piece)
         return piece
+
+
+def _unit_before(text: str, at: int, end: int, floor: int) -> tuple[int, int] | None:
+    """Where an amount such as "TEUR 478" or "Mio. EUR (5)" starts and ends, if this is one."""
+    if at > floor and text[at - 1] == "(" and text[end:end + 1] == ")":
+        inside = _unit_before(text, at - 1, end, floor)
+        if inside:
+            return inside[0], end + 1
+    window = text[max(at - 24, floor):at]
+    sign = _SIGN_INSIDE.search(window)
+    if sign:
+        window = window[: sign.start()]
+        at -= len(sign.group())
+    if not re.search(r"[^\W\d_][.\s]*$|[$€£₹¥]\s*$", window):
+        return None
+    unit = _UNIT_BEFORE.search(window)
+    if unit is None:
+        return None
+    start = at - len(window) + unit.start()
+    if start and start > floor and re.fullmatch(r"[^\W_]", text[start - 1]):
+        return None  # the window begins inside a word
+    outer = _SIGN.search(text, max(start - 3, floor), start)
+    return (outer.start() if outer else start), end
 
 
 def _before(text: str, at: int, floor: int) -> tuple[int | None, bool]:
@@ -358,7 +405,7 @@ def _before(text: str, at: int, floor: int) -> tuple[int | None, bool]:
         window = window[: mark.start()]
     if start and re.fullmatch(r"\w", text[start - 1]) and start > floor:
         return None, False
-    if re.search(r"\w[-/.:]$", text[max(start - 2, floor):start]) and not money:
+    if re.search(r"\w[-/.]$|[0-9]:$", text[max(start - 2, floor):start]) and not money:
         return None, False
     sign = _SIGN.search(text, max(start - 3, floor), start)
     if sign and (start - 1 >= floor):
@@ -368,7 +415,13 @@ def _before(text: str, at: int, floor: int) -> tuple[int | None, bool]:
 
 def _mark_before(window: str, number: str) -> re.Match[str] | None:
     mark = _BEFORE.search(window)
-    if mark is None or currency_of(re.sub(r"[\s.]", "", mark.group())):
+    if mark is None:
+        return None
+    name = re.sub(r"[\s.]", "", mark.group())
+    if name in ("Euro", "euro") and not _EURO.match(number):
+        return None
+    # "TUSD 5" may be thousands or trillions: parse_amount refuses it.
+    if currency_of(name) or (re.fullmatch("[TB][A-Z]{3}", name) and currency_of(name[1:])):
         return mark
     # "R12 500" is in rand, "R2" the second row.
     return mark if _RAND.match(mark.group().lstrip() + number) else None
@@ -393,6 +446,9 @@ def _after(text: str, piece: _Piece) -> None:
     """Take in the scale, percent sign and currency after the number."""
     end = piece.end
     scales = 0
+    dated = not piece.before and (_YEAR.fullmatch(piece.digits) or _DATE.fullmatch(piece.digits))
+    if (dated or piece.leads) and _UNIT_NEXT.match(text, end):
+        return  # "2025 TEUR 450", "TEUR 478 TEUR 5"
     for _ in range(8):
         named = _NAMED_AFTER.match(text, end)
         if named:
@@ -421,7 +477,11 @@ def _after(text: str, piece: _Piece) -> None:
                 piece.end, piece.percent = whole.end(), True
             return
         letter = len(bare) == 1 or bare == "MM"
-        if follows[:1].isalnum():
+        # "$5 million.The", "$5 million2": a sentence ends there, or a footnote follows.
+        ended = len(bare) > 1 and (
+            name.endswith(".") or (_is_scale(bare) and follows[:1].isdigit())
+        )
+        if follows[:1].isalnum() and not ended:
             if glued and piece.before:  # "$5m2"
                 piece.end = word.end() + len(follows)
             return  # "Rule 10b5-1", "20 M66 miners"
@@ -435,7 +495,10 @@ def _after(text: str, piece: _Piece) -> None:
             piece.scale = True
             piece.end = end = word.start(2) + len(bare)
             # "Mio. €": the full stop belongs to it if the amount goes on.
-            end += name.endswith(".") and bool(_WORD.match(text, word.end()))
+            after = _WORD.match(text, word.end())
+            end += name.endswith(".") and bool(after)
+            if ended and follows[:1].isalnum() and not (after and _is_money(after[2].rstrip("."))):
+                return
             size = _exponent(bare)
             while (part := _PART.match(text, end)) and _exponent(part[1]) < size:
                 piece.end = end = part.end()
@@ -443,11 +506,12 @@ def _after(text: str, piece: _Piece) -> None:
             continue
         if _is_money(bare) or bare in ("€", "$"):
             sign = not bare.isalpha() and piece.before
-            if not sign and not _belongs_to_next(text, word.end()):
+            if not sign and not _belongs_to_next(text, word.end(), piece):
                 piece.end, piece.after = word.start(2) + len(bare), True
             return
         low = bare.lower()
         doubtful = low in UNSURE | {"mi", "dr", "debit"} or _slip(bare) or low in _UNREAD | _SMALL
+        doubtful = doubtful or bool(_RUN_ON.match(bare))
         if low not in _SMALL | {"mil", "bil", "tril"} and not _slip(bare):
             doubtful = doubtful and piece.counts
         if doubtful or (glued and piece.before):
@@ -456,13 +520,16 @@ def _after(text: str, piece: _Piece) -> None:
         return
 
 
-def _belongs_to_next(text: str, at: int) -> bool:
+def _belongs_to_next(text: str, at: int, piece: _Piece) -> bool:
     """Whether the currency that ends here stands before another number: "in 2025 USD 5 million"."""
     number = re.compile(r"[^\S\n]?[0-9][0-9.,]*").match(text, at)
     if not number:
         return False
     # In "500 USD 200 EUR" each comes after its number.
     word = _WORD.match(text, number.end())
+    name = word[2].rstrip(".") if word else ""
+    if piece.scale and _YEAR.fullmatch(number.group().strip().rstrip(".,")) and not _is_scale(name):
+        return False  # "5 million EUR 2024"
     return not (word and _is_money(word[2].rstrip(".")))
 
 

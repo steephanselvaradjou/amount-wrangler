@@ -36,7 +36,13 @@ money. For 2,577 the text around them gave no single number or no unit. The othe
 | Wrong, without a note | 3 | 1 |
 
 About two thirds of the right ones come with a note, because the names of their rows are not known to be money.
-German is not in this test: no German reports could be had. Its cases, in `languages.jsonl`, are ours.
+German was tested later, on 31 Austrian reports. The rules for tables were not changed for them, and
+nothing in this test had been seen before. The tables of 5 could not be taken out of the file. In the
+other 26, of 7,725 amounts of money in tables, with the nearest text that
+names a unit as the header, 93.5% were right, 6.2% were refused and 26 were wrong. 20 of the 26 had a line
+about earnings per share for a header, and the other 6 look like slips in the tags. The figures for
+sentences are in the main README. `german_reports.jsonl` holds four rows from each report, picked
+at random. Rows with digits split by the PDF, or with a footnote for a header, were left out.
 `european_reports.jsonl` holds rows from all 39 reports, picked at random, with the companies' own values.
 `languages.jsonl` holds the phrases, and its answers are worked out by hand.
 
