@@ -131,7 +131,7 @@ same text.
 
 Each one has its place in the text and what `diagnose` says about it. Plain numbers, dates and codes are
 left out. What cannot be read, such as `$5 mil` or `five million`, is reported and not dropped, and so is a
-word that changes the meaning: `over`, `about`, `per share`.
+word that changes the meaning: `over`, `about`, `net`, `per share`.
 
 A report often states its unit once and then writes `$510` for 510 million. Pass that unit as `scale`:
 

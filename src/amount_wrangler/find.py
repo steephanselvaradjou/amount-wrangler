@@ -100,6 +100,20 @@ _RATE_AFTER = re.compile(
     r"|mile|barrel|litre|liter|piece|item|sq|square)\b",
     re.IGNORECASE,
 )
+_BASES = {"gross": Basis.GROSS, "net": Basis.NET, "brutto": Basis.GROSS, "netto": Basis.NET}
+#: "$5 million net", "5 Mio. netto" and "$5 million, net of tax". Not "a $5 million net loss".
+_BASIS_AFTER = re.compile(
+    r"(?:\.(?=\s(?-i:[a-z])))?\s{0,3},?\s{0,3}\(?(gross|net|brutto|netto)(?:\s?$|\)|[.,;:!?](?!\w)|\s{1,3}(?:[-–—(]"
+    r"|(?:of|and|or|in|for|per|to|from|on|at|by|with|while|but|vs|versus|before|after|is|was|are|were"
+    r"|und|oder|bzw|pro|im|für|von|aus)\b))",
+    re.IGNORECASE,
+)
+#: "net $5 million", and not "expected to net $5 million".
+_BASIS_BEFORE = re.compile(
+    r"(?<![\w-])(?<!\bto )(?<!\bwill )(?<!\bwould )(?<!\bcould )(?<!\bmay )(?<!\bmight )"
+    r"(gross|net|brutto|netto)\s?[:=]?\s{0,3}$",
+    re.IGNORECASE,
+)
 #: What stands between the amounts of "$381, $356 and $301 million", and before the last one.
 _LISTED = re.compile(r"\s?,\s{1,3}|\s?,?\s{1,3}(?:and|or|&)\s{1,3}")
 _LAST = re.compile(r"\s?,?\s{1,3}(?:and|or|&)\s{1,3}")
@@ -218,7 +232,8 @@ def find_amounts(
     too, the numbers of dates among them.
 
     Words that change what is said stay outside the amount, and are reported with it: ``about``
-    makes it approximate, ``over`` sets ``limit`` and adds a note, and ``per share`` adds one.
+    makes it approximate, ``net`` or ``gross`` right beside it sets its basis, ``over`` sets
+    ``limit`` and adds a note, and ``per share`` adds one.
     Brackets around an amount do not make it negative, as they do in a table. Amounts written in
     words, such as ``five million``, are found and refused. "From $5 to $7 million" is a range, and
     "from $5 million to $7 million" gives two amounts, since it may be a change.
@@ -528,8 +543,8 @@ def _belongs_to_next(text: str, at: int, piece: _Piece) -> bool:
     # In "500 USD 200 EUR" each comes after its number.
     word = _WORD.match(text, number.end())
     name = word[2].rstrip(".") if word else ""
-    if piece.scale and _YEAR.fullmatch(number.group().strip().rstrip(".,")) and not _is_scale(name):
-        return False  # "5 million EUR 2024"
+    if piece.scale and not piece.before and not _is_scale(name):
+        return False  # "5 million EUR 2024", "1.5B Euro 1.1090"
     return not (word and _is_money(word[2].rstrip(".")))
 
 
@@ -576,7 +591,26 @@ def _read(
     around = text[max(piece.start - 1, 0):piece.start] + text[piece.end:piece.end + 1]
     if around == "()" and not piece.scale and not piece.percent:
         notes.append("it is in brackets, which in accounts make an amount negative")
+    reading, note = _basis(reading, text, piece, near)
+    notes.extend(note)
     return Found(written, piece.start, piece.end, _with(reading, written, notes), word)
+
+
+def _basis(
+    reading: Diagnostic, text: str, piece: _Piece, near: str
+) -> tuple[Diagnostic, list[str]]:
+    """``reading``, gross or net if a word beside the amount says so."""
+    after = _BASIS_AFTER.match(text, piece.end)
+    said = after or _BASIS_BEFORE.search(near)
+    if said is None or reading.amount is None:
+        return reading, []
+    basis, given = _BASES[said[1].lower()], reading.amount.basis
+    if given not in (Basis.UNSPECIFIED, basis):
+        reason = f"the text says {said[1]!r} beside it, not {given.value}"
+        return Diagnostic(reading.text, "refused", reason=reason), []
+    # Before the amount it may belong to other words, as in "Films gross $5 million".
+    note = [] if after else [f"{said[1]!r} before it was taken to be about this amount"]
+    return replace(reading, amount=replace(reading.amount, basis=basis)), note
 
 
 def _in_a_list(

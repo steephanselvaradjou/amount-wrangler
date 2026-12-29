@@ -9,7 +9,7 @@ from decimal import Decimal
 from .agree import Agreement, agrees
 from .find import Found, find_amounts
 from .parse import parse_amount
-from .types import Amount, Scale, exact_add
+from .types import Amount, Basis, Scale, exact_add
 
 __all__ = ["Checked", "check_text"]
 
@@ -48,8 +48,8 @@ def check_text(
     in :func:`agrees`, and ``max_error`` limits by how much.
 
     "Over €5 million" is unclear unless a source is exactly that, and so is a figure whose source
-    has the other sign, as in "a loss of €5 million". Plain numbers, such as "1,200 customers",
-    are not checked.
+    has the other sign, as in "a loss of €5 million", or is gross where the figure is net. Plain
+    numbers, such as "1,200 customers", are not checked.
 
     ``scale``, ``decimal_mark`` and ``cr`` are for ``text``, as in :func:`find_amounts`.
     ``default_currency`` is for sources given as text too, which raise if they cannot be read.
@@ -96,6 +96,11 @@ def _check(
         notes = tuple(dict.fromkeys((*found.reading.notes, *matches[0][1].notes)))
         places = tuple(i for i, _ in matches)
         return Checked(found, "assumed" if notes else "ok", places, notes)
+    if amount.basis is not Basis.UNSPECIFIED:
+        other = Basis.NET if amount.basis is Basis.GROSS else Basis.GROSS
+        if _matches(replace(amount, basis=other), known, max_error):
+            note = f"a source has this figure as {other.value}, not {amount.basis.value}"
+            return Checked(found, "unclear", notes=(note,))
     if amount.is_range:
         ends = [
             _matches(replace(amount, low=end, high=end), known, max_error)

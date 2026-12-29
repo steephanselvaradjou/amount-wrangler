@@ -173,6 +173,31 @@ def test_the_word_euro_before_a_number(text, want):
     assert [spell(f) for f in find_amounts(text)] == want
 
 
+def test_a_currency_after_a_scale_does_not_go_to_the_next_number():
+    text = "Notes due 2035 (1.5B Euro 1.1090) and 2 billion EUR 1.0651"
+    assert [f.text for f in find_amounts(text)] == ["1.5B Euro", "2 billion EUR"]
+    assert [f.text for f in find_amounts("in 2025 USD 5 million")] == ["USD 5 million"]
+
+
+@pytest.mark.parametrize("text, basis", [
+    ("$5 million net", "net"), ("$5 million (net)", "net"), ("$5 million, net of tax", "net"),
+    ("We paid $5 million gross.", "gross"), ("$5 million net in 2025", "net"),
+    ("(net $5 million)", "net"), ("Net: $5 million", "net"), ("EUR 5 Mio. brutto bzw.", "gross"),
+    ("a $5 million net loss", "unspecified"), ("$5 million gross profit", "unspecified"),
+    ("a $5 million net-zero fund", "unspecified"), ("likely to net $5 million", "unspecified"),
+    ("fees, net of $5 million", "unspecified"), ("the internet $5 million", "unspecified"),
+])
+def test_gross_or_net_beside_an_amount(text, basis):
+    [found] = find_amounts(text)
+    assert found.amount.basis == basis and "net" not in found.text.lower()
+
+
+def test_gross_and_net_in_one_text_and_against_the_setting():
+    text = "It is $5 million gross and $4 million net."
+    assert [f.amount.basis.value for f in find_amounts(text)] == ["gross", "net"]
+    assert [f.reading.status for f in find_amounts(text, basis="net")] == ["refused", "assumed"]
+
+
 @pytest.mark.parametrize("year", ["2025/26", "2025|26", "2025-26", "2025–26"])
 def test_the_end_of_a_year_does_not_join_the_amount(year):
     for amount in ("235,5 Mio. €", "EUR 235,5 Mio.", "235,5 Mio. EUR"):

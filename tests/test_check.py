@@ -70,6 +70,16 @@ def test_what_only_one_side_states_is_noted_and_not_enough_in_strict_mode():
         assert check_text("5 million", ["€5 million"])[0].status == "missing"
 
 
+@pytest.mark.parametrize(("text", "source", "status"), [
+    ("$5 million net", "US$5 million net", "ok"), ("$5 million net", "US$5 million", "assumed"),
+    ("$5 million net", "US$5 million gross", "unclear"),
+    ("$5 million", "US$5 million net", "assumed"),
+    ("$6 million net", "US$5 million gross", "missing"),
+])
+def test_gross_and_net_are_not_the_same_figure(text, source, status):
+    assert check_text(text, [source], default_currency="USD")[0].status == status
+
+
 def test_wrong_sources_and_settings_raise():
     for sources in ("€5 million", [5], [None], [5.0]):
         with pytest.raises(TypeError):

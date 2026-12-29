@@ -16,6 +16,9 @@ Wrong without saying so:
   `$5 million2` with a footnote. It gave 5 or raised. `5 million EUR 2024` leaves the year alone, and
   `2025/26 235,5 Mio. €` is 235.5 million, not 26,235.5 million.
 
+- `find_amounts` sets the basis of `$5 million net`, `net $5 million` and `$5 million, net of tax`. The word was
+  ignored. In `a $5 million net loss` it belongs to the loss, and the basis stays unspecified.
+- The header `1 Milliarde Euro` raises. It was read as euros without a scale.
 - `format_amount` never writes an amount as zero that is not: 4,000 euros in millions is `€0.004 M`, with two
   digits, and was `€0.00 M`. With `rounded_mark=False` nothing showed it. Four cases in `cases/format.json`
   are new for this and one has changed.
@@ -27,7 +30,7 @@ With a note now, and the same value:
 ### Added
 
 - `check_text(text, sources)` looks up every amount and percentage of a text in the data it was written from,
-  and says which are `missing`, or `unclear`, as with another sign or in "over €5 million".
+  and says which are `missing`, or `unclear`, as with another sign, gross against net, or in "over €5 million".
 - `format_header("M", "USD")` is `(US$ M)`, for a column whose cells leave the unit out. `detect_scale` reads
   it back.
 - A unit before its number, as German reports write it: `TEUR 478`, `T€ 450`, `MSEK 5`, `Mio. EUR 5`,
