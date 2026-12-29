@@ -1,6 +1,7 @@
 # amount-wrangler
 
 [![CI](https://github.com/steephanselvaradjou/amount-wrangler/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/steephanselvaradjou/amount-wrangler/actions/workflows/ci.yml)
+[![Coverage](https://codecov.io/gh/steephanselvaradjou/amount-wrangler/branch/main/graph/badge.svg)](https://codecov.io/gh/steephanselvaradjou/amount-wrangler)
 [![PyPI](https://img.shields.io/pypi/v/amount-wrangler)](https://pypi.org/project/amount-wrangler/)
 [![Python](https://img.shields.io/pypi/pyversions/amount-wrangler)](https://pypi.org/project/amount-wrangler/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/steephanselvaradjou/amount-wrangler/blob/main/LICENSE)
