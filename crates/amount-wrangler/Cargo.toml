@@ -1,0 +1,42 @@
+[package]
+name = "amount-wrangler"
+description = "Turn messy business amounts into exact values, and refuse to combine amounts that don't mean the same thing."
+keywords = ["currency", "money", "parse", "finance", "amount"]
+categories = ["parser-implementations", "text-processing", "finance"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+# The tests read the cases that all languages share, which are not in the package.
+exclude = ["/tests", "/examples"]
+# Until the first release.
+publish = false
+
+[features]
+# The amounts as JSON, and the definition of a tool for AI agents.
+tool = ["dep:serde", "dep:serde_json"]
+# The command line: `cargo install amount-wrangler --features cli`.
+cli = ["tool"]
+
+[dependencies]
+fancy-regex = { version = "0.22", default-features = false, features = ["std", "unicode", "perf"] }
+regex-automata = { version = "0.4", default-features = false, features = ["std", "syntax", "meta", "nfa", "dfa-onepass", "hybrid", "perf", "unicode"] }
+smallvec = { version = "1", features = ["const_new"] }
+serde = { version = "1", default-features = false, optional = true }
+serde_json = { version = "1", features = ["preserve_order"], optional = true }
+
+[dev-dependencies]
+serde_json = "1"
+
+[[example]]
+name = "answers"
+required-features = ["cli"]
+
+[[test]]
+name = "answers"
+required-features = ["cli"]
+
+[[bin]]
+name = "amount-wrangler"
+required-features = ["cli"]

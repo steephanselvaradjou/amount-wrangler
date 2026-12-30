@@ -1,0 +1,57 @@
+//! Why a text gave no amount, or why two amounts may not be combined.
+
+use std::fmt;
+
+/// Every error of this library.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Error {
+    /// The text is not one amount.
+    NotAnAmount(String),
+    /// The text has more than one sensible reading. `readings` says what they are, where they
+    /// can be told.
+    Ambiguous { reason: String, readings: Vec<String> },
+    /// The currencies differ, or an amount contradicts its header.
+    CurrencyMismatch(String),
+    /// One is gross and the other net.
+    BasisMismatch(String),
+    /// One is a percentage and the other an amount.
+    KindMismatch(String),
+    /// A range has no single value, so it cannot be added or compared.
+    RangeNotSupported(String),
+    /// The amounts are so far apart in size that their exact sum would have thousands of digits.
+    TooFarApart,
+    /// A setting is wrong, such as an unknown currency code.
+    Setting(String),
+}
+
+impl Error {
+    pub(crate) fn ambiguous(reason: impl Into<String>) -> Error {
+        Error::Ambiguous { reason: reason.into(), readings: Vec::new() }
+    }
+
+    pub(crate) fn readings(reason: impl Into<String>, readings: Vec<String>) -> Error {
+        Error::Ambiguous { reason: reason.into(), readings }
+    }
+
+    pub(crate) fn not(reason: impl Into<String>) -> Error {
+        Error::NotAnAmount(reason.into())
+    }
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str(match self {
+            Error::Ambiguous { reason, .. } => reason,
+            Error::NotAnAmount(reason)
+            | Error::CurrencyMismatch(reason)
+            | Error::BasisMismatch(reason)
+            | Error::KindMismatch(reason)
+            | Error::RangeNotSupported(reason)
+            | Error::Setting(reason) => reason,
+            Error::TooFarApart => "these amounts are too far apart in size to add exactly",
+        })
+    }
+}
+
+impl std::error::Error for Error {}

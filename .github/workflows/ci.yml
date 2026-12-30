@@ -69,6 +69,18 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: pytest -q
 
+  # The Rust core, which is to replace the rules in Python. Its tests hold it to Python's answers.
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - run: rustup toolchain install stable --profile minimal -c clippy -c rustfmt && rustup default stable
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --features cli -- -D warnings
+      - run: cargo test --workspace --features cli
+      # The core alone, without the tool and the command line.
+      - run: cargo check -p amount-wrangler
+
   # Coverage once, with the MCP extra so the server counts too, uploaded to Codecov for the
   # README badge. Signed in with GitHub's OIDC token, so no secret is stored here; until the
   # repository is switched on at codecov.io the upload fails, and is allowed to.

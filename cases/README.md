@@ -5,6 +5,8 @@ to the same answers. Python's tests run every case.
 
 - `format.json`: `value` is text, so that no digit is lost; `settings` are the arguments of
   `format_amount`, and one that is absent has its default.
+- `answers.jsonl`: one question a line, with its `answer`: a sample of about 4,000 from real texts and
+  made-up ones, on every part of the library. `scripts/rust_compare.py` writes it.
 - `choose_unit.json`: `values` with `null` for an empty one.
 
 Two rules cause most differences. Halves round away from zero, on the number as it is written: 1.005 to two
