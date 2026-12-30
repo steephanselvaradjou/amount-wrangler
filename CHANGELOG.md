@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 — 2026-12-30
+
+Amounts in longer texts: units that a text states once or at the end of a list, German reports, and
+`check_text`, which finds the figures of a text that its data does not have.
 
 ### Changes answers
 
@@ -11,11 +14,9 @@ Wrong without saying so:
   first still shares the scale, now with a note and at confidence 0.8. `$5-10 million` is as it was.
 - `find_amounts` reads `$381` in `$381, $356 and $301 million` as 381 million, with a note. It was 381
   dollars. In `$434 and $1.2 billion`, whose amounts are more than ten times apart, `$434` is unclear.
-
 - `find_amounts` reads the unit in `Mio. EUR 5`, `EUR 5,1 Mrd.ausgewiesen` and `$5 million.The`, and in
   `$5 million2` with a footnote. It gave 5 or raised. `5 million EUR 2024` leaves the year alone, and
   `2025/26 235,5 Mio. €` is 235.5 million, not 26,235.5 million.
-
 - `find_amounts` sets the basis of `$5 million net`, `net $5 million` and `$5 million, net of tax`. The word was
   ignored. In `a $5 million net loss` it belongs to the loss, and the basis stays unspecified.
 - The header `1 Milliarde Euro` raises. It was read as euros without a scale.
