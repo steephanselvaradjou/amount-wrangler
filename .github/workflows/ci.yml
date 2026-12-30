@@ -34,7 +34,9 @@ jobs:
       - run: mypy
         working-directory: python
 
-  # Every version on Linux, the oldest and newest on Windows, the newest on macOS.
+  # Every version on Linux, the oldest and newest on Windows. Not on macOS: GitHub often has no machine
+  # free, and cancels a job that waits 15 minutes. build.yml tests the wheels on both kinds of Mac,
+  # so no release goes out without that.
   test:
     runs-on: ${{ matrix.os }}
     strategy:
@@ -46,10 +48,6 @@ jobs:
           - os: windows-latest
             python-version: "3.11"
           - os: windows-latest
-            python-version: "3.14"
-          # Named, not macos-latest: jobs for that label sat 15 minutes without a runner and
-          # were cancelled, which failed runs whose tests had all passed.
-          - os: macos-15
             python-version: "3.14"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1

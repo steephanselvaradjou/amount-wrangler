@@ -80,7 +80,7 @@ cargo test --workspace --features amount-wrangler/cli
 
 For the npm package, see [its README](javascript/README.md#building-it).
 
-CI runs the same on Python 3.11 to 3.14, on Linux, Windows and macOS. It also asks all three
+CI runs the same on Python 3.11 to 3.14, on Linux and Windows; macOS is tested when the packages are built. It also asks all three
 packages about 170,000 questions, and compares the answers with those of 0.4.0, the last version written in
 Python. [Releasing](docs/release-process.md) says how a version is published.
 

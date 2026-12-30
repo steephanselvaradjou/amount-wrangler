@@ -44,6 +44,8 @@ never replaced, so everything is built and tested first, and nothing goes out be
 One wheel serves every Python from 3.11 on. There is none yet for Python without the global lock (`3.14t`), for PyPy or for
 other systems: `pip` builds the source package there, which needs Rust.
 
+GitHub cancels a job that finds no free machine within 15 minutes, which happens with macOS. Choose **Re-run failed jobs** then.
+
 The file `release-files` at the end of the run has all of them, with `SHA256SUMS` and the commit. It is kept for 90 days.
 
 ## If one of the three fails
