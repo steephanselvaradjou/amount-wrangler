@@ -78,7 +78,7 @@ data, also when an amount cannot be read.
 
 The core is a WebAssembly file of about 450 KB compressed. In Node.js it is read at the first call, from
 beside the script. For browsers it is inside the script, which works with every bundler and without one, and
-makes the script about 630 KB compressed. In both there is nothing to set up.
+makes the script about 610 KB compressed. In both there is nothing to set up.
 
 A program for Node.js that is itself packed into one file, as many serverless functions are, no longer has
 the core beside it. Import `amount-wrangler/inline` there, which is the same with the core inside.
@@ -96,7 +96,9 @@ A page with a content security policy has to allow `'wasm-unsafe-eval'`, whichev
 
 ## Speed
 
-One amount takes about 0.01 ms, and the first call about 45 ms more. For the cells of a table, `readColumn` is
+One amount takes about 0.01 ms. The first of each kind takes longer, because its patterns are set up then: about
+45 ms for an amount, with the loading, 100 to 150 ms for a header, and 40 to 70 ms for a row name or a sentence. Where
+that matters, read one of each before the first user does. For the cells of a table, `readColumn` is
 faster. If many of your texts are not amounts, `diagnose` takes a third of the time of an error that is thrown and
 caught. A browser does nothing else while it reads, so use a Web Worker for 100,000 amounts or more. The
 [benchmark](https://github.com/steephanselvaradjou/amount-wrangler/tree/main/benchmarks#speed) has more figures.

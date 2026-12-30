@@ -8,10 +8,17 @@
 use std::borrow::Cow;
 use std::cell::Cell;
 use std::ops::Deref;
-use std::sync::OnceLock;
+use std::panic::{RefUnwindSafe, UnwindSafe};
+use std::sync::{Arc, OnceLock};
 
 use fancy_regex::RegexInput;
-use regex_automata::{meta, util::captures, Anchored, Input};
+use regex_automata::hybrid::dfa::{Cache, DFA};
+use regex_automata::nfa::thompson::{self, WhichCaptures};
+use regex_automata::util::{captures, pool::Pool, prefilter::Prefilter, syntax};
+use regex_automata::{meta, Anchored, Input, MatchKind};
+use regex_syntax::hir::Hir;
+
+use crate::tree::{tree, whole, For};
 
 thread_local! {
     /// Whether an engine has given up since `certain` began.
@@ -56,11 +63,12 @@ enum How {
 pub enum Words {
     Ascii,
     Latin,
-    /// Letters of other scripts, which Python and Rust agree on.
+    /// Letters of other scripts, which Python and Rust agree on, and rare spaces.
     Letters,
     /// Accents on their own, raised digits and others that they do not agree on.
     Any,
-    /// The Turkish `ı` and `İ`, which Python takes for an `i` where capitals do not count.
+    /// The Turkish `ı` and `İ`, which Python takes for an `i` where capitals do not count, and the
+    /// two others that are an `s` and a `k` then.
     Dotted,
 }
 
@@ -70,7 +78,7 @@ impl Words {
         if text.is_ascii() {
             return words;
         }
-        if text.contains(['ı', 'İ']) {
+        if text.contains(['ı', 'İ', 'ſ', '\u{212a}']) {
             return Words::Dotted;
         }
         for c in text.chars().filter(|c| !c.is_ascii()) {
@@ -91,7 +99,13 @@ impl Words {
                 | '\u{30a1}'..='\u{30fa}'
                 | '\u{30fc}'..='\u{30fe}'
                 | '\u{4e00}'..='\u{9fff}'
-                | '\u{ac00}'..='\u{d7a3}' => words = Words::Letters,
+                | '\u{ac00}'..='\u{d7a3}'
+                // Rare spaces.
+                | '\u{85}'
+                | '\u{2028}'
+                | '\u{2029}'
+                | '\u{205f}'
+                | '\u{3000}' => words = Words::Letters,
                 '²' | '³' | '¹' | '¼'..='¾' => return Words::Any,
                 // Joiners, underscores and raised digits.
                 '\u{200c}' | '\u{200d}' | '‿' | '⁀' | '⁔' => return Words::Any,
@@ -108,14 +122,19 @@ impl Words {
         words
     }
 
+    /// The kind of a text of this character.
+    pub fn one(c: char) -> Words {
+        Words::of(c.encode_utf8(&mut [0; 4]))
+    }
+
     /// Whether a character that is not one of ASCII is part of a word. None if that has to be
     /// looked up.
     pub fn has(c: char) -> Option<bool> {
-        match Words::of(c.encode_utf8(&mut [0; 4])) {
+        match Words::one(c) {
+            _ if c.is_whitespace() => Some(false),
             Words::Ascii => Some(false),
-            Words::Latin | Words::Letters => Some(true),
+            Words::Latin | Words::Letters | Words::Dotted => Some(true),
             Words::Any => None,
-            Words::Dotted => Some(true),
         }
     }
 }
@@ -199,7 +218,7 @@ pub struct Pattern {
     /// One for each kind of `Words`, and then one each for a text that ends in a line break:
     /// `$` also matches before that one.
     engines: [OnceLock<Engine>; 10],
-    hint: OnceLock<Option<meta::Regex>>,
+    hint: OnceLock<Option<Quick>>,
 }
 
 /// Where a pattern matched, with its groups.
@@ -276,16 +295,27 @@ impl Pattern {
     }
 
     fn compile(&self, words: Words, ends: bool) -> Engine {
+        if words <= Words::Letters && !ends && !self.looks_around {
+            let tree = tree(self.source, For::Texts(words));
+            let tree = tree.map(|t| if self.how == How::Whole { whole(t) } else { t });
+            if let Some(engine) = tree.and_then(|t| build(&t, self.how == How::Search).ok()) {
+                return Engine::Plain(engine);
+            }
+        }
+        self.compile_from_text(words, ends)
+    }
+
+    /// The same for any pattern and text, but slower.
+    fn compile_from_text(&self, words: Words, ends: bool) -> Engine {
         let mut source = translated(self.source, words, ends);
         if self.how == How::Whole {
             source = format!(r"\A(?:{source})\z");
         }
         let engine = if AROUND.iter().any(|a| source.contains(a)) {
-            // This engine has the boundary of Latin words only.
-            let source = source.replace(r"(?-u:\b)", r"\b");
             fancy_regex::Regex::new(&source).map(Engine::LooksAround).map_err(|e| e.to_string())
         } else {
-            plain(&source).map(Engine::Plain).map_err(|e| e.to_string())
+            let tree = syntax::parse(&source).map_err(|e| e.to_string());
+            tree.and_then(|t| build(&t, true)).map(Engine::Plain)
         };
         engine.unwrap_or_else(|e| panic!("the pattern {source} is wrong: {e}"))
     }
@@ -302,7 +332,7 @@ impl Pattern {
             return false;
         }
         let hint = self.hint.get_or_init(|| hint(&[self.source], self.how));
-        hint.as_ref().is_some_and(|h| !h.is_match(self.input(hay.text, at)))
+        hint.as_ref().is_some_and(|h| !h.may_match(self.input(hay.text, at)))
     }
 
     /// The first match from `at` on. What stands before `at` is seen by what looks behind.
@@ -420,7 +450,7 @@ impl Pattern {
 /// Patterns with what to put in the place of each, applied one after the other.
 pub struct Rules {
     parts: &'static [&'static [(Pattern, &'static str)]],
-    hint: OnceLock<Option<meta::Regex>>,
+    hint: OnceLock<Option<Quick>>,
 }
 
 impl Rules {
@@ -436,7 +466,7 @@ impl Rules {
         });
         // If no rule matches the text as it is, none changes it for the next.
         let known = Words::of(text) != Words::Dotted;
-        if known && hint.as_ref().is_some_and(|h| !h.is_match(text)) {
+        if known && hint.as_ref().is_some_and(|h| !h.may_match(Input::new(text))) {
             return Cow::Borrowed(text);
         }
         let mut now = Cow::Borrowed(text);
@@ -453,18 +483,46 @@ pub fn next_char(text: &str, at: usize) -> usize {
     text[at..].chars().next().map_or(text.len() + 1, |c| at + c.len_utf8())
 }
 
-fn plain(source: &str) -> Result<meta::Regex, Box<meta::BuildError>> {
+fn build(tree: &Hir, anywhere: bool) -> Result<meta::Regex, String> {
     // The one-pass engine is slow to set up, and texts are short.
-    let config = meta::Config::new().onepass(false);
-    meta::Builder::new().configure(config).build(source).map_err(Box::new)
+    let config = meta::Config::new().onepass(false).auto_prefilter(anywhere);
+    let mut builder = meta::Builder::new();
+    builder.configure(config).build_from_hir(tree).map_err(|e| e.to_string())
+}
+
+/// Tells whether a pattern matches somewhere, or may do so. It runs forwards only, and does not
+/// know where: that takes a third of the time to set up.
+struct Quick {
+    dfa: Arc<DFA>,
+    caches: Pool<Cache, Box<dyn Fn() -> Cache + Send + Sync + UnwindSafe + RefUnwindSafe>>,
+}
+
+impl Quick {
+    fn new(tree: &Hir) -> Option<Quick> {
+        let config = thompson::Config::new().utf8(false).which_captures(WhichCaptures::None);
+        let nfa = thompson::Compiler::new().configure(config).build_from_hir(tree).ok()?;
+        let first = Prefilter::from_hir_prefix(MatchKind::LeftmostFirst, tree);
+        let config = DFA::config()
+            .prefilter(first.filter(Prefilter::is_fast))
+            .minimum_cache_clear_count(Some(3))
+            .minimum_bytes_per_state(Some(10));
+        let dfa = Arc::new(DFA::builder().configure(config).build_from_nfa(nfa).ok()?);
+        let same = dfa.clone();
+        Some(Quick { dfa, caches: Pool::new(Box::new(move || same.create_cache())) })
+    }
+
+    fn may_match(&self, input: Input) -> bool {
+        let found = self.dfa.try_search_fwd(&mut self.caches.get(), &input.earliest(true));
+        !matches!(found, Ok(None))
+    }
 }
 
 const SPACE: &str =
     r"\t-\r\x1c-\x20\x{85}\x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}";
+/// Without those that make a text one of `Words::Letters`.
+const SPACES: &str = r"\t-\r\x1c-\x20\x{a0}\x{2000}-\x{200a}\x{202f}";
 const LATIN: &str = r"A-Za-zªµºÀ-ÖØ-öø-\x{24f}";
 const LETTERS: &str = r"\p{L}\p{Nl}\p{No}";
-/// More than all letters: enough for a hint, and small.
-const PERHAPS: &str = r"A-Za-z\x{80}-\x{10ffff}";
 
 /// The pattern with what differs between Python and Rust written out.
 ///
@@ -476,7 +534,8 @@ fn translated(source: &str, words: Words, ends: bool) -> String {
         let source = if words == Words::Dotted { with_dotted(source) } else { source.into() };
         written_out(&source, words, ends, LETTERS, r"\p{Nd}")
     } else {
-        written_out(source, words, ends, LATIN, "0-9")
+        let letters = if words == Words::Ascii { "A-Za-z" } else { LATIN };
+        written_out(source, words, ends, letters, "0-9")
     }
 }
 
@@ -533,10 +592,11 @@ fn with_dotted(source: &str) -> String {
 }
 
 fn written_out(source: &str, words: Words, ends: bool, letters: &str, digits: &str) -> String {
+    let space = if words <= Words::Latin { SPACES } else { SPACE };
     let source = source
         .replace(r"[^\W\d_]", &format!("[{letters}]"))
         .replace(r"[^\W_]", &format!("[{letters}{digits}]"))
-        .replace(r"[^\S\n]", &format!("[{}]", SPACE.replace(r"\t-\r", r"\t\x0b-\r")));
+        .replace(r"[^\S\n]", &format!("[{}]", space.replace(r"\t-\r", r"\t\x0b-\r")));
     let mut out = String::with_capacity(source.len() + 64);
     let mut in_class = false;
     let mut chars = source.chars();
@@ -548,14 +608,12 @@ fn written_out(source: &str, words: Words, ends: bool, letters: &str, digits: &s
                 match (next, in_class) {
                     ('w', true) => out.push_str(&word()),
                     ('w', false) => out.push_str(&format!("[{}]", word())),
-                    ('W', false) if letters == PERHAPS => out.push_str("[^A-Za-z0-9_]"),
                     ('W', false) => out.push_str(&format!("[^{}]", word())),
-                    ('s', true) => out.push_str(SPACE),
-                    ('s', false) => out.push_str(&format!("[{SPACE}]")),
-                    ('S', false) => out.push_str(&format!("[^{SPACE}]")),
+                    ('s', true) => out.push_str(space),
+                    ('s', false) => out.push_str(&format!("[{space}]")),
+                    ('S', false) => out.push_str(&format!("[^{space}]")),
                     ('b', false) => out.push_str(&match words {
-                        Words::Ascii => r"(?-u:\b)".to_string(),
-                        Words::Latin | Words::Letters => r"\b".to_string(),
+                        Words::Ascii | Words::Latin | Words::Letters => r"\b".to_string(),
                         Words::Any | Words::Dotted => {
                             let w = word();
                             format!("(?:(?<=[{w}])(?![{w}])|(?<![{w}])(?=[{w}]))")
@@ -576,97 +634,10 @@ fn written_out(source: &str, words: Words, ends: bool, letters: &str, digits: &s
 }
 
 /// One quick pattern that matches wherever any of `sources` does. None if there is no such.
-fn hint(sources: &[&str], how: How) -> Option<meta::Regex> {
-    if sources.iter().any(|s| s.contains(r"\1") || s.contains("(?P=")) {
-        return None;
-    }
-    let loose: Vec<_> = sources
-        .iter()
-        .map(|s| {
-            let source = written_out(s, Words::Latin, false, PERHAPS, "0-9");
-            format!("(?:{})", loose(&source, how == How::Search))
-        })
-        .collect();
-    // `$` before a last line break: the hint allows it everywhere.
-    let mut all = loose.join("|").replace(r"\z", r"\n?\z");
-    if how == How::Whole {
-        all = format!(r"\A(?:{all})\z");
-    }
-    plain(&all).ok()
-}
-
-/// `source` without word boundaries and without looking around. What is looked for at the very
-/// start or end can stay, as a part of the match; at the start only if that may be anywhere.
-fn loose(source: &str, from_anywhere: bool) -> String {
-    // That a group is not tried again only saves time.
-    let source = &source.replace("(?>", "(?:");
-    let bytes = source.as_bytes();
-    let mut out = String::with_capacity(source.len());
-    let (mut i, mut depth) = (0, 0);
-    // Whether nothing of this alternative has been written yet.
-    let mut first = true;
-    while i < bytes.len() {
-        let rest = &source[i..];
-        if rest.starts_with('[') {
-            let class = &rest[..class_end(rest)];
-            // Finding the capitals of a million characters takes long, and all are in it anyway.
-            let whole = class.contains(r"\x{10ffff}");
-            out.push_str(&if whole { format!("(?-i:{class})") } else { class.to_string() });
-            first = false;
-            i += class.len();
-            continue;
-        }
-        if rest.starts_with(r"\b") {
-            i += 2;
-            continue;
-        }
-        let looks = ["(?=", "(?!", "(?<=", "(?<!"].into_iter().find(|l| rest.starts_with(l));
-        if let Some(looks) = looks {
-            let end = i + closing(rest);
-            let inside = &source[i + looks.len()..end - 1];
-            let class = inside.starts_with('[') && class_end(inside) == inside.len();
-            let class = class && !inside.starts_with("[^") && !inside.contains(r"\x{10ffff}");
-            if looks == "(?<!" && class && depth == 0 && first && from_anywhere {
-                out.push_str(&format!(r"(?:\A|[^{})", &inside[1..]));
-            }
-            let last = matches!(bytes.get(end), None | Some(b'|'));
-            if depth == 0
-                && ((looks == "(?=" && last) || (looks == "(?<=" && first && from_anywhere))
-            {
-                out.push_str(&format!("(?:{})", loose(inside, from_anywhere)));
-            }
-            i = end;
-            continue;
-        }
-        if depth == 0 && rest.starts_with("(?i)") {
-            out.push_str("(?i)");
-            i += 4;
-            continue;
-        }
-        let c = rest.chars().next().unwrap_or(' ');
-        match c {
-            '(' => depth += 1,
-            ')' => depth -= 1,
-            _ => {}
-        }
-        first = depth == 0 && c == '|';
-        let step = if c == '\\' { 2 } else { c.len_utf8() };
-        if c == '$' {
-            out.push_str(r"\z");
-        } else {
-            out.push_str(&rest[..step]);
-        }
-        i += step;
-    }
-    // A name can stand once only, and the hint has no use for any.
-    let mut plain = String::with_capacity(out.len());
-    let mut rest = out.as_str();
-    while let Some(at) = rest.find("(?P<") {
-        plain.push_str(&rest[..at]);
-        plain.push_str("(?:");
-        rest = &rest[at + rest[at..].find('>').map_or(4, |e| e + 1)..];
-    }
-    plain + rest
+fn hint(sources: &[&str], how: How) -> Option<Quick> {
+    let ways = sources.iter().map(|s| tree(s, For::Hint(how == How::Search)));
+    let all = Hir::alternation(ways.collect::<Option<_>>()?);
+    Quick::new(&if how == How::Whole { whole(all) } else { all })
 }
 
 /// How long the class is that `text` starts with, such as `[a-z]`.
@@ -677,30 +648,6 @@ fn class_end(text: &str) -> usize {
             return i + 1;
         }
         escaped = c == '\\' && !escaped;
-    }
-    text.len()
-}
-
-/// How long the group is that `text` starts with.
-fn closing(text: &str) -> usize {
-    let (mut depth, mut in_class) = (0, false);
-    let mut chars = text.char_indices();
-    while let Some((i, c)) = chars.next() {
-        match c {
-            '\\' => {
-                chars.next();
-            }
-            '[' if !in_class => in_class = true,
-            ']' => in_class = false,
-            '(' if !in_class => depth += 1,
-            ')' if !in_class => {
-                depth -= 1;
-                if depth == 0 {
-                    return i + 1;
-                }
-            }
-            _ => {}
-        }
     }
     text.len()
 }
@@ -725,6 +672,77 @@ mod tests {
             certain(|| certain(|| ENDLESS.is_match(&long)).unwrap_or_else(gave_up_too)),
             None
         );
+    }
+
+    #[test]
+    fn a_character_is_part_of_a_word_as_in_python() {
+        for space in ['\u{85}', '\u{a0}', '\u{1680}', '\u{2028}', '\u{205f}', '\u{3000}'] {
+            assert_eq!(Words::has(space), Some(false), "{space:?}");
+        }
+        for letter in ['é', 'ſ', '\u{212a}', 'ı', 'я', '億'] {
+            assert_eq!(Words::has(letter), Some(true), "{letter:?}");
+        }
+        assert_eq!((Words::has('€'), Words::has('²')), (Some(false), None));
+    }
+
+    /// Both ways to read a pattern give the same, and its hint never says no where it matches.
+    #[test]
+    fn a_pattern_read_directly_matches_what_it_matches_when_read_from_text() {
+        static PATTERNS: [Pattern; 9] = [
+            Pattern::search(r"(?i)\b(?P<a>loss|k[iı]lo)(?:es)?\b\s{0,2}([^\W\d_]+|[-–—]?\d{1,3})?"),
+            Pattern::search(r"(?i)([^\S\n]{1,3})(?:de|é|ß)\b|[^\s.;()€]{2,}?x"),
+            Pattern::search(r"(?i)[\w.'’-]+\s(?-i:[a-z])|\W(?i:US)\$|[A-Z\u00a0]{2}\S"),
+            Pattern::here(r"(?i)\W*(?:(net|total)\W+)*.*?\bprofit"),
+            Pattern::whole(r"(?i)\W*(sales|skill)\W*[^\d]*?"),
+            Pattern::search(r"(?i)(?<![\w-])(?<!\bjob )(loss|k)(?=\s|$)"),
+            Pattern::search(r"(?i)(?<=\ben\s)millions|(?<![0-9.,])(?>10\s?)(?!0)"),
+            Pattern::here(r"\s{0,3}(?=[a-zé])\w+(?![^\W\d_])"),
+            Pattern::whole(r"(?i)(?:[^\W_]|\s)+$"),
+        ];
+        const TEXTS: [&str; 16] = [
+            "Net losses of €5 million",
+            "a job loss, a LOSS",
+            "Total – profit",
+            " Skill",
+            "SALES (net)\n",
+            "en millions 10 5",
+            "perte de 5 é",
+            "l’été Straße x",
+            "убыток loss 5 млн",
+            "5億円 loss\u{3000}é",
+            "k\u{85}loss k",
+            "US$ 100\u{a0}000 AB\u{a0}c",
+            "ſales, lo\u{17f}s and \u{212a}",
+            "kılo KİLO loss",
+            "x² loss² e\u{301} loss",
+            "",
+        ];
+        for pattern in &PATTERNS {
+            let slowly = [false, true].map(|ends| pattern.compile_from_text(Words::Dotted, ends));
+            let hint = hint(&[pattern.source], pattern.how).expect("a hint");
+            for text in TEXTS {
+                let hay = Hay::from(text);
+                let slow = match &slowly[usize::from(text.ends_with('\n'))] {
+                    Engine::Plain(regex) => {
+                        let mut found = regex.create_captures();
+                        regex.search_captures(&pattern.input(text, 0), &mut found);
+                        found.is_match().then_some(Groups::Plain(text, found))
+                    }
+                    Engine::LooksAround(regex) => regex
+                        .captures_input(pattern.around(text, 0))
+                        .expect("a short text")
+                        .map(Groups::LooksAround),
+                };
+                let spans = |g: Option<Groups>| g.map(|g| [g.span(0), g.span(1), g.span(2)]);
+                let (found, slow) = (spans(pattern.groups(hay, 0)), spans(slow));
+                assert_eq!(found, slow, "{} in {text:?}", pattern.source);
+                assert!(
+                    pattern.looks_around || tree(pattern.source, For::Texts(hay.words)).is_some()
+                );
+                let known = hay.words == Words::Dotted || slow.is_none();
+                assert!(known || hint.may_match(pattern.input(text, 0)), "{}", pattern.source);
+            }
+        }
     }
 
     fn gave_up_too() -> bool {

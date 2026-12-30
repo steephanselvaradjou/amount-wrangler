@@ -105,7 +105,7 @@ slices of a `str` do. Where Python warns that something unstated was assumed, th
 ## Speed
 
 3,000 mixed amounts take about 4 ms, and the amounts in 3,000 sentences about 0.1 s. The patterns are set up once in each
-process, at the first use of each, which takes up to a quarter of a second in all. The
+process, at the first use of each: the first header, the first row name and the first sentence take 15 to 20 ms each. The
 [benchmark](https://github.com/steephanselvaradjou/amount-wrangler/tree/main/benchmarks#speed) compares this with the
 Python and JavaScript packages.
 

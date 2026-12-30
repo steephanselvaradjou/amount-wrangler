@@ -21,8 +21,10 @@ tool = ["dep:serde", "dep:serde_json"]
 cli = ["tool"]
 
 [dependencies]
-fancy-regex = { version = "0.22", default-features = false, features = ["std", "unicode", "perf"] }
-regex-automata = { version = "0.4", default-features = false, features = ["std", "syntax", "meta", "nfa", "dfa-onepass", "hybrid", "perf", "unicode"] }
+fancy-regex = { version = "0.22", default-features = false, features = ["std", "perf"] }
+# Of Unicode only what the patterns use: the tables are a third of the npm package.
+regex-automata = { version = "0.4", default-features = false, features = ["std", "syntax", "meta", "nfa", "hybrid", "perf", "unicode-case", "unicode-gencat", "unicode-perl", "unicode-word-boundary"] }
+regex-syntax = { version = "0.8", default-features = false, features = ["std", "unicode-case", "unicode-gencat", "unicode-perl"] }
 smallvec = { version = "1", features = ["const_new"] }
 serde = { version = "1", default-features = false, optional = true }
 serde_json = { version = "1", features = ["preserve_order"], optional = true }

@@ -24,6 +24,7 @@ mod rows;
 mod text;
 #[cfg(feature = "tool")]
 pub mod tool;
+mod tree;
 mod types;
 mod vocab;
 
@@ -39,4 +40,4 @@ pub use note::{Note, NoteCode};
 pub use numbers::DecimalMark;
 pub use parse::{diagnose, parse_amount, Cr, Diagnostic, Reader, Status};
 pub use types::{total, Amount, Basis, Kind, Scale, Unstated};
-pub use vocab::{exponent_of, Currency};
+pub use vocab::Currency;

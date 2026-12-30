@@ -50,6 +50,8 @@ Refused or left open before:
   texts, all but the 858 changed above are the same as those of 0.4.0. A finished package comes for Windows, macOS
   and Linux; elsewhere, `pip` needs a Rust compiler.
 - Python is 2 to 35 times faster than 0.4.0. The amounts in 3,000 sentences take 0.12 seconds and not 0.8.
+- The first header, row name and sentence of a process take 15 to 35 ms each, to set up the patterns. In 0.4.0 that
+  was part of the import, which takes a third of the time now.
 - Python 3.11 is the oldest supported.
 - `Amount`, `Scale` and the functions stay as they were, and `dataclasses.replace` still works. The modules
   behind them, such as `amount_wrangler.parse`, are gone: import from `amount_wrangler`. A pickle made by

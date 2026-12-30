@@ -86,7 +86,9 @@ Node.js 22. Compare the columns with each other and not with another computer.
   time goes into handing text over and back, which Python does without, and `readColumn` does once for a whole table.
 - **A text that is no amount** costs JavaScript most, because `parseAmount` throws, and an error with its stack takes
   longer than the reading. `diagnose` gives the reason without one, in a third of the time.
-- **The first call** in JavaScript takes about 45 ms more, to load the core.
+- **The first use** of each kind takes longer, because its patterns are set up then. In Python that is 15 to 35 ms for
+  the first header, row name and sentence. In JavaScript it is 100 to 150 ms for a header and 40 to 70 ms for a row name
+  or a sentence, and loading the core takes about 45 ms.
 - A browser does nothing else while it reads. For 100,000 amounts or more, use a Web Worker.
 
 `benchmarks/languages.py` makes this table; the top of the file says how.

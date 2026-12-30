@@ -290,11 +290,6 @@ fn command_line(arguments: Vec<Text>) -> (String, String, i32) {
     (done.out, done.err, done.code)
 }
 
-#[pyfunction]
-fn exponent_of(name: &str) -> Option<i32> {
-    aw::exponent_of(name)
-}
-
 /// The code in capitals. A ValueError if ISO 4217 does not have it.
 #[pyfunction]
 fn currency_code(code: &Bound<'_, PyAny>) -> PyResult<String> {
@@ -329,7 +324,6 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
         wrap_pyfunction!(tool_output_schema, m)?,
         wrap_pyfunction!(tool_run, m)?,
         wrap_pyfunction!(command_line, m)?,
-        wrap_pyfunction!(exponent_of, m)?,
         wrap_pyfunction!(currency_code, m)?,
     ] {
         m.add_function(function)?;

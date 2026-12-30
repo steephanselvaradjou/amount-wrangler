@@ -18,6 +18,7 @@ dependencies = [
  "fancy-regex",
  "proptest",
  "regex-automata",
+ "regex-syntax",
  "serde",
  "serde_json",
  "smallvec",
