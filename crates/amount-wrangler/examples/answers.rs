@@ -37,6 +37,10 @@ fn reader(q: &Value) -> Result<Reader, Error> {
     })
 }
 
+fn words(notes: &[Note]) -> Vec<&str> {
+    notes.iter().map(|n| n.text.as_str()).collect()
+}
+
 fn amount(a: &Amount) -> Value {
     json!([
         a.low.to_string(),
@@ -48,7 +52,7 @@ fn amount(a: &Amount) -> Value {
         a.approximate,
         a.quantum.as_ref().map(|q| q.to_string()),
         a.confidence,
-        a.notes,
+        words(&a.notes),
     ])
 }
 
@@ -91,7 +95,7 @@ pub fn answer(q: &Value) -> Result<Value, Error> {
     Ok(match q["ask"].as_str().unwrap_or("") {
         "parse" => amount(&reader(q)?.read(text)?),
         "why" => match reader(q)?.read(text) {
-            Ok(a) => json!(["read", a.notes]),
+            Ok(a) => json!(["read", words(&a.notes)]),
             Err(e) => json!(["not read", e.to_string()]),
         },
         "header" => match detect_scale(text)? {
@@ -119,7 +123,9 @@ pub fn answer(q: &Value) -> Result<Value, Error> {
             reader(q)?
                 .check_text(text, &sources, &Tolerance::default())?
                 .iter()
-                .map(|c| json!([places(text, &c.found), c.status.as_str(), c.sources, c.notes]))
+                .map(|c| {
+                    json!([places(text, &c.found), c.status.as_str(), c.sources, words(&c.notes)])
+                })
                 .collect()
         }
         "agree" => {
@@ -127,7 +133,7 @@ pub fn answer(q: &Value) -> Result<Value, Error> {
             let max_error = q["max_error"].as_str().and_then(|m| m.parse().ok());
             let tolerance = Tolerance { max_error, ..Tolerance::default() };
             let a = agrees(&parse_amount(text)?, &source, &tolerance);
-            json!([how(a.how), a.error.map(|e| e.to_string()), a.notes])
+            json!([how(a.how), a.error.map(|e| e.to_string()), words(&a.notes)])
         }
         "add" => {
             let other = parse_amount(q["source"].as_str().unwrap_or(""))?;
@@ -196,7 +202,7 @@ fn column(q: &Value) -> Result<Value, Error> {
     Ok(json!({
         "amounts": found.amounts.iter().map(|a| a.as_ref().map(amount)).collect::<Vec<_>>(),
         "issues": issues.collect::<Vec<_>>(),
-        "notes": found.notes,
+        "notes": words(&found.notes),
         "blank": found.blank,
         "unread": found.unread(),
         "places": found.scale.map(|s| s.places),

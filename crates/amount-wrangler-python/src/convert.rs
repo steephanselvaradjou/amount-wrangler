@@ -66,8 +66,8 @@ pub fn wording(message: String) -> String {
     PYTHONS.iter().fold(message, |message, (core, python)| message.replace(core, python))
 }
 
-pub fn wordings(notes: Vec<String>) -> Vec<String> {
-    notes.into_iter().map(wording).collect()
+pub fn wordings(notes: Vec<aw::Note>) -> Vec<String> {
+    notes.into_iter().map(|note| wording(note.text)).collect()
 }
 
 pub fn setting(message: String) -> PyErr {

@@ -168,7 +168,8 @@ pub fn call(arguments: &Value) -> Result<Value, String> {
     };
     describe(amount, &mut answer);
     if !found.notes.is_empty() {
-        answer.insert("notes".into(), json!(found.notes));
+        answer
+            .insert("notes".into(), json!(found.notes.iter().map(|n| &n.text).collect::<Vec<_>>()));
     }
     Ok(answer.into())
 }

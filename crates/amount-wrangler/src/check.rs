@@ -4,6 +4,7 @@ use crate::agree::{find_agreeing, Agreement, How, Tolerance};
 use crate::decimal::Decimal;
 use crate::error::Error;
 use crate::find::Found;
+use crate::note::{Note, NoteCode};
 use crate::parse::Reader;
 use crate::text::quoted;
 use crate::types::{Amount, Basis};
@@ -40,7 +41,7 @@ pub struct Checked {
     /// The places in `sources` of those that have it, the best one first.
     pub sources: Vec<usize>,
     /// What was assumed, or why it is missing or unclear.
-    pub notes: Vec<String>,
+    pub notes: Vec<Note>,
 }
 
 impl Checked {
@@ -95,9 +96,12 @@ struct Known<'a> {
 impl Known<'_> {
     fn check(&self, found: Found) -> Checked {
         let answer = |found, status, sources, notes| Checked { found, status, sources, notes };
+        let without = |found, status, code, text: String| {
+            answer(found, status, Vec::new(), vec![Note::new(code, text)])
+        };
         let Some(amount) = found.reading.amount.clone() else {
             let reason = found.reading.reason.clone();
-            return answer(found, Support::Unclear, Vec::new(), vec![reason]);
+            return without(found, Support::Unclear, NoteCode::NotRead, reason);
         };
         let mut matches = self.matches(&amount);
         if !found.limit.is_empty() {
@@ -108,7 +112,7 @@ impl Known<'_> {
                     quoted(&found.limit),
                     quoted(&found.text)
                 );
-                return answer(found, Support::Unclear, Vec::new(), vec![note]);
+                return without(found, Support::Unclear, NoteCode::NotTheLimit, note);
             }
         }
         if !matches.is_empty() {
@@ -125,7 +129,7 @@ impl Known<'_> {
             if !self.matches(&amount.clone().with_basis(other)).is_empty() {
                 let (other, own) = (other.as_str(), amount.basis.as_str());
                 let note = format!("a source has this figure as {other}, not {own}");
-                return answer(found, Support::Unclear, Vec::new(), vec![note]);
+                return without(found, Support::Unclear, NoteCode::OtherBasis, note);
             }
         }
         if amount.is_range() {
@@ -134,7 +138,7 @@ impl Known<'_> {
                 self.matches(&end).into_iter().next()
             };
             if let (Some(low), Some(high)) = (one(&amount.low), one(&amount.high)) {
-                let own = "the ends of the range are two sources".to_string();
+                let own = Note::new(NoteCode::TwoSources, "the ends of the range are two sources");
                 let all = found.reading.notes.iter().chain(&low.1.notes).chain(&high.1.notes);
                 let notes = once_each(all.chain([&own]));
                 return answer(found, Support::Assumed, vec![low.0, high.0], notes);
@@ -143,10 +147,11 @@ impl Known<'_> {
             let opposite = amount.negated().map(|a| self.matches(&a)).unwrap_or_default();
             if !opposite.is_empty() {
                 let note = "a source has this figure with the other sign".to_string();
-                return answer(found, Support::Unclear, Vec::new(), vec![note]);
+                return without(found, Support::Unclear, NoteCode::OtherSign, note);
             }
         }
-        answer(found, Support::Missing, Vec::new(), vec!["no source has this figure".into()])
+        let note = "no source has this figure".to_string();
+        without(found, Support::Missing, NoteCode::Missing, note)
     }
 
     /// The sources that `amount` agrees with, the closest first.
@@ -168,8 +173,8 @@ impl Known<'_> {
     }
 }
 
-fn once_each<'a>(notes: impl Iterator<Item = &'a String>) -> Vec<String> {
-    let mut out: Vec<String> = Vec::new();
+fn once_each<'a>(notes: impl Iterator<Item = &'a Note>) -> Vec<Note> {
+    let mut out: Vec<Note> = Vec::new();
     for note in notes {
         if !out.contains(note) {
             out.push(note.clone());

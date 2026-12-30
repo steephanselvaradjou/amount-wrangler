@@ -13,6 +13,7 @@ use crate::decimal::Decimal;
 use crate::error::Error;
 use crate::header::{continental, detect_scale};
 use crate::languages::cell_in_english;
+use crate::note::{Note, NoteCode};
 use crate::numbers::{join_groups, read_number, DecimalMark, Number};
 use crate::patterns::PARSE_NORDIC;
 use crate::rows::{covers, names_money, only_taxes, row_scale, ASSUMED_MONEY};
@@ -88,7 +89,7 @@ pub struct Diagnostic {
     pub reason: String,
     /// For `Unclear`: what it could mean.
     pub readings: Vec<String>,
-    pub notes: Vec<String>,
+    pub notes: Vec<Note>,
 }
 
 impl Diagnostic {
@@ -173,11 +174,11 @@ struct Prepared {
 }
 
 #[derive(Debug, Clone, Default)]
-struct Notes(Vec<(String, f64)>);
+struct Notes(Vec<(Note, f64)>);
 
 impl Notes {
-    fn add(&mut self, text: impl Into<String>, confidence: f64) {
-        let note = (text.into(), confidence);
+    fn add(&mut self, code: NoteCode, text: impl Into<String>, confidence: f64) {
+        let note = (Note::new(code, text), confidence);
         if !self.0.contains(&note) {
             self.0.push(note);
         }
@@ -311,6 +312,7 @@ impl Reader {
         if label.trim_matches(is_space).is_empty() {
             if !scale.exceptions.is_empty() && scale.places > 0 && !only_taxes(&scale.exceptions) {
                 out.notes.add(
+                    NoteCode::ExceptionsNotChecked,
                     format!(
                         "the header leaves out {}: pass the row's name to check that this row is \
                          not one of them",
@@ -322,7 +324,11 @@ impl Reader {
             return scale;
         }
         if let Some(own) = scale_of_row(&scale, label) {
-            out.notes.add(format!("{} states its own scale", quoted(label)), 1.0);
+            out.notes.add(
+                NoteCode::RowScale,
+                format!("{} states its own scale", quoted(label)),
+                1.0,
+            );
             scale = own;
         }
         match covers(&scale, label) {
@@ -337,7 +343,11 @@ impl Reader {
                 scale
             }
             Ok((false, keeps_currency)) => {
-                out.notes.add(format!("{} is left out of the header's scale", quoted(label)), 1.0);
+                out.notes.add(
+                    NoteCode::LeftOut,
+                    format!("{} is left out of the header's scale", quoted(label)),
+                    1.0,
+                );
                 if keeps_currency {
                     Scale { places: 0, ..scale }
                 } else {
@@ -870,7 +880,7 @@ impl Cell<'_> {
     fn cr(&mut self, number: &Number, word: &str, alone: bool) -> Result<i32, Error> {
         match self.reader.cr {
             Some(Cr::Credit) => {
-                self.notes.add("Cr was read as a credit", 1.0);
+                self.notes.add(NoteCode::ReadAsCredit, "Cr was read as a credit", 1.0);
                 return Ok(0);
             }
             Some(Cr::Crore) => return Ok(7),
@@ -886,7 +896,11 @@ impl Cell<'_> {
                     vec![number.value.shift(7).to_string(), format!("{} credit", number.value)],
                 ));
             }
-            self.notes.add(format!("{word} was read as crore, not credit"), LIKELY);
+            self.notes.add(
+                NoteCode::ReadAsCrore,
+                format!("{word} was read as crore, not credit"),
+                LIKELY,
+            );
         }
         Ok(7)
     }
@@ -950,7 +964,11 @@ impl Cell<'_> {
         if let Some(percent) = side.percent {
             let (value, quantum) = self.value(&side, false, false)?;
             if self.is_scaled() {
-                self.notes.add("a percentage is not scaled by the header", 1.0);
+                self.notes.add(
+                    NoteCode::PercentNotScaled,
+                    "a percentage is not scaled by the header",
+                    1.0,
+                );
             }
             let value = value.shift(percent);
             return Ok(Amount::percent(value.clone(), value, quantum.moved(percent)));
@@ -986,7 +1004,7 @@ impl Cell<'_> {
         }
         let Some(scale) = &self.column.scale else { return Ok(0) };
         if !self.column.row_note.is_empty() {
-            self.notes.add(&self.column.row_note, LIKELY);
+            self.notes.add(NoteCode::AssumedMoney, &self.column.row_note, LIKELY);
         }
         Ok(scale.places as i32)
     }
@@ -997,6 +1015,7 @@ impl Cell<'_> {
             let written: Vec<_> = run.iter().map(|t| t.text).collect();
             let written = written.join(" ");
             self.notes.add(
+                NoteCode::OwnScale,
                 format!("the cell's own scale ({written}) was used, not the header's"),
                 LIKELY,
             );
@@ -1023,14 +1042,22 @@ impl Cell<'_> {
         }
         if let (Some(default), true) = (self.reader.currency, options.len() != 1) {
             if options.is_empty() {
-                self.notes.add(format!("no currency written: {default} by default"), LIKELY);
+                self.notes.add(
+                    NoteCode::DefaultCurrency,
+                    format!("no currency written: {default} by default"),
+                    LIKELY,
+                );
                 options = vec![default];
             } else if options.contains(&default) {
                 options = vec![default];
             }
         }
         if options.len() > 1 {
-            self.notes.add(format!("the currency is open: {}", joined(&options, ", ")), 0.5);
+            self.notes.add(
+                NoteCode::OpenCurrency,
+                format!("the currency is open: {}", joined(&options, ", ")),
+                0.5,
+            );
         }
         Ok(one_or_open(options))
     }
@@ -1113,7 +1140,11 @@ impl Cell<'_> {
                         quoted(self.text)
                     )));
                 }
-                self.notes.add("the first number was taken to share the second's scale", LIKELY);
+                self.notes.add(
+                    NoteCode::SharedScale,
+                    "the first number was taken to share the second's scale",
+                    LIKELY,
+                );
             }
             low.scales = high.scales[..1].into();
         } else if first < Decimal::from(1000) || self.is_scaled() {

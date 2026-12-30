@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use crate::decimal::Decimal;
 use crate::error::Error;
 use crate::header::detect_scale;
+use crate::note::{Note, NoteCode};
 use crate::numbers::DecimalMark;
 use crate::parse::{Diagnostic, Reader, Status};
 use crate::rows::{not_money, ASSUMED_MONEY};
@@ -63,7 +64,7 @@ pub struct ColumnReading {
     pub amounts: Vec<Option<Amount>>,
     pub issues: Vec<Issue>,
     /// What holds for the whole column.
-    pub notes: Vec<String>,
+    pub notes: Vec<Note>,
     /// How many cells were empty, or a dash, or "nil".
     pub blank: usize,
     /// The scale the header stated.
@@ -297,8 +298,8 @@ fn summary(
 ) -> ColumnReading {
     let read: Vec<&Diagnostic> = found.iter().flatten().filter(|d| d.amount.is_some()).collect();
     // How many cells have each note, in the order in which they come.
-    let mut order: Vec<&String> = Vec::new();
-    let mut counts: HashMap<&String, usize> = HashMap::new();
+    let mut order: Vec<&Note> = Vec::new();
+    let mut counts: HashMap<&Note, usize> = HashMap::new();
     for reading in &read {
         for (i, note) in reading.notes.iter().enumerate() {
             if !reading.notes[..i].contains(note) {
@@ -309,44 +310,56 @@ fn summary(
             }
         }
     }
-    let is_common = |note: &String| counts.get(note) == Some(&read.len());
+    let is_common = |note: &Note| counts.get(note) == Some(&read.len());
     // A third of the rows can be like this, so they are named once and not listed as issues.
-    let is_guess = |note: &String| note.ends_with(ASSUMED_MONEY);
+    let is_guess = |note: &Note| note.code == NoteCode::AssumedMoney;
 
-    let mut notes: Vec<String> = Vec::new();
+    let mut notes: Vec<Note> = Vec::new();
     if scale.is_none() {
         let source = name.map_or("nothing states".into(), |n| format!("{} states", quoted(n)));
-        notes.push(format!("{source} no scale or currency: numbers are taken as written"));
+        notes.push(Note::new(
+            NoteCode::NoScale,
+            format!("{source} no scale or currency: numbers are taken as written"),
+        ));
     }
-    notes.extend(order.iter().filter(|n| is_common(n) && !is_guess(n)).map(|n| n.to_string()));
+    notes.extend(order.iter().filter(|n| is_common(n) && !is_guess(n)).map(|n| (*n).clone()));
     if printed > 0 {
         let cells = cells_of(printed);
-        notes.push(format!("left empty, not read as 0: a dash, 'nil' or the like in {cells}"));
+        notes.push(Note::new(
+            NoteCode::LeftEmpty,
+            format!("left empty, not read as 0: a dash, 'nil' or the like in {cells}"),
+        ));
     }
     let money = read.iter().filter_map(|d| d.amount.as_ref()).filter(|a| a.kind == Kind::Amount);
     let stated: Vec<bool> = money.map(|a| !a.currencies().is_empty()).collect();
     let unstated = stated.iter().filter(|s| !**s).count();
     if 0 < unstated && unstated < stated.len() {
         let cells = cells_of(unstated);
-        notes.push(format!("no currency stated in {cells}, though the others state one"));
+        notes.push(Note::new(
+            NoteCode::CurrencyMissing,
+            format!("no currency stated in {cells}, though the others state one"),
+        ));
     }
     let guesses: Vec<&str> = order
         .iter()
         .filter(|n| is_guess(n))
-        .map(|n| n[..n.len() - ASSUMED_MONEY.len()].trim())
+        .map(|n| n.text.strip_suffix(ASSUMED_MONEY).unwrap_or("").trim())
         .collect();
     if !guesses.is_empty() {
         let more = guesses.len().saturating_sub(5);
         let more = if more > 0 { format!(" and {more} more") } else { String::new() };
         let named = guesses[..guesses.len().min(5)].join(", ");
-        notes.push(format!("taken to be amounts of money, as the header says: {named}{more}"));
+        notes.push(Note::new(
+            NoteCode::AssumedMoney,
+            format!("taken to be amounts of money, as the header says: {named}{more}"),
+        ));
     }
 
     let mut issues = Vec::new();
     for (row, reading) in found.iter().enumerate() {
         let Some(reading) = reading else { continue };
         let own = reading.notes.iter().filter(|n| !is_common(n) && !is_guess(n));
-        let own: Vec<&str> = own.map(String::as_str).collect();
+        let own: Vec<&str> = own.map(|n| n.text.as_str()).collect();
         let (kind, reason) = match &reading.amount {
             None if reading.status == Status::Unclear => {
                 (IssueKind::Unclear, reading.reason.clone())

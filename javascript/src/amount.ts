@@ -1,0 +1,148 @@
+import { ask } from "./core.ts";
+import { RangeNotSupported } from "./errors.ts";
+
+export type Kind = "amount" | "percent";
+export type Basis = "gross" | "net" | "unspecified";
+
+/** Something that was assumed or left open. */
+export interface Note {
+  /** For programs: it stays as it is, while the words may change. */
+  readonly code: string;
+  readonly text: string;
+}
+
+/** An amount as plain data, as `JSON.stringify` writes it. */
+export interface AmountData {
+  /** Exact decimals, as text: a JavaScript number cannot hold most of them. */
+  readonly low: string;
+  readonly high: string;
+  readonly kind?: Kind;
+  /** ISO code, or null when it was not written or is shared by several countries. */
+  readonly currency?: string | null;
+  /** What a shared mark could be: `$` gives USD, SGD, AUD and others. */
+  readonly currencyOptions?: readonly string[];
+  readonly basis?: Basis;
+  readonly approximate?: boolean;
+  /** Size of the last digit written: 100000 for "5.0 million", 1000000 for "5 million". */
+  readonly quantum?: string | null;
+  /** 1 when everything was written, 0.8 when something was assumed, 0.5 when part is open. */
+  readonly confidence?: number;
+  readonly notes?: readonly Note[];
+  readonly text?: string;
+}
+
+/** Whether what only one of two amounts states, such as the currency, is an error. */
+export interface StrictOption {
+  /** By default it is taken to hold for the other, with a note. */
+  strict?: boolean;
+}
+
+/** What `Amount.of` takes for a number. Text is exact; a `number` counts as JavaScript prints it. */
+export type Numeric = string | number | bigint;
+
+export function numeral(value: Numeric, name: string): string {
+  if (typeof value === "string" || typeof value === "bigint") return String(value).trim();
+  if (typeof value !== "number") throw new TypeError(`${name} must be text, a number or a bigint`);
+  if (!Number.isFinite(value) || (Number.isInteger(value) && !Number.isSafeInteger(value))) {
+    throw new TypeError(`${name} ${value} is not exact as a number: give it as text or a bigint`);
+  }
+  return String(value);
+}
+
+/**
+ * One amount, one percentage, or a range of either. It does not change.
+ *
+ * `low` and `high` are equal unless a range was written.
+ */
+export class Amount implements Required<AmountData> {
+  readonly low!: string;
+  readonly high!: string;
+  readonly kind!: Kind;
+  readonly currency!: string | null;
+  readonly currencyOptions!: readonly string[];
+  readonly basis!: Basis;
+  readonly approximate!: boolean;
+  readonly quantum!: string | null;
+  readonly confidence!: number;
+  readonly notes!: readonly Note[];
+  readonly text!: string;
+  readonly #string!: string;
+
+  /** An amount from plain data, such as `JSON.parse` gives. It is checked. */
+  constructor(data: AmountData) {
+    const { string, ...fields } = isRead(data) ? data : ask<ReadAmount>("amount", "", data);
+    this.#string = string;
+    Object.freeze(Object.assign(this, fields));
+  }
+
+  /** An amount from a number you already have. */
+  static of(
+    value: Numeric, currency: string | null = null, options: { basis?: Basis; kind?: Kind } = {},
+  ): Amount {
+    const number = numeral(value, "value");
+    return new Amount({ low: number, high: number, currency, ...options });
+  }
+
+  get isRange(): boolean {
+    return this.low !== this.high && this.toNumber("low") !== this.toNumber("high");
+  }
+
+  /** The number, exactly. A range has two, so it throws: use `low` and `high`. */
+  get value(): string {
+    if (this.isRange) {
+      throw new RangeNotSupported(`${this} is a range with no single value; use .low and .high`);
+    }
+    return this.low;
+  }
+
+  /** The closest `number`. Most decimals, and whole numbers over 2^53, are not exact in one. */
+  toNumber(end: "low" | "high" | "value" = "value"): number {
+    return Number(this[end]);
+  }
+
+  /** The value counted in a scale: `€1.2bn` to `"million"` is `"1200"`. */
+  to(scale: string): string {
+    return ask("to", scale, { amount: this });
+  }
+
+  /** The sum. It throws if the two do not mean the same thing. */
+  add(other: Amount, options: StrictOption = {}): Amount {
+    return new Amount(ask("add", "", { a: this, b: other, ...options }));
+  }
+
+  /** The difference. It throws if the two do not mean the same thing. */
+  subtract(other: Amount, options: StrictOption = {}): Amount {
+    return new Amount(ask("subtract", "", { a: this, b: other, ...options }));
+  }
+
+  /** -1, 0 or 1, for `sort`. It throws if the two do not mean the same thing. */
+  compare(other: Amount, options: StrictOption = {}): -1 | 0 | 1 {
+    return ask("compare", "", { a: this, b: other, ...options });
+  }
+
+  /**
+   * Whether both mean the same, so that `5.2 Cr` equals `52 million`. How they were written and
+   * how sure the readings are does not count.
+   */
+  equals(other: AmountData): boolean {
+    return ask("equal", "", { a: this, b: other });
+  }
+
+  /** Text that reads as the same amount: `€5.2 million`. */
+  toString(): string {
+    return this.#string;
+  }
+
+  toJSON(): Required<AmountData> {
+    const { ...data } = this as Required<AmountData>;
+    return data;
+  }
+}
+
+interface ReadAmount extends Required<AmountData> {
+  readonly string: string;
+}
+
+function isRead(data: AmountData): data is ReadAmount {
+  return "string" in data;
+}

@@ -10,6 +10,7 @@ use std::cmp::Ordering;
 use crate::decimal::Decimal;
 use crate::error::Error;
 use crate::header::is_slip;
+use crate::note::{Note, NoteCode};
 use crate::parse::{Diagnostic, Reader, Status, CLOSE};
 use crate::pattern::{Groups, Hay};
 use crate::patterns::*;
@@ -756,7 +757,7 @@ impl Search<'_> {
                 vec![amount.low.to_string(), piece.digits.clone()],
             );
         }
-        let mut notes: Vec<String> = Vec::new();
+        let mut notes: Vec<Note> = Vec::new();
         let unscaled = piece.bare || !(piece.scale || piece.percent);
         if !piece.listed.is_empty() {
             reading = self.in_a_list(reading, written, piece, &mut notes);
@@ -770,18 +771,24 @@ impl Search<'_> {
                         reading.amount.as_ref().is_some_and(|a| !a.high.is_zero() && !has_cents(a));
                     let one = || FIND_ONE_AFTER.find(text, piece.end).is_some();
                     if !self.stated.is_empty() && plain && !one() {
-                        notes.push(format!(
+                        notes.push(Note::new(
+                            NoteCode::StatedUnit,
+                            format!(
                             "the text says {}: pass it as the header if that covers this amount",
                             quoted(&self.stated)
+                        ),
                         ));
                     }
                 }
             }
         }
         if !piece.letter.is_empty() && !money && !piece.percent {
-            notes.push(format!(
-                "{} was taken as a scale; no currency says that this is money",
-                quoted(&piece.letter)
+            notes.push(Note::new(
+                NoteCode::LetterAsScale,
+                format!(
+                    "{} was taken as a scale; no currency says that this is money",
+                    quoted(&piece.letter)
+                ),
             ));
         }
         let word = match limit.as_ref().and_then(|l| l.get(1)) {
@@ -791,15 +798,21 @@ impl Search<'_> {
                 .map_or(String::new(), |(start, end)| text[start..end].trim().into()),
         };
         if !word.is_empty() {
-            notes.push(format!("{} makes this a limit, not the amount itself", quoted(&word)));
+            notes.push(Note::new(
+                NoteCode::Limit,
+                format!("{} makes this a limit, not the amount itself", quoted(&word)),
+            ));
         }
         if let Some((start, end)) = FIND_RATE_AFTER.find(text, piece.end) {
             let rate = quoted(&one_spaced(&text[start..end]));
-            notes.push(format!("{rate} after it makes this a rate"));
+            notes.push(Note::new(NoteCode::Rate, format!("{rate} after it makes this a rate")));
         }
         let bracketed = text[..piece.start].ends_with('(') && text[piece.end..].starts_with(')');
         if bracketed && !piece.scale && !piece.percent {
-            notes.push("it is in brackets, which in accounts make an amount negative".into());
+            notes.push(Note::new(
+                NoteCode::InBrackets,
+                "it is in brackets, which in accounts make an amount negative",
+            ));
         }
         reading = self.basis(reading, piece, near, &mut notes);
         Found {
@@ -817,7 +830,7 @@ impl Search<'_> {
         reading: Diagnostic,
         piece: &Piece,
         near: Hay,
-        notes: &mut Vec<String>,
+        notes: &mut Vec<Note>,
     ) -> Diagnostic {
         let Some(amount) = &reading.amount else { return reading };
         let after = FIND_BASIS_AFTER.groups(self.text, piece.end);
@@ -835,7 +848,10 @@ impl Search<'_> {
         }
         if !follows {
             // It may belong to other words, as in "Films gross $5 million".
-            notes.push(format!("{} before it was taken to be about this amount", quoted(said)));
+            notes.push(Note::new(
+                NoteCode::BasisBefore,
+                format!("{} before it was taken to be about this amount", quoted(said)),
+            ));
         }
         let amount = reading.amount.map(|a| a.with_basis(basis));
         Diagnostic { amount, ..reading }
@@ -847,7 +863,7 @@ impl Search<'_> {
         alone: Diagnostic,
         written: &str,
         piece: &Piece,
-        notes: &mut Vec<String>,
+        notes: &mut Vec<Note>,
     ) -> Diagnostic {
         let Some(amount) = alone.amount.as_ref().filter(|a| !a.low.is_zero()) else {
             return alone;
@@ -870,7 +886,10 @@ impl Search<'_> {
                 vec![amount.low.to_string(), own.low.to_string()],
             );
         }
-        notes.push(format!("{listed} was taken from the end of the list it is in"));
+        notes.push(Note::new(
+            NoteCode::ScaleFromList,
+            format!("{listed} was taken from the end of the list it is in"),
+        ));
         approximately(shared, amount.approximate)
     }
 
@@ -880,7 +899,7 @@ impl Search<'_> {
         alone: Diagnostic,
         piece: &Piece,
         unit: &Scale,
-        notes: &mut Vec<String>,
+        notes: &mut Vec<Note>,
     ) -> Diagnostic {
         let Some(amount) = alone.amount.as_ref().filter(|a| !a.high.is_zero()) else {
             return alone;
@@ -906,7 +925,10 @@ impl Search<'_> {
                 vec![amount.low.to_string(), own.low.to_string()],
             )
         };
-        let as_written = format!("it was read as it stands, and not as {}", quoted(&stated));
+        let as_written = Note::new(
+            NoteCode::AsWritten,
+            format!("it was read as it stands, and not as {}", quoted(&stated)),
+        );
         // Currencies with small units, whose amounts run to a thousand times as many.
         let large = [
             "JPY", "KRW", "IDR", "VND", "INR", "PKR", "LKR", "HUF", "CLP", "COP", "NGN", "PHP",
@@ -937,7 +959,10 @@ impl Search<'_> {
         if above(5, 11) || FIND_ONE_BEFORE.find(self.text.part(0, piece.start), from).is_some() {
             return unclear();
         }
-        notes.push(format!("the unit of the text was used: {stated}"));
+        notes.push(Note::new(
+            NoteCode::UnitOfText,
+            format!("the unit of the text was used: {stated}"),
+        ));
         let approximate = amount.approximate;
         approximately(scaled, approximate)
     }
@@ -953,7 +978,7 @@ fn approximately(reading: Diagnostic, approximate: bool) -> Diagnostic {
     Diagnostic { amount, ..reading }
 }
 
-fn with(reading: Diagnostic, written: &str, notes: Vec<String>) -> Diagnostic {
+fn with(reading: Diagnostic, written: &str, notes: Vec<Note>) -> Diagnostic {
     let Some(mut amount) = reading.amount else {
         return Diagnostic { text: written.into(), ..reading };
     };

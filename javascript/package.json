@@ -1,0 +1,51 @@
+{
+  "name": "amount-wrangler",
+  "version": "0.3.0",
+  "description": "Turns messy business amounts ($2.5M, €1.234,56, figures under a header 'in millions') into exact values, and refuses to combine amounts that don't mean the same thing.",
+  "keywords": ["amount", "money", "currency", "parser", "million", "billion", "finance", "accounting", "decimal", "wasm", "typescript"],
+  "license": "MIT",
+  "author": "Steephan Selvaradjou",
+  "homepage": "https://github.com/steephanselvaradjou/amount-wrangler#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/steephanselvaradjou/amount-wrangler.git",
+    "directory": "javascript"
+  },
+  "bugs": "https://github.com/steephanselvaradjou/amount-wrangler/issues",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "engines": { "node": ">=20" },
+  "files": ["dist"],
+  "main": "./dist/node.cjs",
+  "module": "./dist/inline.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "node": {
+        "import": { "types": "./dist/index.d.ts", "default": "./dist/node.js" },
+        "require": { "types": "./dist/index.d.cts", "default": "./dist/node.cjs" }
+      },
+      "import": { "types": "./dist/index.d.ts", "default": "./dist/inline.js" },
+      "require": { "types": "./dist/index.d.cts", "default": "./dist/inline.cjs" }
+    },
+    "./slim": {
+      "import": { "types": "./dist/slim.d.ts", "default": "./dist/slim.js" },
+      "require": { "types": "./dist/slim.d.cts", "default": "./dist/slim.cjs" }
+    },
+    "./amount-wrangler.wasm": "./dist/amount-wrangler.wasm",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "check": "tsc --noEmit",
+    "test": "node --test test/*.test.mjs",
+    "test:package": "node scripts/try-package.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "binaryen": "^134.0.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.6.0"
+  }
+}

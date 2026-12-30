@@ -35,6 +35,10 @@ fn codes<'py>(py: Python<'py>, codes: &[aw::Currency]) -> PyResult<Bound<'py, Py
     PyTuple::new(py, codes.iter().map(|c| c.as_str()))
 }
 
+fn given(note: String) -> aw::Note {
+    aw::Note::new(aw::NoteCode::Other, note)
+}
+
 fn give_one(currency: &Option<aw::Currency>, options: &[aw::Currency]) -> PyResult<()> {
     if currency.is_some() && !options.is_empty() {
         return Err(setting("give a currency or its options, not both".into()));
@@ -54,7 +58,7 @@ pub fn combine(
     let result = if add { a.add(b, strict) } else { a.subtract(b, strict) };
     let result = result.map_err(raise)?;
     for note in a.assumed(b).map_err(raise)? {
-        warn(py, note, level)?;
+        warn(py, note.text, level)?;
     }
     Ok(result)
 }
@@ -114,7 +118,7 @@ impl Amount {
             approximate,
             quantum: quantum.map(|q| decimal(q, "quantum")).transpose()?,
             confidence,
-            notes: notes.unwrap_or_default(),
+            notes: notes.unwrap_or_default().into_iter().map(given).collect(),
             text: text.map(text_of).transpose()?.unwrap_or_default(),
             ..aw::Amount::of(low, currency)
         };
@@ -193,7 +197,7 @@ impl Amount {
     /// What was assumed or left open, in words.
     #[getter]
     fn notes<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyTuple>> {
-        PyTuple::new(py, self.inner.notes.iter().map(|n| wording(n.clone())))
+        PyTuple::new(py, self.inner.notes.iter().map(|n| wording(n.text.clone())))
     }
 
     #[getter]
@@ -261,7 +265,7 @@ impl Amount {
         let other = &amount(other, "compare")?.get().inner;
         let order: Ordering = self.inner.compare(other, is_strict(py)?).map_err(raise)?;
         for note in self.inner.assumed(other).map_err(raise)? {
-            warn(py, note, 1)?;
+            warn(py, note.text, 1)?;
         }
         Ok(op.matches(order).into_pyobject(py)?.to_owned().into_any().unbind())
     }

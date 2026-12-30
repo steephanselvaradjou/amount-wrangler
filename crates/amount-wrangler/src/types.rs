@@ -5,6 +5,7 @@ use std::fmt;
 use crate::decimal::Decimal;
 use crate::error::Error;
 use crate::format::Format;
+use crate::note::{Note, NoteCode};
 use crate::text::quoted;
 use crate::vocab::{exponent_of, Currency};
 
@@ -55,7 +56,7 @@ pub struct Amount {
     /// 1.0 when everything was written, 0.8 when something was assumed, 0.5 when part is open.
     pub confidence: f64,
     /// What was assumed or left open, in words.
-    pub notes: Vec<String>,
+    pub notes: Vec<Note>,
     pub text: String,
 }
 
@@ -178,7 +179,7 @@ impl Amount {
 
     /// What adding or comparing the two takes for granted: "one amount has no currency; it was
     /// taken as USD". Empty if both state the same.
-    pub fn assumed(&self, other: &Amount) -> Result<Vec<String>, Error> {
+    pub fn assumed(&self, other: &Amount) -> Result<Vec<Note>, Error> {
         Ok(self.common(other, "compare", Unstated::Assume)?.2)
     }
 
@@ -231,7 +232,7 @@ impl Amount {
         other: &Amount,
         verb: &str,
         unstated: Unstated,
-    ) -> Result<(Vec<Currency>, Basis, Vec<String>), Error> {
+    ) -> Result<(Vec<Currency>, Basis, Vec<Note>), Error> {
         if self.kind != other.kind {
             return Err(Error::KindMismatch(format!("cannot {verb} a percentage and an amount")));
         }
@@ -261,7 +262,7 @@ impl Amount {
             if strict {
                 return Err(Error::CurrencyMismatch(format!("strict mode: {note}")));
             }
-            notes.push(note);
+            notes.push(Note::new(NoteCode::CurrencyAssumed, note));
         }
 
         let basis = match (self.basis, other.basis) {
@@ -272,7 +273,7 @@ impl Amount {
                 if strict {
                     return Err(Error::BasisMismatch(format!("strict mode: {note}")));
                 }
-                notes.push(note);
+                notes.push(Note::new(NoteCode::BasisAssumed, note));
                 b
             }
             (a, b) => {

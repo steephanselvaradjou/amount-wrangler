@@ -1,0 +1,398 @@
+import { Amount, type AmountData, type Note, numeral, type Numeric, type StrictOption } from "./amount.ts";
+import { ask, version as coreVersion } from "./core.ts";
+import { errorFrom } from "./errors.ts";
+
+export { Amount } from "./amount.ts";
+export type { AmountData, Basis, Kind, Note, Numeric, StrictOption } from "./amount.ts";
+export { AmbiguousAmount, AmountError, MismatchError, NotAnAmount, RangeNotSupported } from "./errors.ts";
+export type { ErrorCode } from "./errors.ts";
+
+/** What a table header says about the numbers under it: `(US$ in millions)`. */
+export interface Scale {
+  /** The power of ten: 6 for million. */
+  readonly places: number;
+  readonly currency?: string | null;
+  readonly currencyOptions?: readonly string[];
+  /** What the header leaves out, as written: `["per share data"]`. */
+  readonly exceptions?: readonly string[];
+  readonly text?: string;
+}
+
+/** What is known about a text beside the text itself. */
+export interface ReadOptions {
+  /** The table header it stands under, as text or from `detectScale`. */
+  scale?: string | Scale | null;
+  /** The row's name, for headers with exceptions such as "except per share data". */
+  label?: string | null;
+  /** Whether the amount is gross or net, when you know it. */
+  basis?: "gross" | "net" | null;
+  /** The currency when none is written, or when the mark (`$`, `¥`, `Rs`) could be it. */
+  defaultCurrency?: string | null;
+  /** Settles `1.234` and `12,50`. */
+  decimalMark?: "." | "," | null;
+  /** Settles a `Cr` that could be crore or credit. */
+  cr?: "crore" | "credit" | null;
+}
+
+export type Status = "ok" | "assumed" | "unclear" | "refused";
+
+/** What was read, or why nothing was. */
+export interface Diagnostic {
+  readonly text: string;
+  /** "assumed" was read, but see the notes. */
+  readonly status: Status;
+  readonly amount: Amount | null;
+  readonly reason: string;
+  /** For "unclear": what it could mean. */
+  readonly readings: readonly string[];
+  readonly notes: readonly Note[];
+}
+
+/** One amount in a text: `text.slice(start, end)` is how it was written. */
+export interface Found {
+  readonly text: string;
+  readonly start: number;
+  readonly end: number;
+  readonly amount: Amount | null;
+  /** What `diagnose` says about it: the amount, or why it has none. */
+  readonly reading: Diagnostic;
+  /** The word that makes it a limit, as in "over 5 million", or "". */
+  readonly limit: string;
+}
+
+type Raw<T> = Omit<T, "amount" | "reading"> & { amount: AmountData | null };
+
+function given(options: object | undefined): object | undefined {
+  if (!options) return undefined;
+  const said = Object.entries(options).filter(([, value]) => value !== undefined && value !== null);
+  return said.length ? Object.fromEntries(said) : undefined;
+}
+
+function text(value: unknown, name: string): string {
+  if (typeof value === "string") return value;
+  throw new TypeError(`${name} reads text, not ${value === null ? "null" : typeof value}`);
+}
+
+function amountOf(amount: Amount | AmountData | string): Amount {
+  if (typeof amount === "string") return parseAmount(amount);
+  return amount instanceof Amount ? amount : new Amount(amount);
+}
+
+/**
+ * Read one amount, exactly.
+ *
+ * Throws `AmbiguousAmount` when the text has two readings, `NotAnAmount` when it has none, and
+ * `MismatchError` when it contradicts its header.
+ *
+ * ```ts
+ * parseAmount("US$2.5bn").value                                   // "2500000000"
+ * parseAmount("391,035", { scale: "(US$ in millions)" }).value    // "391035000000"
+ * ```
+ */
+export function parseAmount(amount: string, options?: ReadOptions): Amount {
+  return new Amount(ask("parse", text(amount, "parseAmount"), given(options)));
+}
+
+/** `parseAmount`, explaining itself instead of throwing on the text. */
+export function diagnose(amount: string, options?: ReadOptions): Diagnostic {
+  return diagnostic(ask("diagnose", text(amount, "diagnose"), given(options)));
+}
+
+function diagnostic(raw: Raw<Diagnostic>): Diagnostic {
+  return { ...raw, amount: raw.amount && new Amount(raw.amount) };
+}
+
+/**
+ * The scale and currency that a header states, or null if it states neither.
+ *
+ * Throws `AmbiguousAmount` if it states two that disagree, or one that may not be a scale.
+ */
+export function detectScale(header: string): Required<Scale> | null {
+  return ask("scale", text(header, "detectScale"));
+}
+
+export interface FindOptions extends Omit<ReadOptions, "label"> {
+  /** Plain numbers too, the numbers of dates among them. */
+  plainNumbers?: boolean;
+}
+
+/**
+ * Every amount in a text, in order: its place, and what it says or why that is unclear.
+ *
+ * An amount is a number with a currency, a scale or a percent sign. `scale` is the unit of a text
+ * that states it once, as in "(dollars in millions)", and then writes `$510`.
+ */
+export function findAmounts(longText: string, options?: FindOptions): Found[] {
+  return ask<RawFound[]>("find", text(longText, "findAmounts"), given(options)).map(found);
+}
+
+type RawFound = Omit<Found, "amount" | "reading"> & { reading: Raw<Diagnostic> };
+
+function found(raw: RawFound): Found {
+  const reading = diagnostic(raw.reading);
+  return { ...raw, reading, amount: reading.amount };
+}
+
+/** One figure of a text, and whether a source has it. */
+export interface Checked {
+  readonly found: Found;
+  /** "missing": no source has it. "unclear": it cannot be read, or its source says it otherwise. */
+  readonly status: "ok" | "assumed" | "missing" | "unclear";
+  /** Whether a source has it: "ok" or "assumed". */
+  readonly supported: boolean;
+  /** The places in `sources` of those that have it, the best one first. */
+  readonly sources: readonly number[];
+  readonly notes: readonly Note[];
+}
+
+export interface AgreeOptions extends StrictOption {
+  /** How far off rounding may be, as a share: `"0.05"` is 5%. */
+  maxError?: Numeric;
+}
+
+export interface CheckOptions extends Omit<ReadOptions, "label" | "basis">, AgreeOptions {}
+
+/**
+ * Every amount and percentage in a text, and whether one of the sources has it.
+ *
+ * For a text that somebody, or a language model, wrote from data: a figure that no source has was
+ * made up, worked out, or copied wrongly.
+ */
+export function checkText(
+  longText: string, sources: Iterable<Amount | AmountData | Found | string>, options: CheckOptions = {},
+): Checked[] {
+  if (typeof sources === "string") throw new TypeError("sources is a list of amounts, not a text");
+  const { strict, maxError, ...settings } = options;
+  const places: number[] = [];
+  const known: Amount[] = [];
+  let place = 0;
+  for (const source of sources) {
+    const amount = typeof source === "string"
+      ? parseAmount(source, { defaultCurrency: options.defaultCurrency ?? null })
+      : "reading" in source ? source.amount : amountOf(source);
+    if (amount) {
+      places.push(place);
+      known.push(amount);
+    }
+    place += 1;
+  }
+  const asked = { sources: known, settings: given(settings) ?? null, strict, maxError: limit(maxError) };
+  type RawChecked = Omit<Checked, "found" | "supported"> & { found: RawFound };
+  return ask<RawChecked[]>("check", text(longText, "checkText"), asked).map((raw) => ({
+    ...raw,
+    found: found(raw.found),
+    supported: raw.status === "ok" || raw.status === "assumed",
+    sources: raw.sources.map((i) => places[i] as number),
+  }));
+}
+
+function limit(maxError: Numeric | undefined): string | undefined {
+  return maxError === undefined ? undefined : numeral(maxError, "maxError");
+}
+
+/** The answer of `agrees`. */
+export interface Agreement {
+  readonly agrees: boolean;
+  /** How they agree, or what differs. */
+  readonly how:
+    | "exact" | "rounded" | "more digits" | "value" | "currency" | "basis" | "kind" | "range"
+    | "too coarse";
+  /** How far the written amount is from the source, as a share of the source, or null. */
+  readonly error: string | null;
+  readonly notes: readonly Note[];
+}
+
+/**
+ * Whether `written` is `source`, or `source` rounded to the digits that were written.
+ *
+ * It works one way: a written amount with more digits than its source does not agree.
+ */
+export function agrees(
+  written: Amount | AmountData | string, source: Amount | AmountData | string, options: AgreeOptions = {},
+): Agreement {
+  return agreements(written, [source], options)[0] as Agreement;
+}
+
+/** The place in `sources` of each one that `written` agrees with, and how it does. */
+export function findAgreeing(
+  written: Amount | AmountData | string, sources: Iterable<Amount | AmountData | string>, options: AgreeOptions = {},
+): { index: number; agreement: Agreement }[] {
+  return agreements(written, [...sources], options)
+    .map((agreement, index) => ({ index, agreement }))
+    .filter((one) => one.agreement.agrees);
+}
+
+function agreements(
+  written: Amount | AmountData | string, sources: (Amount | AmountData | string)[], options: AgreeOptions,
+): Agreement[] {
+  const { strict, maxError } = options;
+  const asked = { written: amountOf(written), sources: sources.map(amountOf), strict, maxError: limit(maxError) };
+  return ask("agrees", "", asked);
+}
+
+/** The sum, refusing amounts that do not mean the same thing. */
+export function total(amounts: Iterable<Amount | AmountData>, options: StrictOption = {}): Amount {
+  return new Amount(ask("total", "", { amounts: [...amounts], ...options }));
+}
+
+export type Style = "indian" | "international";
+export type Unit =
+  | "one" | "K" | "thousand" | "L" | "lakh" | "M" | "mn" | "million" | "Cr" | "crore" | "B" | "bn"
+  | "billion" | "T" | "trillion";
+
+export interface FormatOptions {
+  /** Without it, only rupees are written the Indian way. */
+  style?: Style;
+  /** How many decimals to show. If that changes the value, the result starts with `~`. */
+  digits?: number;
+  /** The scale to write it in, whatever its size: for a column. */
+  unit?: Unit;
+  /** Another mark for the currency, such as `"$"` for US dollars, or false for none. */
+  symbol?: string | false;
+  /** False to leave the unit out, for a column whose header states it. */
+  unitName?: boolean;
+  /** False to leave `~` out. */
+  roundedMark?: boolean;
+  /** Write an amount below a tenth of `unit` in a smaller one. */
+  stepDown?: boolean;
+}
+
+/** `€52 million`, or in the form that the options say. An amount is never written as zero. */
+export function formatAmount(amount: Amount | AmountData, options: FormatOptions = {}): string {
+  const { digits, symbol } = options;
+  if (digits !== undefined && !(Number.isInteger(digits) && digits >= 0 && digits <= 1000)) {
+    throw new TypeError(`digits must be a whole number from 0, not ${digits}`);
+  }
+  if (symbol === "") throw new TypeError("symbol must be a mark, or false for none");
+  return ask("format", "", { ...options, amount });
+}
+
+/** `(US$ M)`: the header of a column whose cells leave out the currency and the unit. */
+export function formatHeader(unit: Unit = "one", currency?: string | null, options: { symbol?: string } = {}): string {
+  return ask("header", unit, { currency, ...options });
+}
+
+export interface UnitOptions {
+  style?: Style;
+  /** "middle" fits the unit to the middle value, for a column with one row that is far larger. */
+  by?: "largest" | "middle";
+  /** "full" for "million" instead of "M". */
+  names?: "short" | "full";
+}
+
+/** One unit for a whole column, to pass to `formatAmount`. Null, undefined and NaN are skipped. */
+export function chooseUnit(
+  values: Iterable<Amount | Numeric | null | undefined>, options: UnitOptions = {},
+): Unit {
+  const sizes: string[] = [];
+  let rupees = true;
+  for (const value of values) {
+    if (value === null || value === undefined || Number.isNaN(value)) continue;
+    if (value instanceof Amount) {
+      if (value.kind === "percent") {
+        throw errorFrom({ code: "kind_mismatch", message: "a percentage has no unit such as million" });
+      }
+      rupees &&= value.currency === "INR";
+      const larger = Math.abs(value.toNumber("low")) > Math.abs(value.toNumber("high"));
+      sizes.push(larger ? value.low : value.high);
+    } else {
+      rupees = false;
+      sizes.push(typeof value === "number" ? String(value) : numeral(value, "value"));
+    }
+  }
+  if (!sizes.length) return "one";
+  return ask("unit", "", { style: rupees ? "indian" : "international", ...given(options), values: sizes });
+}
+
+/** A cell to look at: see `ColumnReading`. */
+export interface Issue {
+  /** Its place in the column, from 0. */
+  readonly row: number;
+  /** "unclear" and "refused" were not read, "range" is not one value, "assumed" was read. */
+  readonly status: "unclear" | "refused" | "range" | "assumed";
+  readonly reason: string;
+}
+
+/** What `readColumn` found. */
+export interface ColumnReading {
+  /** One for each cell, null where nothing was read. */
+  readonly amounts: readonly (Amount | null)[];
+  readonly issues: readonly Issue[];
+  /** What holds for the whole column. */
+  readonly notes: readonly Note[];
+  /** How many cells were empty, or a dash, or "nil". Those are not zero. */
+  readonly blank: number;
+  /** How many cells hold something that was not read. */
+  readonly unread: number;
+  readonly scale: Required<Scale> | null;
+  /**
+   * One number for each cell, as text, and null where there is no single value. It throws
+   * `MismatchError` if the cells do not all mean the same kind of thing.
+   */
+  values(): (string | null)[];
+  /** The currency of `values()`, or null if no cell and no header states exactly one. */
+  currency(): string | null;
+}
+
+export interface ColumnOptions extends Omit<ReadOptions, "label"> {
+  /** The column's own name. It is the header if `scale` is not given. */
+  name?: string | null;
+  /** The names of the rows, as many as there are cells, or one for all. */
+  labels?: string | readonly (string | null | undefined)[];
+}
+
+/** Read every cell of a table's column. Numbers count as JavaScript prints them. */
+export function readColumn(
+  cells: Iterable<string | number | bigint | null | undefined>, options: ColumnOptions = {},
+): ColumnReading {
+  const { name, labels, ...settings } = options;
+  const all = [...cells].map((cell) => {
+    if (cell === null || cell === undefined || Number.isNaN(cell)) return null;
+    return typeof cell === "string" ? cell : [String(cell)];
+  });
+  const rows = typeof labels === "string" ? all.map(() => labels) : (labels ?? []);
+  if (rows.length && rows.length !== all.length) {
+    throw new TypeError(`${rows.length} labels for ${all.length} cells`);
+  }
+  type RawColumn = Omit<ColumnReading, "amounts" | "values" | "currency"> & {
+    amounts: (AmountData | null)[];
+    currencies: string[] | { code: string; message: string };
+  };
+  const asked = { cells: all, labels: rows, name, settings: given(settings) ?? null };
+  const { currencies, amounts: raw, ...rest } = ask<RawColumn>("column", "", asked);
+  const amounts = raw.map((amount) => amount && new Amount(amount));
+  const shared = (): string[] => {
+    if (Array.isArray(currencies)) return currencies;
+    throw errorFrom(currencies);
+  };
+  return {
+    ...rest,
+    amounts,
+    values() {
+      shared();
+      return amounts.map((amount) => (amount && !amount.isRange ? amount.low : null));
+    },
+    currency() {
+      const [only, other] = shared();
+      return only !== undefined && other === undefined ? only : null;
+    },
+  };
+}
+
+/** The tool `parse_amount` for AI agents: its definition, and the schema of its answers. */
+export function toolDefinition(): {
+  definition: { name: string; description: string; input_schema: Record<string, unknown> };
+  output: Record<string, unknown>;
+} {
+  return ask("tool definition");
+}
+
+/** Run the tool. A `TypeError` says how to fix a call that was malformed. */
+export function callTool(args: Record<string, unknown>): Record<string, unknown> {
+  return ask("tool", "", args);
+}
+
+/** The version of the package. */
+export function version(): string {
+  return coreVersion();
+}

@@ -1,6 +1,7 @@
 //! Whether an amount that was written down is the amount it was taken from, perhaps rounded.
 
 use crate::decimal::Decimal;
+use crate::note::{Note, NoteCode};
 use crate::types::{names, narrow, same_set, taken_as, Amount, Basis, Unstated};
 
 /// Rounding that moves a figure by more than this many percent of it gets a note.
@@ -29,7 +30,7 @@ pub struct Agreement {
     /// How far the written amount is from the source, as a share of the source: 0.25 is 25% off.
     /// None if they cannot be compared, or if the source is zero and the written amount is not.
     pub error: Option<Decimal>,
-    pub notes: Vec<String>,
+    pub notes: Vec<Note>,
 }
 
 impl Agreement {
@@ -82,18 +83,21 @@ pub fn agrees(written: &Amount, source: &Amount, tolerance: &Tolerance) -> Agree
         if strict {
             return differs(How::Currency);
         }
-        notes.push(if !first.is_empty() && !second.is_empty() {
-            taken_as(first, second, &shared)
-        } else {
-            let missing = if second.is_empty() { "source" } else { "written amount" };
-            format!("the {missing} has no currency; it was taken as {}", names(&shared))
-        });
+        notes.push(Note::new(
+            NoteCode::CurrencyAssumed,
+            if !first.is_empty() && !second.is_empty() {
+                taken_as(first, second, &shared)
+            } else {
+                let missing = if second.is_empty() { "source" } else { "written amount" };
+                format!("the {missing} has no currency; it was taken as {}", names(&shared))
+            },
+        ));
     }
     if written.basis != source.basis {
         if strict || ![written.basis, source.basis].contains(&Basis::Unspecified) {
             return differs(How::Basis);
         }
-        notes.push("only one of the two says gross or net".into());
+        notes.push(Note::new(NoteCode::BasisAssumed, "only one of the two says gross or net"));
     }
 
     let (mut how, mut error) = end(&written.low, &source.low, written, source);
@@ -110,7 +114,10 @@ pub fn agrees(written: &Amount, source: &Amount, tolerance: &Tolerance) -> Agree
         match &tolerance.max_error {
             Some(limit) if off > limit => how = How::TooCoarse,
             None if off.shift(2) > Decimal::from(COARSE) => {
-                notes.push(format!("rounding moved it by {}%", whole(&off.shift(2))));
+                notes.push(Note::new(
+                    NoteCode::Rounding,
+                    format!("rounding moved it by {}%", whole(&off.shift(2))),
+                ));
             }
             _ => {}
         }

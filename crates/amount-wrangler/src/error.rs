@@ -26,6 +26,21 @@ pub enum Error {
 }
 
 impl Error {
+    /// What kind of error it is, for programs. The codes stay as they are, while the words may
+    /// change.
+    pub fn code(&self) -> &'static str {
+        match self {
+            Error::NotAnAmount(_) => "not_an_amount",
+            Error::Ambiguous { .. } => "ambiguous",
+            Error::CurrencyMismatch(_) => "currency_mismatch",
+            Error::BasisMismatch(_) => "basis_mismatch",
+            Error::KindMismatch(_) => "kind_mismatch",
+            Error::RangeNotSupported(_) => "range_not_supported",
+            Error::TooFarApart => "too_far_apart",
+            Error::Setting(_) => "setting",
+        }
+    }
+
     pub(crate) fn ambiguous(reason: impl Into<String>) -> Error {
         Error::Ambiguous { reason: reason.into(), readings: Vec::new() }
     }
