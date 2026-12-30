@@ -1,6 +1,6 @@
 # How amounts are read
 
-What the library promises, in any language. The rules are in the Rust core, `crates/amount-wrangler`, and
+What the library promises, in any language. The rules are in the Rust core, `crates/amount-wrangler-core`, and
 Python, JavaScript and Rust give the same answers. A test reads every table with the columns "Written", "With"
 and "Answer" in this file and asks the library, so they are true of the version beside them.
 
@@ -188,7 +188,7 @@ number as it is written: 1.005 becomes 1.01. A `~` marks what rounding changed. 
 zero keeps two digits: 4,000 euros in millions is `€0.004 M`.
 
 Rupees are written in lakh and crore, everything else in thousands, millions, billions and trillions, unless you choose.
-[`cases/format.json`](../cases/format.json) and [`cases/choose_unit.json`](../cases/choose_unit.json) are examples as data.
+[`tests/fixtures/format.json`](../tests/fixtures/format.json) and [`tests/fixtures/choose_unit.json`](../tests/fixtures/choose_unit.json) are examples as data.
 
 ## Letters and spaces
 

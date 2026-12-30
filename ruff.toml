@@ -7,7 +7,7 @@ src = ["python"]
 select = ["E", "F", "W", "I", "UP", "B", "SIM"]
 
 [lint.per-file-ignores]
-"benchmark/build_corpus.py" = ["E501"]
+"benchmarks/build_corpus.py" = ["E501"]
 
 [lint.isort]
 combine-as-imports = true

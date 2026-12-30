@@ -2,13 +2,16 @@
  * Pack the package as npm would publish it, install that file into projects of their own, and use
  * it there in every way that is promised: Node.js with import and require, strict TypeScript, Vite,
  * webpack, and a browser (Chrome or Edge, found by itself or named in CHROME).
+ *
+ *     node scripts/try-package.mjs              # packs it first
+ *     node scripts/try-package.mjs packed.tgz   # tries this file
  */
 
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
-import { dirname, extname, join } from "node:path";
+import { basename, dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -38,7 +41,13 @@ function check(name, run) {
 }
 
 try {
-  const [{ filename, files, size }] = JSON.parse(npm(["pack", "--json", "--pack-destination", `"${place}"`.replaceAll('"', windows ? '"' : "")], here));
+  let given = here;
+  if (process.argv[2]) {
+    given = `./${basename(process.argv[2])}`;
+    copyFileSync(resolve(process.argv[2]), join(place, given));
+  }
+  // Packing a file that is packed already gives the same file, and the list of what is in it.
+  const [{ filename, files, size }] = JSON.parse(npm(["pack", given === here ? "." : given, "--json", ...(given === here ? ["--pack-destination", windows ? `"${place}"` : place] : ["--dry-run"])], given === here ? here : place));
   console.log(`${filename}: ${(size / 1024).toFixed(0)} KB, ${files.length} files`);
   const names = files.map((f) => f.path);
   for (const needed of ["README.md", "LICENSE", "dist/amount-wrangler.wasm", "dist/index.d.cts", "dist/slim.d.cts"]) {

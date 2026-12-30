@@ -1,6 +1,6 @@
 """Write corpus.jsonl, filings.jsonl and review.jsonl from the cases below.
 
-    python benchmark/build_corpus.py
+    python benchmarks/build_corpus.py
 
 Every answer is typed in by hand; nothing here imports the library. A line is
 

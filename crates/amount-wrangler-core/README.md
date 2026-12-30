@@ -106,7 +106,7 @@ slices of a `str` do. Where Python warns that something unstated was assumed, th
 
 3,000 mixed amounts take about 10 ms, and the amounts in 3,000 sentences about 0.2 s. The patterns are set up once in each
 process, at the first use of each, which takes up to a quarter of a second in all. The
-[benchmark](https://github.com/steephanselvaradjou/amount-wrangler/tree/main/benchmark#speed) compares this with the
+[benchmark](https://github.com/steephanselvaradjou/amount-wrangler/tree/main/benchmarks#speed) compares this with the
 Python and JavaScript packages.
 
 ## Licence

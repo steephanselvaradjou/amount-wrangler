@@ -1,4 +1,4 @@
-// Times one of the jobs that benchmark/languages.py makes up.
+// Times one of the jobs that benchmarks/languages.py makes up.
 import { readFileSync } from "node:fs";
 import { argv } from "node:process";
 

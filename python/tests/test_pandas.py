@@ -47,7 +47,7 @@ def test_the_readme_prints_what_it_says(capsys):
 
 
 def test_a_column_reads_as_its_cells_do():
-    path = Path(__file__).parents[2] / "benchmark" / "corpus.jsonl"
+    path = Path(__file__).parents[2] / "benchmarks" / "corpus.jsonl"
     cases = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
     texts = [c["text"] for c in cases]
     result = read_column(pd.Series(texts))

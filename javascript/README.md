@@ -58,6 +58,9 @@ findAmounts(text).map((found) => found.text);       // ["12.4%", "US$4.2 billion
 checkText(text, ["US$4,213,870,000", "11.4%"]).map((c) => c.status);    // ["missing", "ok"]
 ```
 
+The folder [examples](https://github.com/steephanselvaradjou/amount-wrangler/tree/main/javascript/examples) has more,
+such as a page without a bundler.
+
 ## Loading
 
 There is nothing to set up. The core is a WebAssembly file of about 400 KB compressed. In Node.js it is
@@ -79,7 +82,7 @@ A page with a content security policy has to allow `'wasm-unsafe-eval'`, whichev
 
 One amount takes about 0.06 ms, and the first call about 25 ms more. A browser does nothing else while it
 reads, so use a Web Worker for 100,000 amounts or more. The
-[benchmark](https://github.com/steephanselvaradjou/amount-wrangler/tree/main/benchmark#speed) has more figures.
+[benchmark](https://github.com/steephanselvaradjou/amount-wrangler/tree/main/benchmarks#speed) has more figures.
 
 ## Errors and notes
 

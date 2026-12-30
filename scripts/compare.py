@@ -6,9 +6,9 @@
     python scripts/compare.py check questions.jsonl python         # the installed Python package
     cargo build --release --features cli --example answers
     python scripts/compare.py check questions.jsonl target/release/examples/answers   # the core
-    python scripts/compare.py check questions.jsonl javascript/test/answers.mjs   # the npm package
+    python scripts/compare.py check questions.jsonl javascript/tests/answers.mjs   # the npm package
 
-    python scripts/compare.py ask old/src cases/answers.jsonl 42   # every 42nd, for the tests
+    python scripts/compare.py ask old/src tests/fixtures/answers.jsonl 42  # every 42nd, for tests
 
 The texts are those of the benchmark and the tests, and made-up ones. Of the messages only the notes
 and what a column or the tool says are compared: a reason may name a setting, which each language
@@ -82,7 +82,7 @@ VALUES = [
 
 def inputs() -> tuple[list[dict], list[str]]:
     cases, seen = [], {}
-    for path in sorted((ROOT / "benchmark").glob("*.jsonl")):
+    for path in sorted((ROOT / "benchmarks").glob("*.jsonl")):
         for line in path.read_text(encoding="utf-8").splitlines():
             case = json.loads(line)
             cases.append(case)

@@ -1,4 +1,4 @@
-// The answers that every language is held to: see cases/README.md.
+// The answers that every language is held to: see tests/fixtures/README.md.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -7,7 +7,7 @@ import * as aw from "amount-wrangler";
 
 import { answer, attempt } from "./answers.mjs";
 
-const lines = (name) => readFileSync(new URL(`../../cases/${name}`, import.meta.url), "utf8");
+const lines = (name) => readFileSync(new URL(`../../tests/fixtures/${name}`, import.meta.url), "utf8");
 
 test("gives the answers that all languages share", () => {
   let count = 0;

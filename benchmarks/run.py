@@ -1,9 +1,9 @@
 """Score amount readers against a case file.
 
-    python benchmark/run.py                              # every reader that is installed
-    python benchmark/run.py --file heldout.jsonl
-    python benchmark/run.py --misses amount-wrangler
-    python benchmark/run.py --no-south-asian             # leave out lakh, crore and rupees
+    python benchmarks/run.py                              # every reader that is installed
+    python benchmarks/run.py --file heldout.jsonl
+    python benchmarks/run.py --misses amount-wrangler
+    python benchmarks/run.py --no-south-asian             # leave out lakh, crore and rupees
 
 Three outcomes: ``right``; ``no answer``, where the reader gave none and there was one; and
 ``wrong``, an answer that is not the right one, which includes any answer to a text that has

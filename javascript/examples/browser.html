@@ -1,0 +1,17 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>amount-wrangler in a page</title>
+<!-- No bundler: after `npm run build`, serve the folder `javascript` and open examples/browser.html. -->
+<label>An amount: <input id="text" value="US$2.5bn"></label>
+<output id="answer"></output>
+<script type="module">
+  import { diagnose } from "../dist/inline.js";
+
+  const text = document.querySelector("#text");
+  const show = () => {
+    const { amount, reason } = diagnose(text.value);
+    document.querySelector("#answer").textContent = amount ? `${amount.low} ${amount.currency ?? ""}` : reason;
+  };
+  text.addEventListener("input", show);
+  show();
+</script>

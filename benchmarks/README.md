@@ -55,9 +55,9 @@ milhares de reais)`, `(en miles de €)` and `tys. zł`. Two answers in `corpus.
 `Revenue grew ₹5 crore`, has no answer now. Two others changed after 0.1.0: a plain number under a
 header that states no scale or currency (`Revenue`) now has no answer. It used to be taken as written.
 
-    python benchmark/run.py                     # amount-wrangler, and any other reader installed
-    python benchmark/run.py --file heldout.jsonl
-    python benchmark/speed.py                   # time per cell
+    python benchmarks/run.py                     # amount-wrangler, and any other reader installed
+    python benchmarks/run.py --file heldout.jsonl
+    python benchmarks/speed.py                   # time per cell
 
 ## Speed
 
@@ -89,7 +89,7 @@ Node.js 22. The laptop was busy, so compare the columns with each other and not 
 - **The first call** in JavaScript takes about 25 ms more, to load the core.
 - A browser does nothing else while it reads. For 100,000 amounts or more, use a Web Worker.
 
-`benchmark/languages.py` makes this table; the top of the file says how.
+`benchmarks/languages.py` makes this table; the top of the file says how.
 
 ## What the answers mean
 

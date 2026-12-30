@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 
 #[test]
 fn gives_the_answers_of_the_python_library() {
-    let lines = include_str!("../../../cases/answers.jsonl").lines();
+    let lines = include_str!("../../../tests/fixtures/answers.jsonl").lines();
     let mut count = 0;
     for line in lines {
         let mut question: Value = serde_json::from_str(line).unwrap();
@@ -32,7 +32,7 @@ fn cases(text: &str) -> Vec<Value> {
 
 #[test]
 fn writes_the_shared_cases() {
-    for case in cases(include_str!("../../../cases/format.json")) {
+    for case in cases(include_str!("../../../tests/fixtures/format.json")) {
         let currency = case["currency"].as_str().map(|code| Currency::new(code).unwrap());
         let value: Decimal = case["value"].as_str().unwrap().parse().unwrap();
         let mut amount = Amount::of(value, currency);
@@ -46,7 +46,7 @@ fn writes_the_shared_cases() {
 
 #[test]
 fn chooses_the_shared_units() {
-    for case in cases(include_str!("../../../cases/choose_unit.json")) {
+    for case in cases(include_str!("../../../tests/fixtures/choose_unit.json")) {
         let currency = case["currency"].as_str().map(|code| Currency::new(code).unwrap());
         let values = case["values"].as_array().unwrap().iter().filter_map(Value::as_str);
         let amounts: Vec<Amount> =

@@ -18,7 +18,9 @@ No answer changes.
 - Notes and errors have a `code` for programs, the same in every language, while their words may change. In
   Python a note is still text: `note.code` is new, and so is the class `Note`.
 - [How amounts are read](docs/behaviour-specification.md) says what the library promises. Its examples are tests.
-- The Python package is in the folder `python`. To install it from GitHub, add the folder:
+- There are finished packages for Alpine Linux, and for Linux and Windows on ARM.
+- In the repository, the Python package is in the folder `python`, `benchmark` is now `benchmarks`, and `cases` is
+  `tests/fixtures`. To install from GitHub, add the folder:
   `pip install "git+https://github.com/steephanselvaradjou/amount-wrangler#subdirectory=python"`.
 
 ## 0.4.0 — 2026-12-30

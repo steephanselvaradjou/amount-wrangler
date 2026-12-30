@@ -59,7 +59,7 @@ exclude = ["**/__pycache__/**"]
 [tool.pytest.ini_options]
 testpaths = ["tests", "../README.md"]
 addopts = "-q --doctest-glob=README.md"
-pythonpath = ["../benchmark"]
+pythonpath = ["../benchmarks"]
 doctest_encoding = "utf-8"
 
 [tool.mypy]

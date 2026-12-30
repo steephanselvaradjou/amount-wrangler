@@ -2,7 +2,7 @@
 
     pip install --target old amount-wrangler==0.4.0
     cargo build --release --features amount-wrangler/tool --example speed
-    python benchmark/languages.py old target/release/examples/speed
+    python benchmarks/languages.py old target/release/examples/speed
 
 It times the installed Python package and the built npm package in `javascript`. The four take
 turns, each time in a new process, and the best of all turns counts, since other programs slow
@@ -57,7 +57,7 @@ def inputs() -> dict:
     cells = [f"{r.randrange(1000, 9_999_999):,}" for _ in range(N)]
     names = [f"Revenue from segment {i}" for i in range(60)]
     texts, headers = [], []
-    for path in sorted((ROOT / "benchmark").glob("*.jsonl")):
+    for path in sorted((ROOT / "benchmarks").glob("*.jsonl")):
         for line in path.read_text(encoding="utf-8").splitlines():
             case = json.loads(line)
             headers.append(case.get("header") or "")

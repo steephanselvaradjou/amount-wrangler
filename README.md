@@ -40,7 +40,7 @@ has every rule with examples.
 **Check it yourself.** On 150 cases written by an author who had seen neither the parser nor its other
 tests, the first run got all 150 right. Then 80 awkward cases from published reports found 13
 mistakes, and a review of the code found more, such as a scale lost after "excluding tax". Those are
-fixed, and every one is now a test. The [benchmark](https://github.com/steephanselvaradjou/amount-wrangler/tree/main/benchmark) lists every case, and
+fixed, and every one is now a test. The [benchmark](https://github.com/steephanselvaradjou/amount-wrangler/tree/main/benchmarks) lists every case, and
 [How well it works](https://github.com/steephanselvaradjou/amount-wrangler#how-well-it-works) says what this does not show.
 
 It still does not read Chinese and Japanese scales (`5億`), the scale words of Eastern Europe outside
@@ -114,7 +114,7 @@ cut to zero keeps two digits: 4,000 dollars is `US$0.004 M`, never `US$0.00 M`.
 
 `symbol="$"` changes the mark, `symbol=False` and `unit_name=False` leave a bare number for a column whose
 header says the rest, and `step_down=True` writes very small amounts in a smaller unit. The
-[shared cases](https://github.com/steephanselvaradjou/amount-wrangler/tree/main/cases) are plain JSON, for code in another language that has to write the
+[shared cases](https://github.com/steephanselvaradjou/amount-wrangler/tree/main/tests/fixtures) are plain JSON, for code in another language that has to write the
 same text.
 
 ## Amounts inside a text
@@ -370,7 +370,7 @@ without MCP, `amount_wrangler.tool.definition()` is the schema and `tool.call(ar
 | quantulum3 0.12.0 | 113 | 52 | 5 | 56 |
 | price-parser 0.5.1 | 113 | 14 | 1 | 98 |
 
-The [benchmark](https://github.com/steephanselvaradjou/amount-wrangler/tree/main/benchmark) has
+The [benchmark](https://github.com/steephanselvaradjou/amount-wrangler/tree/main/benchmarks) has
 the cases, the rules behind the answers, and the script. "Wrong" is an answer that is not the
 right one, given without saying so. The other two libraries were not made for refusing. They
 are scored on the value alone, and only on cases without a table header.

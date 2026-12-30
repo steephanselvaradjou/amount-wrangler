@@ -31,7 +31,7 @@ export const attempt = (run) => {
 /** The places are counted in characters there, and as JavaScript does here. */
 const places = (text, f) => [f.start, f.end].map((at) => [...text.slice(0, at)].length);
 
-/** The answer to one question of scripts/compare.py, as `cases/answers.jsonl` has it. */
+/** The answer to one question of scripts/compare.py, as `tests/fixtures/answers.jsonl` has it. */
 export function answer(q) {
   const options = {
     scale: q.scale, label: q.label, defaultCurrency: q.default_currency, decimalMark: q.decimal_mark,

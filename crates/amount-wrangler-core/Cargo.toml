@@ -10,8 +10,6 @@ license.workspace = true
 repository.workspace = true
 # The tests read the cases that all languages share, which are not in the package.
 exclude = ["/tests", "/examples"]
-# Until the first release.
-publish = false
 
 [features]
 # The amounts as JSON, and the definition of a tool for AI agents.

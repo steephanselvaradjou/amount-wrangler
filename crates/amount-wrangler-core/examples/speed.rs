@@ -1,4 +1,4 @@
-//! Times one of the jobs that benchmark/languages.py makes up. Without a job, it reads one amount.
+//! Times one of the jobs that benchmarks/languages.py makes up. Without a job, it reads one amount.
 
 use std::collections::HashMap;
 use std::hint::black_box;

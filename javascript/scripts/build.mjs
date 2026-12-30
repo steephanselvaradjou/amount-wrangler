@@ -34,10 +34,11 @@ run(process.execPath, [
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist);
 copyFileSync(small, join(dist, "amount-wrangler.wasm"));
-for (const name of ["node", "inline", "slim"]) {
+const entries = { node: "runtime/loader.node", inline: "runtime/loader.browser", slim: "slim" };
+for (const [name, source] of Object.entries(entries)) {
   for (const format of ["esm", "cjs"]) {
     await build({
-      entryPoints: [join(here, `src/${name}.ts`)],
+      entryPoints: [join(here, `src/${source}.ts`)],
       outfile: join(dist, `${name}.${format === "esm" ? "js" : "cjs"}`),
       bundle: true,
       format,
@@ -63,7 +64,7 @@ for (const name of ["index", "slim", "amount", "errors"]) {
   const types = readFileSync(join(dist, `${name}.d.ts`), "utf8");
   writeFileSync(join(dist, `${name}.d.cts`), types.replaceAll(/(from "\.\/\w+)\.(?:ts|js)"/g, '$1.cjs"'));
 }
-for (const name of ["core", "node", "inline", "wasm"]) rmSync(join(dist, `${name}.d.ts`), { force: true });
+for (const name of ["core.d.ts", "wasm.d.ts", "runtime"]) rmSync(join(dist, name), { recursive: true, force: true });
 
 for (const name of ["amount-wrangler.wasm", "inline.js", "slim.js"]) {
   const bytes = readFileSync(join(dist, name));

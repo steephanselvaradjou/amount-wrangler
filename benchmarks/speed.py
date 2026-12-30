@@ -1,6 +1,6 @@
 """Time per cell, best of three runs.
 
-    python benchmark/speed.py
+    python benchmarks/speed.py
 
 Compare two versions on the same computer, one straight after the other: the numbers depend on
 the machine and on what else it is doing.

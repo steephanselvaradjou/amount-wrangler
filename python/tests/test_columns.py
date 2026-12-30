@@ -20,7 +20,7 @@ from amount_wrangler import (
     strict_mode,
 )
 
-CASES = Path(__file__).parents[2] / "cases"
+CASES = Path(__file__).parents[2] / "tests/fixtures"
 FORMAT = json.loads((CASES / "format.json").read_text(encoding="utf-8"))
 UNITS = json.loads((CASES / "choose_unit.json").read_text(encoding="utf-8"))
 SOURCE = "₹134.31 Cr"

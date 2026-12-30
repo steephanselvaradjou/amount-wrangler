@@ -12,11 +12,11 @@
     "directory": "javascript"
   },
   "bugs": "https://github.com/steephanselvaradjou/amount-wrangler/issues",
-  "private": true,
   "type": "module",
   "sideEffects": false,
-  "engines": { "node": ">=20" },
+  "engines": { "node": ">=22" },
   "files": ["dist"],
+  "publishConfig": { "access": "public" },
   "main": "./dist/node.cjs",
   "module": "./dist/inline.js",
   "types": "./dist/index.d.ts",
@@ -39,7 +39,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "check": "tsc --noEmit",
-    "test": "node --test test/*.test.mjs",
+    "test": "node --test tests/*.test.mjs",
     "test:package": "node scripts/try-package.mjs"
   },
   "devDependencies": {
