@@ -24,6 +24,7 @@ python!(decimal_class, "decimal", "Decimal");
 python!(kind_class, "amount_wrangler._types", "Kind");
 python!(basis_class, "amount_wrangler._types", "Basis");
 python!(strict_variable, "amount_wrangler._types", "STRICT");
+python!(note_class, "amount_wrangler._types", "Note");
 python!(warning_class, "amount_wrangler._types", "UnspecifiedWarning");
 
 /// Text that Python gave. Half a surrogate pair, which Rust's text cannot hold, is one "�".
@@ -66,8 +67,30 @@ pub fn wording(message: String) -> String {
     PYTHONS.iter().fold(message, |message, (core, python)| message.replace(core, python))
 }
 
-pub fn wordings(notes: Vec<aw::Note>) -> Vec<String> {
-    notes.into_iter().map(|note| wording(note.text)).collect()
+/// A note as Python has it: text with a code.
+pub struct Note(aw::Note);
+
+impl<'py> IntoPyObject<'py> for Note {
+    type Target = PyAny;
+    type Output = Bound<'py, PyAny>;
+    type Error = PyErr;
+
+    fn into_pyobject(self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+        note_class(py)?.call1((wording(self.0.text), self.0.code.as_str()))
+    }
+}
+
+pub fn notes(notes: Vec<aw::Note>) -> Vec<Note> {
+    notes.into_iter().map(Note).collect()
+}
+
+/// A note that Python gave, which may be plain text.
+pub fn given_note(note: &Bound<'_, PyAny>) -> PyResult<aw::Note> {
+    let code = match note.getattr_opt("code")? {
+        Some(code) => aw::NoteCode::new(&text_of(&code)?),
+        None => None,
+    };
+    Ok(aw::Note::new(code.unwrap_or(aw::NoteCode::Other), text_of(note)?))
 }
 
 pub fn setting(message: String) -> PyErr {
@@ -77,6 +100,7 @@ pub fn setting(message: String) -> PyErr {
 /// The core's error as the exception that Python has for it.
 pub fn raise(error: aw::Error) -> PyErr {
     let message = wording(error.to_string());
+    let code = error.code();
     let (name, readings) = match error {
         aw::Error::NotAnAmount(_) => ("NotAnAmount", None),
         aw::Error::Ambiguous { readings, .. } => ("AmbiguousAmount", Some(readings)),
@@ -87,7 +111,16 @@ pub fn raise(error: aw::Error) -> PyErr {
         aw::Error::TooFarApart => ("AmountError", None),
         _ => return setting(message),
     };
-    Python::attach(|py| own_error(py, name, message, readings).unwrap_or_else(|e| e))
+    Python::attach(|py| {
+        let error = own_error(py, name, message, readings).unwrap_or_else(|e| e);
+        // The other classes have a code of their own.
+        if name == "AmountError" {
+            if let Err(e) = error.value(py).setattr("code", code) {
+                return e;
+            }
+        }
+        error
+    })
 }
 
 pub fn own_error(

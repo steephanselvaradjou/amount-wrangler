@@ -1,7 +1,7 @@
 """The errors, the small types, and what the functions return.
 
-``Amount`` and ``Scale`` are classes of the Rust core, which looks up the errors, ``Kind``,
-``Basis`` and ``STRICT`` here by their names.
+``Amount`` and ``Scale`` are classes of the Rust core, which looks up the errors, ``Note``,
+``Kind``, ``Basis`` and ``STRICT`` here by their names.
 """
 
 from __future__ import annotations
@@ -33,11 +33,30 @@ class Basis(str, Enum):  # noqa: UP042
     UNSPECIFIED = "unspecified"
 
 
+class Note(str):
+    """What was assumed or left open, in words. It is text, with a ``code`` for programs: the codes
+    stay as they are, while the words may change."""
+
+    __slots__ = ("code",)
+    code: str
+
+    def __new__(cls, text: str, code: str = "other") -> Note:
+        note = super().__new__(cls, text)
+        note.code = code
+        return note
+
+    def __reduce__(self) -> tuple[type[Note], tuple[str, str]]:
+        return type(self), (str(self), self.code)
+
+
 # ---- errors --------------------------------------------------------------------------------
 
 
 class AmountError(ValueError):
-    """Every error this library raises on purpose."""
+    """Every error this library raises on purpose. ``code`` says which one it is, by the name that
+    the Rust and JavaScript packages have for it too."""
+
+    code: str = ""
 
 
 class ParseError(AmountError):
@@ -47,9 +66,13 @@ class ParseError(AmountError):
 class NotAnAmount(ParseError):
     """The text is not one amount."""
 
+    code = "not_an_amount"
+
 
 class AmbiguousAmount(ParseError):
     """The text has more than one sensible reading. ``readings`` says what they are."""
+
+    code = "ambiguous"
 
     def __init__(self, message: str, readings: tuple[str, ...] = ()) -> None:
         super().__init__(message)
@@ -61,19 +84,21 @@ class MismatchError(AmountError):
 
 
 class CurrencyMismatch(MismatchError):
-    pass
+    code = "currency_mismatch"
 
 
 class BasisMismatch(MismatchError):
-    pass
+    code = "basis_mismatch"
 
 
 class TypeMismatch(MismatchError, TypeError):
-    pass
+    code = "kind_mismatch"
 
 
 class RangeNotSupported(AmountError):
     """A range has no single value, so it cannot be added or ordered."""
+
+    code = "range_not_supported"
 
 
 class UnspecifiedWarning(UserWarning):
@@ -110,7 +135,7 @@ class Diagnostic:
     reason: str = ""
     #: For "unclear": what it could mean.
     readings: tuple[str, ...] = ()
-    notes: tuple[str, ...] = ()
+    notes: tuple[Note, ...] = ()
 
     def __str__(self) -> str:
         lines = [f"{self.text!r}: {self.status}"]
@@ -152,7 +177,7 @@ class Agreement:
     #: How far the written amount is from the source, as a share of the source: 0.25 is 25% off.
     #: None if they cannot be compared, or if the source is zero and the written amount is not.
     error: Decimal | None = None
-    notes: tuple[str, ...] = ()
+    notes: tuple[Note, ...] = ()
 
     def __bool__(self) -> bool:
         return self.agrees
@@ -170,7 +195,7 @@ class Checked:
     #: The places in ``sources`` of those that have it, the best one first.
     sources: tuple[int, ...] = ()
     #: What was assumed, or why it is missing or unclear.
-    notes: tuple[str, ...] = ()
+    notes: tuple[Note, ...] = ()
 
     @property
     def supported(self) -> bool:
@@ -192,7 +217,7 @@ class _AmountFields:
     approximate: bool = False
     quantum: Decimal | None = field(default=None, compare=False)
     confidence: float = field(default=1.0, compare=False)
-    notes: tuple[str, ...] = field(default=(), compare=False)
+    notes: tuple[Note, ...] = field(default=(), compare=False)
     text: str = field(default="", compare=False)
 
 

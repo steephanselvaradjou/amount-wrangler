@@ -75,12 +75,20 @@ await init(address);
 
 A page with a content security policy has to allow `'wasm-unsafe-eval'`, whichever way it is loaded.
 
+## Speed
+
+One amount takes about 0.06 ms, and the first call about 25 ms more. A browser does nothing else while it
+reads, so use a Web Worker for 100,000 amounts or more. The
+[benchmark](https://github.com/steephanselvaradjou/amount-wrangler/tree/main/benchmark#speed) has more figures.
+
 ## Errors and notes
 
 What cannot be read throws an `AmountError`: `NotAnAmount`, `AmbiguousAmount` with its `readings`,
 `MismatchError` or `RangeNotSupported`. Each has a `code` that stays as it is, while the message may
 change. `diagnose` gives the reason instead of throwing. What was read with an assumption has `notes`,
 with codes too, and a `confidence` below 1.
+[How amounts are read](https://github.com/steephanselvaradjou/amount-wrangler/blob/main/docs/behaviour-specification.md)
+lists every code.
 
 ## More
 

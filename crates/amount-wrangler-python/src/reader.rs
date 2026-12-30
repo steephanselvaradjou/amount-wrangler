@@ -11,16 +11,16 @@ use pyo3::prelude::*;
 use pyo3::types::{PyString, PyTuple};
 
 use crate::amount::{Amount, Scale};
-use crate::convert::{basis, currency, setting, text_of, wording, wordings};
+use crate::convert::{basis, currency, notes, setting, text_of, wording, Note};
 
 /// The status, the amount, the reason, the readings and the notes.
 #[derive(IntoPyObject)]
-pub struct Reading(&'static str, Option<Amount>, String, Vec<String>, Vec<String>);
+pub struct Reading(&'static str, Option<Amount>, String, Vec<String>, Vec<Note>);
 
 impl From<aw::Diagnostic> for Reading {
     fn from(d: aw::Diagnostic) -> Reading {
         let amount = d.amount.map(Amount::from);
-        Reading(d.status.as_str(), amount, wording(d.reason), d.readings, wordings(d.notes))
+        Reading(d.status.as_str(), amount, wording(d.reason), d.readings, notes(d.notes))
     }
 }
 

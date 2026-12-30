@@ -132,3 +132,10 @@ test("every way to load it gives the same", async () => {
   const package_ = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
   assert.equal(version(), package_.version);
 });
+
+test("takes half a surrogate pair in any place", () => {
+  assert.equal(parseAmount("5", { scale: "US$ million", label: "Sales \ud83d" }).value, "5000000");
+  // Written out with a backslash it is plain text, and stays.
+  assert.throws(() => parseAmount("5", { scale: "\\ud83d" }), (e) => e.message.includes("\\ud83d"));
+  assert.equal(readColumn(["\ud83d", "5"], { name: "\ud83d" }).unread, 1);
+});

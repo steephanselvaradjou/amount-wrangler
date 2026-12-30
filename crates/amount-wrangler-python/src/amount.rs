@@ -10,8 +10,8 @@ use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyInt, PyTuple, PyType};
 
 use crate::convert::{
-    basis, basis_class, currencies, currency, decimal, is_strict, kind_class, own_error, raise,
-    setting, text_of, to_python, value_of, warn, wording,
+    self, basis, basis_class, currencies, currency, decimal, given_note, is_strict, kind_class,
+    own_error, raise, setting, text_of, to_python, value_of, warn,
 };
 
 /// One amount, one percentage, or a range of either.
@@ -33,10 +33,6 @@ impl From<aw::Amount> for Amount {
 
 fn codes<'py>(py: Python<'py>, codes: &[aw::Currency]) -> PyResult<Bound<'py, PyTuple>> {
     PyTuple::new(py, codes.iter().map(|c| c.as_str()))
-}
-
-fn given(note: String) -> aw::Note {
-    aw::Note::new(aw::NoteCode::Other, note)
 }
 
 fn give_one(currency: &Option<aw::Currency>, options: &[aw::Currency]) -> PyResult<()> {
@@ -91,7 +87,7 @@ impl Amount {
         approximate: bool,
         quantum: Option<&Bound<'_, PyAny>>,
         confidence: f64,
-        notes: Option<Vec<String>>,
+        notes: Option<Vec<Bound<'_, PyAny>>>,
         text: Option<&Bound<'_, PyAny>>,
     ) -> PyResult<Amount> {
         let py = low.py();
@@ -118,7 +114,7 @@ impl Amount {
             approximate,
             quantum: quantum.map(|q| decimal(q, "quantum")).transpose()?,
             confidence,
-            notes: notes.unwrap_or_default().into_iter().map(given).collect(),
+            notes: notes.unwrap_or_default().iter().map(given_note).collect::<PyResult<_>>()?,
             text: text.map(text_of).transpose()?.unwrap_or_default(),
             ..aw::Amount::of(low, currency)
         };
@@ -194,10 +190,10 @@ impl Amount {
         self.inner.confidence
     }
 
-    /// What was assumed or left open, in words.
+    /// What was assumed or left open, in words. Each is a :class:`Note`, text with a ``code``.
     #[getter]
     fn notes<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyTuple>> {
-        PyTuple::new(py, self.inner.notes.iter().map(|n| wording(n.text.clone())))
+        PyTuple::new(py, convert::notes(self.inner.notes.clone()))
     }
 
     #[getter]
@@ -301,7 +297,7 @@ impl Amount {
     }
 }
 
-/// The names of the fields, which `src/amount_wrangler/_types.py` puts on both classes.
+/// The names of the fields, which `python/amount_wrangler/_types.py` puts on both classes.
 fn fields<'py>(of: &Bound<'py, PyAny>) -> PyResult<Vec<Bound<'py, PyAny>>> {
     of.getattr("__match_args__")?.try_iter()?.collect()
 }

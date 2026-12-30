@@ -6,6 +6,7 @@
     python scripts/compare.py check questions.jsonl python         # the installed Python package
     cargo build --release --features cli --example answers
     python scripts/compare.py check questions.jsonl target/release/examples/answers   # the core
+    python scripts/compare.py check questions.jsonl javascript/test/answers.mjs   # the npm package
 
     python scripts/compare.py ask old/src cases/answers.jsonl 42   # every 42nd, for the tests
 
@@ -86,7 +87,7 @@ def inputs() -> tuple[list[dict], list[str]]:
             case = json.loads(line)
             cases.append(case)
             seen.update(dict.fromkeys(case[k] for k in ("text", "header", "label") if k in case))
-    for path in sorted((ROOT / "tests").glob("test_*.py")):
+    for path in sorted((ROOT / "python/tests").glob("test_*.py")):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if (
                 isinstance(node, ast.Constant)
@@ -556,12 +557,17 @@ def ask(_source: str, name: str, step: str = "1", *kinds: str) -> int:
 
 def check(name: str, program: str) -> int:
     given = Path(name).read_bytes()
+    if program.endswith(".mjs"):
+        # The npm package has no command line.
+        given = b"".join(q for q in given.splitlines(True) if json.loads(q)["ask"] != "cli")
     if program == "python":
         warnings.simplefilter("ignore")
         questions = [json.loads(line) for line in given.decode().splitlines()]
         answers = [words(python(q)) for q in questions]
     else:
-        run = subprocess.run([str(Path(program).resolve())], input=given, capture_output=True)
+        command = ["node"] if program.endswith(".mjs") else []
+        command.append(str(Path(program).resolve()))
+        run = subprocess.run(command, input=given, capture_output=True)
         if run.returncode:
             print(run.stderr.decode(errors="replace")[-2000:])
             return 2

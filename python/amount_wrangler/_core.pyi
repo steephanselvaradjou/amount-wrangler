@@ -4,11 +4,11 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any, Self
 
-from ._types import Basis, Kind
+from ._types import Basis, Kind, Note
 
 __version__: str
 
-Reading = tuple[str, Amount | None, str, list[str], list[str]]
+Reading = tuple[str, Amount | None, str, list[str], list[Note]]
 Found = tuple[str, int, int, Reading, str]
 Settings = tuple[Any, ...] | None
 
@@ -23,7 +23,7 @@ class Amount:
     approximate: bool = ...
     quantum: Decimal | None = field(default=None, compare=False)
     confidence: float = field(default=1.0, compare=False)
-    notes: tuple[str, ...] = field(default=(), compare=False)
+    notes: tuple[Note, ...] = field(default=(), compare=False)
     text: str = field(default="", compare=False)
 
     @classmethod
@@ -68,10 +68,10 @@ def detect_scale(text: str) -> Scale | None: ...
 def find(text: str, settings: Settings, plain: bool) -> list[Found]: ...
 def check(
     text: str, sources: list[Amount], settings: Settings, max_error: Decimal | None
-) -> list[tuple[Found, str, list[int], list[str]]]: ...
+) -> list[tuple[Found, str, list[int], list[Note]]]: ...
 def agree(
     written: Amount, source: Amount, max_error: Decimal | None
-) -> tuple[bool, str, Decimal | None, tuple[str, ...]]: ...
+) -> tuple[bool, str, Decimal | None, tuple[Note, ...]]: ...
 def write(
     amount: Amount, style: str | None, digits: int | None, unit: str | None, symbol: str | None,
     unit_name: bool, rounded_mark: bool, step_down: bool,
@@ -82,7 +82,7 @@ def read_column(
     name: str | None, cells: list[str | tuple[str] | None], labels: list[str | None],
     settings: Settings,
 ) -> tuple[
-    list[Amount | None], list[tuple[int, str, str]], list[str], int, Scale | None
+    list[Amount | None], list[tuple[int, str, str]], list[Note], int, Scale | None
 ]: ...
 def one_meaning(amounts: list[Amount], names: list[str]) -> list[str]: ...
 def total(amounts: list[Amount], stacklevel: int) -> Amount: ...

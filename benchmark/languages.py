@@ -1,23 +1,22 @@
-"""Time the Python library and this one on the same inputs.
+"""Time the three languages, and the last version written in Python, on the same inputs.
 
-    cargo build --release --example speed
-    python benchmark/rust_speed.py . target/release/examples/speed
+    pip install --target old amount-wrangler==0.4.0
+    cargo build --release --features amount-wrangler/tool --example speed
+    python benchmark/languages.py old target/release/examples/speed
 
-`.` is this repository. The two take turns, each time in a new process, and the best of all
-turns counts, since other programs slow down one or the other.
+It times the installed Python package and the built npm package in `javascript`. The four take
+turns, each time in a new process, and the best of all turns counts, since other programs slow
+down one or the other.
 
-First: the first run in a process, with everything that is set up or remembered on the way.
-New: texts not seen before. Python remembers what it has read, so before each of these runs its
-memories are emptied; what it has compiled stays. Rust remembers nothing, and is always "new".
-Seen: Python once more on the very same texts.
+Each time is for texts that were not seen before. The Python and JavaScript packages remember the
+rows they have read, so where every row differs they get new names each time; the memories of 0.4.0
+are emptied.
 """
 
 import contextlib
-import functools
 import gc
 import json
 import random
-import re
 import subprocess
 import sys
 import tempfile
@@ -25,17 +24,19 @@ import time
 import warnings
 from pathlib import Path
 
-ROOT = Path(sys.argv[1]).resolve()
-sys.path.insert(0, str(ROOT / "src"))
-print = functools.partial(print, flush=True)  # noqa: A001
+ROOT = Path(__file__).resolve().parent.parent
 N = 3000
+ROUNDS = 2
+SECONDS = 0.3
 
 
 def inputs() -> dict:
     r = random.Random(2)
     u = r.uniform
+
     def whole():
         return r.randrange(1000, 99_999_999)
+
     forms = [
         lambda: f"${u(1, 999):.1f}M",
         lambda: f"\u20ac{u(1, 999):.2f}bn",
@@ -49,8 +50,10 @@ def inputs() -> dict:
         lambda: f"\u20ac1.{r.randrange(100, 999)},{r.randrange(10, 99)}",
         lambda: f"\u20b9{u(1, 99):.2f} crore",
     ]
+
     def mixed():
         return r.choice(forms)()
+
     cells = [f"{r.randrange(1000, 9_999_999):,}" for _ in range(N)]
     names = [f"Revenue from segment {i}" for i in range(60)]
     texts, headers = [], []
@@ -162,73 +165,62 @@ def timed(run) -> float:
     return time.perf_counter() - start
 
 
+def renamed(job, turn: int):
+    """The job with new names for its rows, if they all differ."""
+    if job[0] != "cells" or len({label for _, label in job[2]}) < N / 2:
+        return job
+    return [*job[:2], [[cell, f"{label} {chr(97 + turn % 26)}{turn}"] for cell, label in job[2]]]
+
+
 def one_in_python(path: str, name: str) -> None:
-    """In a process of its own: the first run, the best after forgetting, and the best without."""
+    """In a process of its own: the first run, and the best one."""
     warnings.simplefilter("ignore")
     job = json.loads(Path(path).read_text(encoding="utf-8"))[name]
-    run = python_job(job)
-    forget()
-    re.purge()
-    first = timed(run)
-    again, enough = first, time.perf_counter() + 0.6
+    first = best = timed(python_job(job))
+    turn, enough = 0, time.perf_counter() + SECONDS
     while time.perf_counter() < enough:
+        turn += 1
+        run = python_job(renamed(job, turn))
         forget()
-        again = min(again, timed(run))
-    same = min(timed(run) for _ in range(3))
-    print(json.dumps([first, again, same]))
+        best = min(best, timed(run))
+    print(json.dumps([first, best]))
 
 
-ROUNDS = 4
-
-
-def main() -> None:
+def main(old: str, rust: str) -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     jobs = inputs()
+    source = str(Path(old).resolve())
+    programs = {
+        "Python 0.4.0": [sys.executable, __file__, "--one", source],
+        "Python": [sys.executable, __file__, "--one", ""],
+        "JavaScript": ["node", str(ROOT / "javascript/scripts/speed.mjs")],
+        "Rust": [str(Path(rust).resolve())],
+    }
+
+    def last(command) -> list[float]:
+        run = subprocess.run(command, capture_output=True, text=True, check=True)
+        return json.loads(run.stdout.splitlines()[-1])
+
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / "inputs.json"
         path.write_text(json.dumps(jobs), encoding="utf-8")
-        program = str(Path(sys.argv[2]).resolve())
-        def last(command):
-            return json.loads(
-                    subprocess.run(command, capture_output=True, text=True, check=True).stdout.splitlines()[  # noqa: E501
-                        -1
-                    ]
-                )
-        def empty(command):
-            return min(
-                    timed(lambda: subprocess.run(command, check=True)) for _ in range(6)
-                )
-        print(
-            "| milliseconds | calls | Python, first | new | seen | Rust, first | new "
-            "| Rust is faster |\n|---|--:|--:|--:|--:|--:|--:|--:|"
-        )
+        print(f"| milliseconds | calls | {' | '.join(programs)} |")
+        print("|---|--:|" + "--:|" * len(programs))
         for name, job in jobs.items():
             turns = [
-                (
-                    last([sys.executable, __file__, str(ROOT), str(path), name]),
-                    last([program, str(path), name]),
-                )
+                [last([*command, str(path), name]) for command in programs.values()]
                 for _ in range(ROUNDS)
             ]
-            first, new, seen = map(min, zip(*(t[0] for t in turns), strict=False))
-            rust_first, rust = map(min, zip(*(t[1] for t in turns), strict=False))
+            times = [min(turn[i][1] for turn in turns) for i in range(len(programs))]
             calls = len(job[1] if job[0] == "check" else job[-1])
-            times = " | ".join(f"{t * 1e3:.1f}" for t in (first, new, seen, rust_first, rust))
-            print(f"| {name} | {calls:,} | {times} | {new / rust:.0f}x |")
-        python = empty(
-            [
-                sys.executable,
-                "-c",
-                f"import sys; sys.path.insert(0, {str(ROOT / 'src')!r})\n"
-                "import amount_wrangler; amount_wrangler.parse_amount('$5M')",
-            ]
-        )
-        bare = empty([sys.executable, "-c", "pass"])
-        print(
-            f"\nA new process that reads one amount: Python {python * 1e3:.0f} ms "
-            f"({bare * 1e3:.0f} of them Python itself), Rust {empty([program]) * 1e3:.0f} ms"
-        )
+            cells = " | ".join(f"{t * 1e3:.1f}" for t in times)
+            print(f"| {name} | {calls:,} | {cells} |", flush=True)
 
 
 if __name__ == "__main__":
-    one_in_python(*sys.argv[2:]) if len(sys.argv) == 4 else main()
+    if sys.argv[1] == "--one":
+        if sys.argv[2]:
+            sys.path.insert(0, sys.argv[2])
+        one_in_python(*sys.argv[3:])
+    else:
+        main(*sys.argv[1:])

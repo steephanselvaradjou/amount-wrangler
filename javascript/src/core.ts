@@ -27,9 +27,16 @@ function needed(): void {
   start(load());
 }
 
+/** As JSON. Half a surrogate pair, which Rust's text cannot hold, is one "\ufffd", as in the text itself. */
+function json(given: object): string {
+  const text = JSON.stringify(given);
+  if (!text.includes("\\ud")) return text;
+  return text.replace(/\\(?:\\|ud[89a-f][\da-f]{2})/g, (found) => (found === "\\\\" ? found : "\ufffd"));
+}
+
 export function ask<T>(question: string, text = "", given?: object): T {
   needed();
-  const answer = JSON.parse(wasm.ask(question, text, given ? JSON.stringify(given) : ""));
+  const answer = JSON.parse(wasm.ask(question, text, given ? json(given) : ""));
   if (answer !== null && typeof answer === "object" && "error" in answer && answer.error?.code) {
     throw errorFrom(answer.error);
   }

@@ -34,6 +34,8 @@ can I add it to that?"**
 In a report, `391,035` can mean 391 billion dollars, because the scale is in the table header. So the
 header is part of the reading, and so are the currency and whether the amount is gross or net. If a
 text has two sensible readings, you get a reason and what it could mean, not a guess.
+[How amounts are read](https://github.com/steephanselvaradjou/amount-wrangler/blob/main/docs/behaviour-specification.md)
+has every rule with examples.
 
 **Check it yourself.** On 150 cases written by an author who had seen neither the parser nor its other
 tests, the first run got all 150 right. Then 80 awkward cases from published reports found 13
@@ -333,6 +335,15 @@ The command line and the MCP tool take the same settings.
 | 1.0 | everything was written |
 | 0.8 | something was assumed; see `notes` |
 | 0.5 | the currency is open |
+
+A note is text with a `code` for programs, and an error has one too. The codes stay as they are, while the
+words may change:
+
+```python
+>>> parse_amount("$5 million").notes[0].code
+'open_currency'
+
+```
 
 ## Command line and AI agents
 

@@ -14,7 +14,7 @@ use pyo3::types::PyTuple;
 use serde_json::Value;
 
 use crate::amount::{Amount, Scale};
-use crate::convert::{decimal, is_strict, raise, setting, text_of, wording, wordings, Text};
+use crate::convert::{decimal, is_strict, notes, raise, setting, text_of, wording, Note, Text};
 use crate::reader::{Reading, Settings};
 
 /// What a figure in a text is: its place, its reading and the word that makes it a limit.
@@ -80,7 +80,7 @@ fn tolerance(py: Python<'_>, max_error: Option<Bound<'_, PyAny>>) -> PyResult<aw
 }
 
 /// The figure, whether a source has it, which ones, and the notes.
-type Checked = (Found, &'static str, Vec<usize>, Vec<String>);
+type Checked = (Found, &'static str, Vec<usize>, Vec<Note>);
 
 #[pyfunction]
 fn check(
@@ -94,9 +94,8 @@ fn check(
     let sources: Vec<&aw::Amount> = sources.iter().map(|s| &s.inner).collect();
     let all = settings.reader()?.check_text(&text.0, sources, &tolerance).map_err(raise)?;
     let mut place = in_characters(&text.0);
-    let answer = |c: aw::Checked| {
-        (found(c.found, &mut place), c.status.as_str(), c.sources, wordings(c.notes))
-    };
+    let answer =
+        |c: aw::Checked| (found(c.found, &mut place), c.status.as_str(), c.sources, notes(c.notes));
     Ok(all.into_iter().map(answer).collect())
 }
 
@@ -123,7 +122,7 @@ fn agree<'py>(
         aw::How::TooCoarse => "too coarse",
     };
     let error = answer.error.as_ref().map(|e| convert::to_python(py, e)).transpose()?;
-    Ok((answer.agrees(), how, error, PyTuple::new(py, wordings(answer.notes))?))
+    Ok((answer.agrees(), how, error, PyTuple::new(py, notes(answer.notes))?))
 }
 
 fn style_of(style: Option<&str>) -> PyResult<Option<aw::Style>> {
@@ -194,7 +193,7 @@ fn format_header(unit: &str, currency: Option<&str>, symbol: Option<&str>) -> Py
 
 /// The amounts, the issues (row, status, reason), the notes, how many are blank, and the scale.
 type Column =
-    (Vec<Option<Amount>>, Vec<(usize, &'static str, String)>, Vec<String>, usize, Option<Scale>);
+    (Vec<Option<Amount>>, Vec<(usize, &'static str, String)>, Vec<Note>, usize, Option<Scale>);
 
 /// A cell is None, text, or a tuple of one text, which is a number.
 #[derive(FromPyObject)]
@@ -224,7 +223,7 @@ fn read_column(
     Ok((
         column.amounts.into_iter().map(|a| a.map(Amount::from)).collect(),
         column.issues.into_iter().map(|i| (i.row, i.kind.as_str(), wording(i.reason))).collect(),
-        wordings(column.notes),
+        notes(column.notes),
         column.blank,
         column.scale.map(Scale::from),
     ))

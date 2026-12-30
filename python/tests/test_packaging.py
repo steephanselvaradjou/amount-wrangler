@@ -3,7 +3,7 @@ from pathlib import Path
 
 import amount_wrangler
 
-ROOT = Path(__file__).parent.parent
+ROOT = Path(__file__).parents[2]
 
 
 def test_the_readme_repeats_no_version_number():
@@ -23,7 +23,7 @@ def test_the_changelog_has_this_version():
 
 def test_no_text_on_the_project_page_is_taken_for_a_formula():
     """PyPI and GitHub show what stands between two dollar signs as mathematics, outside code."""
-    project = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    project = (ROOT / "python/pyproject.toml").read_text(encoding="utf-8")
     description = re.search(r'^description = "(.*)"$', project, re.MULTILINE)
     assert description and description[1].count("$") < 2
     readme = (ROOT / "README.md").read_text(encoding="utf-8")

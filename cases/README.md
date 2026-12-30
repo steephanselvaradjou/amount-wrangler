@@ -1,7 +1,7 @@
 # Shared cases
 
 What `format_amount` and `choose_unit` give, as plain JSON, so that code in another language can be held
-to the same answers. Python's tests run every case.
+to the same answers. The tests of all three packages run every case.
 
 - `format.json`: `value` is text, so that no digit is lost; `settings` are the arguments of
   `format_amount`, and one that is absent has its default.

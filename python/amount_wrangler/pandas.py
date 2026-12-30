@@ -19,7 +19,7 @@ import pandas as pd
 from . import _core
 from ._api import settings
 from ._core import Scale
-from ._types import Basis, MismatchError
+from ._types import Basis, MismatchError, Note
 
 __all__ = ["read_column", "ColumnReading"]
 
@@ -34,7 +34,7 @@ class ColumnReading:
     #: "refused" (not read), "range" (read, but not one value) or "assumed" (read, see reason).
     issues: pd.DataFrame
     #: What holds for the whole column.
-    notes: tuple[str, ...]
+    notes: tuple[Note, ...]
     #: How many cells were empty, or a dash, or "nil".
     blank: int
     #: The scale the header stated.

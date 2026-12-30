@@ -1,0 +1,13 @@
+# For all Python in the repository: the package, the benchmark and the scripts.
+line-length = 100
+target-version = "py311"
+src = ["python"]
+
+[lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM"]
+
+[lint.per-file-ignores]
+"benchmark/build_corpus.py" = ["E501"]
+
+[lint.isort]
+combine-as-imports = true

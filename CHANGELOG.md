@@ -15,6 +15,11 @@ No answer changes.
   an older version cannot be read.
 - New: a package for JavaScript and TypeScript, `npm install amount-wrangler`, and one for Rust. All three have
   the same rules, answers and version.
+- Notes and errors have a `code` for programs, the same in every language, while their words may change. In
+  Python a note is still text: `note.code` is new, and so is the class `Note`.
+- [How amounts are read](docs/behaviour-specification.md) says what the library promises. Its examples are tests.
+- The Python package is in the folder `python`. To install it from GitHub, add the folder:
+  `pip install "git+https://github.com/steephanselvaradjou/amount-wrangler#subdirectory=python"`.
 
 ## 0.4.0 — 2026-12-30
 

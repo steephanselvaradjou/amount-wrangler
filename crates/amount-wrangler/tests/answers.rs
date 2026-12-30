@@ -60,3 +60,11 @@ fn chooses_the_shared_units() {
         assert_eq!(unit.as_str(), case["expect"], "{case}");
     }
 }
+
+#[test]
+fn the_specification_lists_every_note_code() {
+    let text = include_str!("../../../docs/behaviour-specification.md");
+    for code in NoteCode::ALL {
+        assert!(text.contains(&format!("\n| `{}` | ", code.as_str())), "{code:?}");
+    }
+}

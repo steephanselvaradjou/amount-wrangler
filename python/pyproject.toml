@@ -6,7 +6,7 @@ build-backend = "maturin"
 name = "amount-wrangler"
 dynamic = ["version"]
 description = "Turns messy business amounts ($2.5M, €1.234,56, figures under a header 'in millions') into exact values, and refuses to combine amounts that don't mean the same thing."
-readme = "README.md"
+readme = "../README.md"
 requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -49,40 +49,23 @@ Changelog = "https://github.com/steephanselvaradjou/amount-wrangler/blob/main/CH
 Issues = "https://github.com/steephanselvaradjou/amount-wrangler/issues"
 Source = "https://github.com/steephanselvaradjou/amount-wrangler"
 
-# The version is that of the workspace in Cargo.toml.
+# The version is that of the workspace in ../Cargo.toml. The tests need files from the whole
+# repository, so they are not in the source package.
 [tool.maturin]
-manifest-path = "crates/amount-wrangler-python/Cargo.toml"
+manifest-path = "../crates/amount-wrangler-python/Cargo.toml"
 module-name = "amount_wrangler._core"
-python-source = "src"
-include = [
-    { path = "tests/**/*.py", format = "sdist" },
-    { path = "cases/*", format = "sdist" },
-    { path = "CHANGELOG.md", format = "sdist" },
-]
+exclude = ["**/__pycache__/**"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests", "README.md"]
+testpaths = ["tests", "../README.md"]
 addopts = "-q --doctest-glob=README.md"
-pythonpath = ["benchmark"]
+pythonpath = ["../benchmark"]
 doctest_encoding = "utf-8"
-
-[tool.ruff]
-line-length = 100
-src = ["src"]
-
-[tool.ruff.lint]
-select = ["E", "F", "W", "I", "UP", "B", "SIM"]
-
-[tool.ruff.lint.per-file-ignores]
-"benchmark/build_corpus.py" = ["E501"]
-
-[tool.ruff.lint.isort]
-combine-as-imports = true
 
 [tool.mypy]
 python_version = "3.11"
 strict = true
-files = ["src/amount_wrangler"]
+files = ["amount_wrangler"]
 
 [[tool.mypy.overrides]]
 module = "pandas.*"

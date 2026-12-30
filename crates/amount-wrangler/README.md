@@ -104,31 +104,10 @@ slices of a `str` do. Where Python warns that something unstated was assumed, th
 
 ## Speed
 
-Both libraries on the same inputs, on a Windows laptop with Python 3.13. Python here is the development
-version after 0.3.0, which is about ten times faster than 0.3.0 at reading amounts.
-
-| milliseconds | calls | Python, first | new | seen | Rust, first | new | Rust is faster |
-|---|--:|--:|--:|--:|--:|--:|--:|
-| amounts, mixed | 3,000 | 24.7 | 20.4 | 16.7 | 11.7 | 5.9 | 3x |
-| amounts, ranges | 3,000 | 434.3 | 434.3 | 525.5 | 10.7 | 8.5 | 51x |
-| not amounts | 3,000 | 119.9 | 106.0 | 128.8 | 16.3 | 5.0 | 21x |
-| cells under a header | 3,000 | 20.2 | 16.1 | 16.9 | 26.8 | 3.6 | 4x |
-| cells, 60 row names | 3,000 | 69.2 | 62.7 | 15.6 | 59.9 | 4.2 | 15x |
-| cells, all rows different | 3,000 | 1510.4 | 1510.0 | 15.1 | 138.1 | 70.6 | 21x |
-| headers, all different | 515 | 214.4 | 195.2 | 108.1 | 251.4 | 32.3 | 6x |
-| sentences, find | 3,000 | 1323.1 | 1323.1 | 1252.9 | 138.7 | 106.1 | 12x |
-| one text of 200 KB, find | 1 | 1189.7 | 1181.2 | 1185.9 | 147.3 | 100.8 | 12x |
-| sentences, check | 1,000 | 619.0 | 572.0 | 561.9 | 67.4 | 33.5 | 17x |
-| write | 3,000 | 72.3 | 72.0 | 78.3 | 5.6 | 5.0 | 14x |
-| compare two amounts | 3,000 | 60.0 | 52.4 | 53.5 | 2.0 | 1.6 | 32x |
-
-- **First** is the first run in a new process, with all that is set up on the way. For Rust that is up to
-  a quarter of a second for patterns, once in each process.
-- **New** texts were not seen before, though many differ in their digits only, and Python takes a short cut
-  for those. **Seen** is Python once more on the very same texts. The last column compares "new".
-- A new process that reads one amount: Python 307 ms (108 of them Python itself), Rust 21 ms.
-
-`benchmark/rust_speed.py` makes this table.
+3,000 mixed amounts take about 10 ms, and the amounts in 3,000 sentences about 0.2 s. The patterns are set up once in each
+process, at the first use of each, which takes up to a quarter of a second in all. The
+[benchmark](https://github.com/steephanselvaradjou/amount-wrangler/tree/main/benchmark#speed) compares this with the
+Python and JavaScript packages.
 
 ## Licence
 

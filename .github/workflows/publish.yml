@@ -32,16 +32,17 @@ jobs:
             exit 1
           fi
       # Both extras: mypy checks the server against the SDK, and the MCP and pandas tests run.
-      - run: pip install -e ".[dev,mcp,pandas]"
+      - run: pip install -e "./python[dev,mcp,pandas]"
       - name: Gate on the full suite
         run: |
-          ruff check src tests benchmark scripts
+          ruff check python benchmark scripts
+          cd python
           mypy
           pytest -q
       - name: Build
         run: |
           pip install build twine
-          python -m build
+          python -m build --outdir dist python
           twine check dist/*
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
