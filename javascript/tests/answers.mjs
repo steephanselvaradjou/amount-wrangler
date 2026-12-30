@@ -1,7 +1,7 @@
 // Questions of scripts/compare.py, asked through the public functions of this package.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { argv } from "node:process";
+import { argv, stdin } from "node:process";
+import { text as textOf } from "node:stream/consumers";
 import { fileURLToPath } from "node:url";
 
 import * as aw from "amount-wrangler";
@@ -97,7 +97,8 @@ export function answer(q) {
 
 // As a program: questions as lines of JSON on standard input, answers on standard output.
 if (argv[1] === fileURLToPath(import.meta.url)) {
-  for (const line of readFileSync(0, "utf8").split("\n").filter(Boolean)) {
+  // readFileSync(0) fails on Linux when the questions come later than the program starts.
+  for (const line of (await textOf(stdin)).split("\n").filter(Boolean)) {
     const q = JSON.parse(line);
     console.log(JSON.stringify(attempt(() => answer(q))));
   }
