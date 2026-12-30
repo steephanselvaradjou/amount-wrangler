@@ -76,19 +76,21 @@ const all: Found[] = findAmounts("€5 million"); const first: Amount | null | u
     return EXPECTED;
   });
 
-  // The page writes its answer where the browser prints it.
-  write("src/page.js", `import { parseAmount } from "amount-wrangler";${PLAIN}document.title = answer; document.body.textContent = "[" + answer + "]";`);
-  write("index.html", '<!doctype html><meta charset="utf-8"><body><script type="module" src="/src/page.js"></script>');
+  // Each page sends its answer to the server, or what went wrong.
+  const TELL = 'fetch("/answer", { method: "POST", body: answer });';
+  const LISTEN = '<script>for (const kind of ["error", "unhandledrejection"]) addEventListener(kind, (e) => fetch("/answer", { method: "POST", body: `${kind}: ${e.message ?? e.reason}` }));</script>';
+  write("src/page.js", `import { parseAmount } from "amount-wrangler";${PLAIN}${TELL}`);
+  write("index.html", `<!doctype html><meta charset="utf-8"><body>${LISTEN}<script type="module" src="/src/page.js"></script>`);
   node([join(project, "node_modules/vite/bin/vite.js"), "build", "--logLevel", "error"], project);
   mkdirSync(join(project, "packed"));
   node([join(project, "node_modules/webpack/bin/webpack.js"), "--mode", "production", "--entry", "./src/page.js", "-o", "packed", "--no-performance"], project);
-  writeFileSync(join(project, "packed/index.html"), '<!doctype html><meta charset="utf-8"><body><script src="main.js"></script>');
+  writeFileSync(join(project, "packed/index.html"), `<!doctype html><meta charset="utf-8"><body>${LISTEN}<script src="main.js"></script>`);
   mkdirSync(join(project, "plain"));
   for (const name of readdirSync(join(project, "node_modules/amount-wrangler/dist"))) {
     writeFileSync(join(project, "plain", name), readFileSync(join(project, "node_modules/amount-wrangler/dist", name)));
   }
-  const page = (script) => `<!doctype html><meta charset="utf-8"><body><script type="module">${script}</script>`;
-  const show = `${PLAIN}document.body.textContent = "[" + answer + "]";`;
+  const page = (script) => `<!doctype html><meta charset="utf-8"><body>${LISTEN}<script type="module">${script}</script>`;
+  const show = `${PLAIN}${TELL}`;
   writeFileSync(join(project, "plain/index.html"), page(`import { parseAmount } from "./inline.js";${show}`));
   writeFileSync(join(project, "plain/slim.html"), page(`import { init, parseAmount } from "./slim.js"; await init("./amount-wrangler.wasm");${show}`));
 
@@ -98,7 +100,13 @@ const all: Found[] = findAmounts("€5 million"); const first: Amount | null | u
   ].find((path) => path && existsSync(path));
   if (browser) {
     const kinds = { ".html": "text/html", ".js": "text/javascript", ".wasm": "application/wasm" };
+    let told = () => {};
     const server = createServer((request, response) => {
+      if (request.method === "POST") {
+        let body = "";
+        request.on("data", (d) => { body += d; }).on("end", () => { told(body); response.end(); });
+        return undefined;
+      }
       const path = join(project, decodeURIComponent(new URL(request.url, "http://x").pathname));
       if (!existsSync(path) || !extname(path)) return response.writeHead(404).end();
       response.writeHead(200, { "content-type": kinds[extname(path)] ?? "application/octet-stream" }).end(readFileSync(path));
@@ -108,15 +116,17 @@ const all: Found[] = findAmounts("€5 million"); const first: Amount | null | u
     // Vite's page asks for /assets, which stands beside it.
     writeFileSync(join(project, "dist/index.html"), readFileSync(join(project, "dist/index.html"), "utf8").replaceAll('"/assets', '"./assets'));
     for (const [name, path] of [["Vite", "dist/index.html"], ["webpack", "packed/index.html"], ["no bundler", "plain/index.html"], ["slim", "plain/slim.html"]]) {
+      const profile = join(place, `profile-${name.replace(" ", "-")}`);
+      const args = ["--headless=new", "--disable-gpu", "--no-first-run", "--no-sandbox", `--user-data-dir=${profile}`, at(path)];
+      const child = spawn(browser, args, { stdio: "ignore" });
       const shown = await new Promise((resolve) => {
-        const args = ["--headless=new", "--disable-gpu", "--no-first-run", "--no-sandbox", `--user-data-dir=${join(place, "profile")}`, "--virtual-time-budget=15000", "--dump-dom", at(path)];
-        const child = spawn(browser, args, { stdio: ["ignore", "pipe", "ignore"] });
-        let out = "";
-        child.stdout.on("data", (d) => { out += d; });
-        const timer = setTimeout(() => child.kill(), 60_000);
-        child.on("close", () => { clearTimeout(timer); resolve(out); });
+        const timer = setTimeout(() => resolve("no answer in a minute"), 60_000);
+        told = (body) => { clearTimeout(timer); resolve(body); };
       });
-      check(`browser, ${name}`, () => /\[(391.*?)\]/.exec(shown)?.[1] ?? shown.slice(0, 300));
+      const closed = new Promise((resolve) => child.on("close", resolve));
+      child.kill();
+      await closed;
+      check(`browser, ${name}`, () => shown);
     }
     server.close();
   } else {
