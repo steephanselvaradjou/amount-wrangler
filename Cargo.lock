@@ -13,7 +13,7 @@ dependencies = [
 
 [[package]]
 name = "amount-wrangler"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "fancy-regex",
  "regex-automata",
@@ -24,7 +24,7 @@ dependencies = [
 
 [[package]]
 name = "amount-wrangler-python"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "amount-wrangler",
  "pyo3",
@@ -33,7 +33,7 @@ dependencies = [
 
 [[package]]
 name = "amount-wrangler-wasm"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "amount-wrangler",
  "serde_json",
