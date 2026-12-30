@@ -1,7 +1,7 @@
 name: Publish
 
 # Only a tag publishes: a version can be published once and never replaced. Everything is built and
-# tested first, then it waits for approval. To rehearse, run the workflow Build by hand.
+# tested first, then it waits for approval. To rehearse, run the workflow Build.
 # docs/release-process.md says what to do, also if one of the three fails.
 on:
   push:
@@ -10,45 +10,61 @@ on:
 permissions:
   contents: read
 
+# With "shell: bash" a step also fails if the first part of a pipe does.
+defaults:
+  run:
+    shell: bash
+
 concurrency:
   group: publish
   cancel-in-progress: false
 
 jobs:
-  # Without a reviewer the approval below would let everything through, so that stops the release.
-  reviewer:
+  # Whether this may be published at all. Each registry trusts an environment of this repository, so
+  # the approval has to be asked for by all three: a job of its own could be left out by a tag on
+  # another version of this file.
+  allowed:
     runs-on: ubuntu-latest
     permissions:
       actions: read
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
-      - name: Check that the environment "release" asks a person
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Check that a person is asked before each registry
         run: |
-          rules=$(gh api "repos/$GITHUB_REPOSITORY/environments/release" \
-            --jq '[.protection_rules[] | select(.type == "required_reviewers")] | length' || echo 0)
-          if [ "$rules" != 1 ]; then
-            echo '::error::the environment "release" has no required reviewer: see docs/release-process.md'
+          for name in pypi npm crates-io; do
+            rules=$(gh api "repos/$GH_REPO/environments/$name" \
+              --jq '[.protection_rules[] | select(.type == "required_reviewers")] | length' || echo 0)
+            if [ "$rules" != 1 ]; then
+              echo "::error::the environment $name has no required reviewer: see docs/release-process.md"
+              exit 1
+            fi
+          done
+      - name: Check that the commit is on main, and that CI passed on it
+        run: |
+          place=$(gh api "repos/$GH_REPO/compare/main...$GITHUB_SHA" --jq .status)
+          case $place in
+            identical | behind) ;;
+            *) echo "::error::this commit is not on main ($place)"; exit 1 ;;
+          esac
+          passed=$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --status success --json databaseId --jq length)
+          if [ "$passed" = 0 ]; then
+            echo "::error::CI has not passed on this commit: wait for it, then run this again"
             exit 1
           fi
 
   build:
-    needs: reviewer
+    needs: allowed
     uses: ./.github/workflows/build.yml
     with:
       tag: ${{ github.ref_name }}
 
-  approve:
-    needs: build
-    runs-on: ubuntu-latest
-    environment: release
-    steps:
-      - run: echo "approved"
-
-  # The three do not wait for each other. One that failed can be run again: each passes over what
-  # is already published.
+  # Each of the three waits for approval, and none for another. One that failed can be run again: each
+  # passes over what is already published.
   pypi:
-    needs: approve
+    needs: build
     runs-on: ubuntu-latest
     environment: pypi
     # Trusted Publishing: the registry verifies this workflow's OIDC identity, so there is no token
@@ -66,7 +82,7 @@ jobs:
           skip-existing: true
 
   npm:
-    needs: approve
+    needs: build
     runs-on: ubuntu-latest
     environment: npm
     permissions:
@@ -92,7 +108,7 @@ jobs:
           npm publish ./files/npm/*.tgz --access public --tag "$tag"
 
   crates-io:
-    needs: approve
+    needs: build
     runs-on: ubuntu-latest
     environment: crates-io
     permissions:
@@ -105,7 +121,7 @@ jobs:
       - id: there
         run: |
           version=${GITHUB_REF_NAME#v}
-          if curl -sf https://index.crates.io/am/ou/amount-wrangler | grep -qF "\"vers\":\"$version\""; then
+          if curl -sf https://index.crates.io/am/ou/amount-wrangler | grep -F "\"vers\":\"$version\"" > /dev/null; then
             echo "$version is on crates.io already"
             echo "yes=1" >> "$GITHUB_OUTPUT"
           fi

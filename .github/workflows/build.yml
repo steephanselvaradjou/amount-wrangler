@@ -16,11 +16,19 @@ on:
       - python/pyproject.toml
       - crates/*/Cargo.toml
       - Cargo.toml
+      - Cargo.lock
+      - scripts/version.py
       - javascript/package.json
+      - javascript/package-lock.json
       - javascript/scripts/**
 
 permissions:
   contents: read
+
+# With "shell: bash" a step also fails if the first part of a pipe does.
+defaults:
+  run:
+    shell: bash
 
 env:
   CARGO_TERM_COLOR: never
@@ -155,6 +163,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
+        shell: bash
         working-directory: javascript
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -216,11 +225,14 @@ jobs:
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       # Packs it, and builds it from what was packed.
       - run: cargo package --locked -p amount-wrangler
-      # The command line, as `cargo install` builds it.
+      # The command line, as `cargo install` builds it. In a folder of the repository, Cargo would take
+      # the crate for a part of it.
       - run: |
-          mkdir unpacked && tar xzf target/package/amount-wrangler-*.crate -C unpacked
-          cargo install --locked --features cli --root installed --path unpacked/amount-wrangler-*
-          test "$(installed/bin/amount-wrangler '€5.2 million' --to thousand)" = 5200
+          mkdir "$RUNNER_TEMP/unpacked"
+          tar xzf target/package/amount-wrangler-*.crate -C "$RUNNER_TEMP/unpacked"
+          cargo install --locked --features cli --root "$RUNNER_TEMP/installed" \
+            --path "$RUNNER_TEMP"/unpacked/amount-wrangler-*
+          test "$("$RUNNER_TEMP/installed/bin/amount-wrangler" '€5.2 million' --to thousand)" = 5200
       # The oldest Rust that Cargo.toml promises.
       - run: |
           rustup toolchain install 1.85 --profile minimal
@@ -232,7 +244,7 @@ jobs:
           if-no-files-found: error
 
   # All in one place, with a checksum for each: what publish.yml publishes, and what to publish by
-  # hand if it cannot.
+  # hand if it cannot. Only the crate is packed again from the tag, since `cargo publish` takes no file.
   files:
     needs: [integrations, sdist, npm-package, crate]
     runs-on: ubuntu-latest
