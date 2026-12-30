@@ -550,6 +550,8 @@ fn hint(sources: &[&str], how: How) -> Option<meta::Regex> {
 /// `source` without word boundaries and without looking around. What is looked for at the very
 /// start or end can stay, as a part of the match; at the start only if that may be anywhere.
 fn loose(source: &str, from_anywhere: bool) -> String {
+    // That a group is not tried again only saves time.
+    let source = &source.replace("(?>", "(?:");
     let bytes = source.as_bytes();
     let mut out = String::with_capacity(source.len());
     let (mut i, mut depth) = (0, 0);

@@ -7,6 +7,7 @@ header is how a figure ends up 1000 times too small.
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from typing import Any
 
 from . import _core
@@ -27,10 +28,16 @@ def definition() -> dict[str, Any]:
     return tool
 
 
-def call(arguments: dict[str, Any]) -> dict[str, Any]:
+def call(arguments: Mapping[str, Any]) -> dict[str, Any]:
     """Run the tool. Values come back as strings, because JSON numbers lose digits."""
-    # Anything that JSON does not have is a wrong argument, which the core says of a number too.
-    done, answer = _core.tool_call(json.dumps(arguments, default=lambda _: 0))
+    # Every argument is text. Of anything else the core says so, as it does of a number.
+    given: dict[str, Any] | int = 0
+    if isinstance(arguments, Mapping):
+        given = {
+            str(name): value if value is None or isinstance(value, str) else 0
+            for name, value in arguments.items()
+        }
+    done, answer = _core.tool_call(json.dumps(given, ensure_ascii=False))
     if not done:
         raise ToolInputError(answer)
     result: dict[str, Any] = json.loads(answer)

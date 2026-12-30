@@ -1,5 +1,6 @@
 //! The value types, and the rules for what may be combined with what.
 
+use std::collections::HashSet;
 use std::fmt;
 
 use crate::decimal::Decimal;
@@ -74,10 +75,29 @@ impl PartialEq for Amount {
 
 impl Eq for Amount {}
 
+impl std::hash::Hash for Amount {
+    /// Of what `==` compares.
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        (&self.low, &self.high, self.kind, self.currency, &self.currency_options).hash(state);
+        (self.basis, self.approximate).hash(state);
+    }
+}
+
 impl fmt::Display for Amount {
-    /// Text that reads as the same amount, as `Format::new().write(amount)` gives it.
+    /// Text that reads as the same amount, as `Format::new().write(amount)` gives it. With
+    /// `{:.2}` it has two decimals at most, as with `Format::new().digits(2)`.
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        f.pad(&Format::new().write(self).unwrap_or_default())
+        let Some(digits) = f.precision() else {
+            return f.pad(&Format::new().write(self).unwrap_or_default());
+        };
+        let digits = u32::try_from(digits).unwrap_or(u32::MAX);
+        let text = Format::new().digits(digits).write(self).unwrap_or_default();
+        // The formatter would cut the text at its precision.
+        match (f.align(), f.width().unwrap_or(0)) {
+            (Some(fmt::Alignment::Right), width) => write!(f, "{text:>width$}"),
+            (Some(fmt::Alignment::Center), width) => write!(f, "{text:^width$}"),
+            (_, width) => write!(f, "{text:<width$}"),
+        }
     }
 }
 
@@ -163,12 +183,12 @@ impl Amount {
 
     /// The sum, if both mean the same thing.
     pub fn add(&self, other: &Amount, unstated: Unstated) -> Result<Amount, Error> {
-        self.combine(other, "add", unstated)
+        self.combine(&other.low, other, "add", unstated)
     }
 
     /// The difference, if both mean the same thing.
     pub fn subtract(&self, other: &Amount, unstated: Unstated) -> Result<Amount, Error> {
-        self.combine(other, "subtract", unstated)
+        self.combine(&other.low.negated(), other, "subtract", unstated)
     }
 
     /// Which is larger, if both mean the same thing.
@@ -197,10 +217,16 @@ impl Amount {
         }
     }
 
-    fn combine(&self, other: &Amount, verb: &str, unstated: Unstated) -> Result<Amount, Error> {
+    /// The sum of this and `more`, which is `other` or the same with the other sign.
+    fn combine(
+        &self,
+        more: &Decimal,
+        other: &Amount,
+        verb: &str,
+        unstated: Unstated,
+    ) -> Result<Amount, Error> {
         let (shared, basis, assumed) = self.common(other, verb, unstated)?;
-        let right = if verb == "add" { other.low.clone() } else { other.low.negated() };
-        let value = self.low.checked_add(&right).ok_or(Error::TooFarApart)?;
+        let value = self.low.checked_add(more).ok_or(Error::TooFarApart)?;
         let least = self.confidence.min(other.confidence);
         let confidence = if assumed.is_empty() { least } else { least.min(0.8) };
         let mut notes = self.notes.clone();
@@ -299,7 +325,15 @@ pub fn total(amounts: &[Amount], unstated: Unstated) -> Result<Amount, Error> {
     let (first, rest) = amounts.split_first().ok_or_else(|| {
         Error::Setting("nothing to add up: an empty total has no currency or basis".into())
     })?;
-    rest.iter().try_fold(first.clone(), |sum, amount| sum.add(amount, unstated))
+    let mut sum = first.clone();
+    // Kept aside: each step would copy and search them all.
+    let mut notes = std::mem::take(&mut sum.notes);
+    let mut known: HashSet<Note> = notes.iter().cloned().collect();
+    for amount in rest {
+        sum = sum.add(amount, unstated)?;
+        notes.extend(sum.notes.drain(..).filter(|note| known.insert(note.clone())));
+    }
+    Ok(Amount { notes, ..sum })
 }
 
 /// What two currencies can both be. Empty if they are different, or if neither is stated.
@@ -373,7 +407,8 @@ impl std::hash::Hash for Scale {
 }
 
 impl Scale {
-    /// A scale of ten to the `places`, for a unit that you know: 6 for million.
+    /// A scale of ten to the `places`, for a unit that you know: 6 for million. Reading an amount
+    /// with more than a thousand places is an error.
     pub fn new(places: u32, currency: Option<Currency>) -> Scale {
         Scale { places, currency, ..Scale::default() }
     }

@@ -21,7 +21,7 @@ Decimal('391035000000')
 ```
 
 <!-- No version of this library anywhere in this file, on purpose: PyPI shows the released one
-     above it, and a copy here would go stale. tests/test_packaging.py checks this. -->
+     above it, and a copy here would go stale. python/tests/test_packaging.py checks this. -->
 > **Status: beta.** The API may still change before 1.0.
 > [What counts as a breaking change](https://github.com/steephanselvaradjou/amount-wrangler#what-counts-as-a-breaking-change) says how, and what that
 > means for the answers themselves.
@@ -464,8 +464,8 @@ To hold your answers fixed, pin the exact version and read the changelog before 
 
 ## Security
 
-The core opens no files or connections and runs no code from what it reads, and the length of every
-text is capped. To report a vulnerability, see [SECURITY.md](https://github.com/steephanselvaradjou/amount-wrangler/blob/main/SECURITY.md).
+The core opens no files or connections and runs no code from what it reads. The length of an amount, a
+header and a row's name is capped; a text to search may be of any length, and takes time in proportion. To report a vulnerability, see [SECURITY.md](https://github.com/steephanselvaradjou/amount-wrangler/blob/main/SECURITY.md).
 
 ## Contributing
 

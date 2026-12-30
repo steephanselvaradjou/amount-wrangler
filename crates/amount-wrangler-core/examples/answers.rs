@@ -76,20 +76,6 @@ fn places(text: &str, found: &Found) -> [usize; 2] {
     [found.start, found.end].map(|at| text[..at].chars().count())
 }
 
-fn how(how: How) -> &'static str {
-    match how {
-        How::Exact => "exact",
-        How::Rounded => "rounded",
-        How::MoreDigits => "more digits",
-        How::Value => "value",
-        How::Currency => "currency",
-        How::Basis => "basis",
-        How::Kind => "kind",
-        How::Range => "range",
-        How::TooCoarse => "too coarse",
-    }
-}
-
 pub fn answer(q: &Value) -> Result<Value, Error> {
     let text = q["text"].as_str().unwrap_or("");
     Ok(match q["ask"].as_str().unwrap_or("") {
@@ -133,7 +119,7 @@ pub fn answer(q: &Value) -> Result<Value, Error> {
             let max_error = q["max_error"].as_str().and_then(|m| m.parse().ok());
             let tolerance = Tolerance { max_error, ..Tolerance::default() };
             let a = agrees(&parse_amount(text)?, &source, &tolerance);
-            json!([how(a.how), a.error.map(|e| e.to_string()), words(&a.notes)])
+            json!([a.how.as_str(), a.error.map(|e| e.to_string()), words(&a.notes)])
         }
         "add" => {
             let other = parse_amount(q["source"].as_str().unwrap_or(""))?;

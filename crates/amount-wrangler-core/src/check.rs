@@ -11,6 +11,7 @@ use crate::types::{Amount, Basis};
 
 /// Whether a source has a figure.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Support {
     Ok,
     /// A source has it, but see the notes.
@@ -34,6 +35,7 @@ impl Support {
 
 /// One figure of a text, and whether a source has it.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct Checked {
     /// The figure and its place.
     pub found: Found,

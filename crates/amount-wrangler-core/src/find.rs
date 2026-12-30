@@ -11,8 +11,8 @@ use crate::decimal::Decimal;
 use crate::error::Error;
 use crate::header::is_slip;
 use crate::note::{Note, NoteCode};
-use crate::parse::{Diagnostic, Reader, Status, CLOSE};
-use crate::pattern::{Groups, Hay};
+use crate::parse::{Diagnostic, Reader, Status};
+use crate::pattern::{Groups, Hay, Pattern};
 use crate::patterns::*;
 use crate::text::{ahead, back, is_letter, is_space, is_word, one_spaced, quoted};
 use crate::types::{Amount, Basis, Scale};
@@ -20,6 +20,7 @@ use crate::vocab::{currency_of, is_unsure, scale_letter, scale_word, unit_letter
 
 /// One amount in a text.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct Found {
     /// How it was written: `text[start..end]`, in bytes.
     pub text: String,
@@ -59,6 +60,8 @@ struct Piece {
     /// The scale at the end of the list it is in, and the number that has it.
     listed: String,
     last: String,
+    /// Whether a dash stands before it that belongs to the sentence.
+    dashed: bool,
 }
 
 impl Piece {
@@ -115,23 +118,58 @@ impl Reader {
         let text = Hay::from(text);
         let mut pieces = pieces(text, plain);
         share(text, &mut pieces);
-        let said = if unit.is_none() { FIND_STATED.find(text, 0) } else { None };
+        for (piece, _) in &mut pieces {
+            leave_dash(&text, piece);
+        }
+        let said = if unit.is_none() { everywhere(&FIND_STATED, text).next() } else { None };
         let stated = said.map_or(String::new(), |(start, end)| one_spaced(&text[start..end]));
         let search = Search { text, reader, unit, stated };
         let mut found: Vec<Found> = pieces.iter().map(|(p, lead)| search.read(p, lead)).collect();
-        for words in FIND_IN_WORDS.all(text) {
-            let (start, end) = (words.start(), words.end());
-            if found.iter().any(|f| f.start < end && start < f.end) {
+        let amounts = found.len();
+        let mut next = 0;
+        for (start, end) in everywhere(&FIND_IN_WORDS, text) {
+            while next < amounts && found[next].end <= start {
+                next += 1;
+            }
+            if next < amounts && found[next].start < end {
                 continue;
             }
             let reason = "amounts in words are not read: write it in digits, as in \"5 million\"";
-            let text = words.whole().to_string();
+            let text = text[start..end].to_string();
             let reading = Diagnostic::refused(&text, reason.into());
             found.push(Found { text, start, end, reading, limit: String::new() });
         }
         found.sort_by_key(|f| f.start);
         Ok(found)
     }
+}
+
+/// Every match in a text of any length. One search through a long text would run into the limit
+/// on the steps that a pattern may take, so this looks at one part after the other.
+fn everywhere<'t>(
+    pattern: &'static Pattern,
+    text: Hay<'t>,
+) -> impl Iterator<Item = (usize, usize)> + 't {
+    /// How far a match may begin into a part, what is seen beyond that, and what before it.
+    const PART: usize = 4_000;
+    const BEYOND: usize = 1_000;
+    const BEFORE: usize = 10;
+    let mut at = 0;
+    std::iter::from_fn(move || {
+        while at < text.len() {
+            let from = back(&text, at, BEFORE, 0);
+            let last = ahead(&text, at, PART);
+            let part = text.part(from, ahead(&text, last, BEYOND));
+            match pattern.find(part, at - from) {
+                Some((start, end)) if from + start < last || last == text.len() => {
+                    at = from + end;
+                    return Some((from + start, from + end));
+                }
+                _ => at = last,
+            }
+        }
+        None
+    })
 }
 
 /// Each amount, with a word before it that is needed to read it.
@@ -193,6 +231,27 @@ fn share(text: Hay, pieces: &mut [(Piece, &'static str)]) {
             one.last = digits.clone();
             between = &FIND_LISTED;
         }
+    }
+}
+
+/// Leave out a dash that belongs to the sentence: "Revenue - €5 million" is no loss. A minus stands
+/// right before its amount, or alone with it on its line.
+fn leave_dash(text: &str, piece: &mut Piece) {
+    let written = &text[piece.start..piece.end];
+    let Some(rest) = written.strip_prefix(['-', '–']) else { return };
+    let amount = rest.trim_start_matches(is_space);
+    if amount.len() == rest.len() {
+        return;
+    }
+    let line = text[..piece.start].rsplit('\n').next().unwrap_or("").trim_end_matches(is_space);
+    let after = text[piece.end..].split('\n').next().unwrap_or("");
+    let in_sentence = match line.chars().next_back() {
+        Some(last) => is_word(last) || matches!(last, ')' | ']' | '"' | '”' | '’' | '\'' | '%'),
+        None => after.contains(is_letter), // "- €5 million in fees", one line of a list
+    };
+    if in_sentence {
+        piece.start = piece.end - amount.len();
+        piece.dashed = true;
     }
 }
 
@@ -296,6 +355,9 @@ fn word_from(text: &str, at: usize) -> Option<(usize, usize)> {
             return Some((start, start + end));
         }
     }
+    if let Some(end) = dollars_at(rest) {
+        return Some((start, start + end));
+    }
     if is_letter(first) {
         let end = rest.find(|c| !is_letter(c)).unwrap_or(rest.len());
         return Some((start, start + end + usize::from(rest[end..].starts_with('.'))));
@@ -304,6 +366,16 @@ fn word_from(text: &str, at: usize) -> Option<(usize, usize)> {
         return Some((start, start + 2));
     }
     (first == '%' || MARKS.contains(first)).then(|| (start, start + first.len_utf8()))
+}
+
+/// Where the dollars end that `text` starts with: `US$`, `HK$`, and `TT$` too, which is refused.
+fn dollars_at(text: &str) -> Option<usize> {
+    let end = text.find('$')?;
+    let country = &text.as_bytes()[..end];
+    ((1..=4).contains(&end)
+        && country[0].is_ascii_uppercase()
+        && country.iter().all(u8::is_ascii_alphabetic))
+    .then_some(end + 1)
 }
 
 fn after_gap(text: &str, at: usize) -> usize {
@@ -519,7 +591,8 @@ fn mark_before(window: Hay, number: &str) -> Option<usize> {
         && name.starts_with(['T', 'B'])
         && name.bytes().all(|b| b.is_ascii_uppercase())
         && !currency_of(&name[1..]).is_empty();
-    if glued || !currency_of(&name).is_empty() {
+    // "TT$5" is money too, though of a country that is not known here.
+    if glued || !currency_of(&name).is_empty() || dollars_at(&name) == Some(name.len()) {
         return Some(start);
     }
     // "R12 500" is in rand, "R2" the second row.
@@ -588,6 +661,10 @@ fn after(text: Hay, piece: &mut Piece) {
         !piece.before && (FIND_YEAR.is_match(&piece.digits) || FIND_DATE.is_match(&piece.digits));
     if (dated || piece.leads) && FIND_UNIT_NEXT.find(text, end).is_some() {
         return; // "2025 TEUR 450", "TEUR 478 TEUR 5"
+    }
+    if let Some((_, end)) = FIND_HYPHENED.find(text, end) {
+        (piece.end, piece.scale) = (end, true); // "a US$5-million deal"
+        return;
     }
     for _ in 0..8 {
         if let Some((_, end)) = FIND_NAMED_AFTER.find(text, end) {
@@ -673,9 +750,11 @@ fn after(text: Hay, piece: &mut Piece) {
             }
             continue;
         }
-        if is_money(bare) || matches!(bare, "€" | "$") {
+        let dollars = bare.len() > 1 && bare.ends_with('$');
+        if is_money(bare) || dollars || matches!(bare, "€" | "$") {
             let sign = !bare.chars().all(char::is_alphabetic) && piece.before;
-            if !sign && !belongs_to_next(text, word_end, piece) {
+            let next = if dollars { leads_next(text, word_end) } else { None };
+            if !sign && !next.unwrap_or_else(|| belongs_to_next(text, word_end, piece)) {
                 (piece.end, piece.after) = (bare_end, true);
             }
             return;
@@ -696,6 +775,20 @@ fn after(text: Hay, piece: &mut Piece) {
         }
         return;
     }
+}
+
+/// Whether "US$" and the like, which end here, stand before a number of their own: always, but for a
+/// year, as in "5 million US$ 2024". None if no number follows.
+fn leads_next(text: Hay, at: usize) -> Option<bool> {
+    let rest = &text[at..];
+    let number = rest.strip_prefix(|c| is_space(c) && c != '\n').unwrap_or(rest);
+    let digits = number.strip_prefix('.').unwrap_or(number);
+    if !digits.starts_with(|c: char| c.is_ascii_digit()) {
+        return None;
+    }
+    let end = number.find(|c: char| !(c.is_ascii_digit() || matches!(c, '.' | ',')));
+    let number = number[..end.unwrap_or(number.len())].trim_end_matches(['.', ',']);
+    Some(!FIND_YEAR.is_match(number))
 }
 
 /// Whether the currency that ends here stands before another number: "in 2025 USD 5 million".
@@ -803,6 +896,12 @@ impl Search<'_> {
                 format!("{} makes this a limit, not the amount itself", quoted(&word)),
             ));
         }
+        if piece.dashed {
+            notes.push(Note::new(
+                NoteCode::DashBefore,
+                "the dash before it was taken as part of the sentence, not as a minus",
+            ));
+        }
         if let Some((start, end)) = FIND_RATE_AFTER.find(text, piece.end) {
             let rate = quoted(&one_spaced(&text[start..end]));
             notes.push(Note::new(NoteCode::Rate, format!("{rate} after it makes this a rate")));
@@ -875,7 +974,6 @@ impl Search<'_> {
         let (own_size, last_size) = (own.low.abs(), last.low.abs());
         let (small, large) =
             if own_size < last_size { (own_size, last_size) } else { (last_size, own_size) };
-        debug_assert_eq!(CLOSE, 10);
         if large > small.shift(1) {
             return Diagnostic::unclear(
                 written,

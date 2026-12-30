@@ -42,6 +42,7 @@ import { agrees, parseAmount, total } from "amount-wrangler";
 const a = parseAmount("US$1.5M");
 String(a.add(parseAmount("US$250k")));     // "US$1.75 million"
 a.add(parseAmount("€1.5M"));               // throws MismatchError
+a.compare(parseAmount("US$2M"));           // -1, for sort
 
 agrees("€1.34 billion", "€1,343.1 million").how;    // "rounded"
 ```
@@ -63,9 +64,12 @@ such as a page without a bundler.
 
 ## Loading
 
-There is nothing to set up. The core is a WebAssembly file of about 400 KB compressed. In Node.js it is
-read at the first call. For browsers it is inside the script, which works with every bundler and without
-one, and makes the script about 550 KB compressed.
+The core is a WebAssembly file of about 400 KB compressed. In Node.js it is read at the first call, from
+beside the script. For browsers it is inside the script, which works with every bundler and without one, and
+makes the script about 550 KB compressed. In both there is nothing to set up.
+
+A program for Node.js that is itself packed into one file, as many serverless functions are, no longer has
+the core beside it. Import `amount-wrangler/inline` there, which is the same with the core inside.
 
 To load it yourself, and download a third less, use the slim entry:
 

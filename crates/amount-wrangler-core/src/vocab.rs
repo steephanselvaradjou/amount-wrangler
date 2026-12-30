@@ -244,7 +244,7 @@ pub static DOLLARS: [Currency; 8] = [
 pub static RUPEES: [Currency; 6] =
     [code(b"INR"), code(b"PKR"), code(b"NPR"), code(b"LKR"), code(b"MUR"), code(b"SCR")];
 pub static YEN: [Currency; 2] = [code(b"JPY"), code(b"CNY")];
-static NOK_DKK: [Currency; 2] = [code(b"NOK"), code(b"DKK")];
+pub static NOK_DKK: [Currency; 2] = [code(b"NOK"), code(b"DKK")];
 pub static KRONER: [Currency; 4] = [code(b"SEK"), code(b"NOK"), code(b"DKK"), code(b"ISK")];
 
 /// Letters whose case matters, all of them clear.

@@ -11,6 +11,9 @@ repository.workspace = true
 # The tests read the cases that all languages share, which are not in the package.
 exclude = ["/tests", "/examples"]
 
+[package.metadata.docs.rs]
+all-features = true
+
 [features]
 # The amounts as JSON, and the definition of a tool for AI agents.
 tool = ["dep:serde", "dep:serde_json"]

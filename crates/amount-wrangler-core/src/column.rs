@@ -26,6 +26,7 @@ pub enum Cell<'a> {
 
 /// Why a cell is worth a look.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum IssueKind {
     /// Not read: it has more than one sensible reading.
     Unclear,
@@ -50,6 +51,7 @@ impl IssueKind {
 
 /// A cell to look at.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Issue {
     /// Its place in the column, from 0.
     pub row: usize,
@@ -59,6 +61,7 @@ pub struct Issue {
 
 /// What [`Reader::read_column`] found.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct ColumnReading {
     /// One for each cell, None where nothing was read.
     pub amounts: Vec<Option<Amount>>,
@@ -316,11 +319,11 @@ fn summary(
 
     let mut notes: Vec<Note> = Vec::new();
     if scale.is_none() {
-        let source = name.map_or("nothing states".into(), |n| format!("{} states", quoted(n)));
-        notes.push(Note::new(
-            NoteCode::NoScale,
-            format!("{source} no scale or currency: numbers are taken as written"),
-        ));
+        let none = match name {
+            Some(name) => format!("{} states no scale or currency", quoted(name)),
+            None => "nothing states a scale or currency".into(),
+        };
+        notes.push(Note::new(NoteCode::NoScale, format!("{none}: numbers are taken as written")));
     }
     notes.extend(order.iter().filter(|n| is_common(n) && !is_guess(n)).map(|n| (*n).clone()));
     if printed > 0 {

@@ -8,7 +8,13 @@
     python scripts/compare.py check questions.jsonl target/release/examples/answers   # the core
     python scripts/compare.py check questions.jsonl javascript/tests/answers.mjs   # the npm package
 
+    python scripts/compare.py accept questions.jsonl target/release/examples/answers  # new answers
     python scripts/compare.py ask old/src tests/fixtures/answers.jsonl 42  # every 42nd, for tests
+
+`accept` is for a rule that was changed on purpose. It writes every answer that differs from the
+old version's to tests/fixtures/corrected.jsonl, where each can be read in the pull request, and
+`ask` then gives that one. After a release that file starts empty again, with the new version as
+the old one.
 
 The texts are those of the benchmark and the tests, and made-up ones. Of the messages only the notes
 and what a column or the tool says are compared: a reason may name a setting, which each language
@@ -28,6 +34,7 @@ from decimal import Decimal
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+CORRECTED = ROOT / "tests/fixtures/corrected.jsonl"
 if sys.argv[1:2] == ["ask"]:
     sys.path.insert(0, str(Path(sys.argv[2]).resolve()))
 if sys.argv[1:2] == ["ask"] or sys.argv[3:4] == ["python"]:
@@ -93,6 +100,8 @@ def inputs() -> tuple[list[dict], list[str]]:
                 isinstance(node, ast.Constant)
                 and isinstance(node.value, str)
                 and any(c.isalnum() for c in node.value)
+                # Half a surrogate pair cannot be written to a file.
+                and not any("\ud800" <= c <= "\udfff" for c in node.value)
             ):
                 seen[node.value] = None
     return cases, list(seen)
@@ -527,6 +536,7 @@ def python(q):
 
 #: Messages name a setting as each language writes it.
 SAME = [
+    ("nothing states no scale or currency", "nothing states a scale or currency"),
     ("pass label= to check", "pass the row's name to check"),
     ("pass scale if that covers", "pass it as the header if that covers"),
     ('pass decimal_mark="." or "," if it is one', 'pass a decimal mark, "." or ",", if it is one'),
@@ -544,15 +554,55 @@ def words(value):
     return json.loads(text)
 
 
+def key(question: dict) -> str:
+    return json.dumps({k: v for k, v in question.items() if k != "answer"}, sort_keys=True)
+
+
+def corrected() -> dict[str, dict]:
+    if not CORRECTED.exists():
+        return {}
+    lines = CORRECTED.read_text(encoding="utf-8").splitlines()
+    return {key(q): q for q in map(json.loads, lines)}
+
+
 def ask(_source: str, name: str, step: str = "1", *kinds: str) -> int:
     warnings.simplefilter("ignore")
+    since, used = corrected(), 0
     asked = [q for q in questions() if q["ask"] in (kinds or [q["ask"]])][:: int(step)]
     with open(name, "w", encoding="utf-8", newline="\n") as out:
         for q in asked:
             q = {k: v for k, v in q.items() if v is not None}
-            out.write(json.dumps({**q, "answer": words(python(q))}, ensure_ascii=False) + "\n")
-    print(f"{len(asked)} questions")
+            known = since.get(key(q))
+            used += known is not None
+            answer = known["answer"] if known else words(python(q))
+            out.write(json.dumps({**q, "answer": answer}, ensure_ascii=False) + "\n")
+    print(f"{len(asked)} questions, {used} of them with an answer corrected since")
     return 0
+
+
+def accept(name: str, program: str) -> int:
+    given = Path(name).read_bytes()
+    asked = [json.loads(line) for line in given.decode().splitlines()]
+    since = {k: q for k, q in corrected().items() if k in set(map(key, asked))}
+    for q, ours in zip(asked, answers(given, program), strict=True):
+        if ours != q["answer"]:
+            since[key(q)] = {**q, "answer": ours}
+    with CORRECTED.open("w", encoding="utf-8", newline="\n") as out:
+        out.writelines(json.dumps(since[k], ensure_ascii=False) + "\n" for k in sorted(since))
+    print(f"{len(since)} corrected answers")
+    return 0
+
+
+def answers(given: bytes, program: str) -> list:
+    if program == "python":
+        warnings.simplefilter("ignore")
+        return [words(python(json.loads(line))) for line in given.decode().splitlines()]
+    command = ["node"] if program.endswith(".mjs") else []
+    command.append(str(Path(program).resolve()))
+    run = subprocess.run(command, input=given, capture_output=True)
+    if run.returncode:
+        raise SystemExit(run.stderr.decode(errors="replace")[-2000:])
+    return [json.loads(line) for line in run.stdout.decode().splitlines()]
 
 
 def check(name: str, program: str) -> int:
@@ -560,20 +610,8 @@ def check(name: str, program: str) -> int:
     if program.endswith(".mjs"):
         # The npm package has no command line.
         given = b"".join(q for q in given.splitlines(True) if json.loads(q)["ask"] != "cli")
-    if program == "python":
-        warnings.simplefilter("ignore")
-        questions = [json.loads(line) for line in given.decode().splitlines()]
-        answers = [words(python(q)) for q in questions]
-    else:
-        command = ["node"] if program.endswith(".mjs") else []
-        command.append(str(Path(program).resolve()))
-        run = subprocess.run(command, input=given, capture_output=True)
-        if run.returncode:
-            print(run.stderr.decode(errors="replace")[-2000:])
-            return 2
-        answers = [json.loads(line) for line in run.stdout.decode().splitlines()]
     counts, wrong = collections.Counter(), collections.Counter()
-    for line, ours in zip(given.decode().splitlines(), answers, strict=True):
+    for line, ours in zip(given.decode().splitlines(), answers(given, program), strict=True):
         q = json.loads(line)
         theirs, kind = q.pop("answer"), q["ask"]
         counts[kind] += 1
@@ -588,4 +626,4 @@ def check(name: str, program: str) -> int:
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
-    raise SystemExit({"ask": ask, "check": check}[sys.argv[1]](*sys.argv[2:]))
+    raise SystemExit({"ask": ask, "check": check, "accept": accept}[sys.argv[1]](*sys.argv[2:]))

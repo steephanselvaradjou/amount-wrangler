@@ -279,7 +279,8 @@ def test_an_amount_in_a_sentence_is_the_amount_alone():
         got = found[0].amount
         same = (got.low, got.high, got.kind) == (alone.low, alone.high, alone.kind)
         bracketed = case["text"].startswith("(") and got.low == -alone.low
-        assert same or bracketed, case
+        dashed = got.low == -alone.low and "dash_before" in [n.code for n in got.notes]
+        assert same or bracketed or dashed, case
 
 
 @given(st.lists(st.sampled_from(

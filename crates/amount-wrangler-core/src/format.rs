@@ -4,7 +4,7 @@ use crate::decimal::Decimal;
 use crate::error::Error;
 use crate::text::quoted;
 use crate::types::{joined, Amount, Basis, Kind};
-use crate::vocab::{currency_of, Currency, DOLLARS, KRONER, RUPEES, YEN};
+use crate::vocab::{currency_of, Currency, DOLLARS, KRONER, NOK_DKK, RUPEES, YEN};
 
 /// How digits are grouped and which scales are used.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -28,7 +28,7 @@ pub struct Unit {
     places: i32,
 }
 
-const UNITS: [Unit; 16] = [
+const UNITS: [Unit; 15] = [
     unit("one", 0),
     unit("K", 3),
     unit("thousand", 3),
@@ -44,7 +44,6 @@ const UNITS: [Unit; 16] = [
     unit("billion", 9),
     unit("T", 12),
     unit("trillion", 12),
-    unit("one", 0),
 ];
 
 const fn unit(name: &'static str, places: i32) -> Unit {
@@ -62,7 +61,7 @@ impl Unit {
     /// One of "K", "M", "B", "T", "L", "Cr", "mn", "bn", a full word such as "million", or "one".
     pub fn new(name: &str) -> Result<Unit, Error> {
         UNITS.into_iter().find(|u| u.name == name).ok_or_else(|| {
-            let names: Vec<_> = UNITS[..15].iter().map(|u| u.name).collect();
+            let names: Vec<_> = UNITS.iter().map(|u| u.name).collect();
             Error::Setting(format!(
                 "unknown unit {}: use one of {}",
                 quoted(name),
@@ -82,13 +81,12 @@ impl Unit {
 
     /// This unit, or the first below it that `size` is at least a tenth of.
     fn smaller(self, size: &Decimal) -> Unit {
-        let ladders: [&[&str]; 6] = [
+        let ladders: [&[&str]; 5] = [
             &["Cr", "L"],
             &["crore", "lakh"],
             &["T", "B", "M"],
             &["trillion", "billion", "million"],
             &["bn", "mn"],
-            &["mn"],
         ];
         let own = [self.name];
         let ladder = ladders
@@ -185,11 +183,14 @@ impl Format {
         }
         if self.unit.is_none() && (self.step_down || self.no_unit_name) {
             // The scale would differ from amount to amount, and nothing would say which it is.
-            return Err(Error::Setting("step_down and without_unit_name need a unit".into()));
+            return Err(Error::Setting(
+                "with no unit given there is no name to leave out and none to step down from"
+                    .into(),
+            ));
         }
         if self.step_down && self.no_unit_name {
             return Err(Error::Setting(
-                "step_down changes the unit, so its name cannot be left out".into(),
+                "stepping down changes the unit, so its name cannot be left out".into(),
             ));
         }
         let style = self.style.unwrap_or_else(|| {
@@ -238,7 +239,7 @@ impl Format {
             let mut size = value.abs().shift(-places);
             let mut text = size.to_string();
             if let Some(digits) = self.digits {
-                let mut cut = size.round_to(-(digits as i32));
+                let mut cut = size.round_to(-(digits.min(1_000) as i32));
                 if cut.is_zero() && !size.is_zero() {
                     // Two digits, without the zeros at their end.
                     cut = size.round_to(size.adjusted() - 1).shift(1).shift(-1);
@@ -266,7 +267,10 @@ impl Format {
             Basis::Unspecified => String::new(),
             basis => format!(" {}", basis.as_str()),
         };
-        Ok(format!("{about}{}{basis}", shown.join(" to ")))
+        // Norwegian or Danish, and "kr" could be Swedish too.
+        let open = amount.currency.is_none() && amount.currency_options == NOK_DKK;
+        let kroner = if open && self.symbol == Symbol::Usual { " kroner" } else { "" };
+        Ok(format!("{about}{}{kroner}{basis}", shown.join(" to ")))
     }
 
     fn mark(&self, amount: &Amount) -> Result<String, Error> {

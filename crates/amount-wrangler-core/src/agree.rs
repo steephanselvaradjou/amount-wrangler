@@ -9,6 +9,7 @@ const COARSE: i32 = 5;
 
 /// How two amounts agree, or what differs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum How {
     Exact,
     Rounded,
@@ -23,8 +24,25 @@ pub enum How {
     TooCoarse,
 }
 
+impl How {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            How::Exact => "exact",
+            How::Rounded => "rounded",
+            How::MoreDigits => "more digits",
+            How::Value => "value",
+            How::Currency => "currency",
+            How::Basis => "basis",
+            How::Kind => "kind",
+            How::Range => "range",
+            How::TooCoarse => "too coarse",
+        }
+    }
+}
+
 /// The answer of [`agrees`].
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct Agreement {
     pub how: How,
     /// How far the written amount is from the source, as a share of the source: 0.25 is 25% off.

@@ -62,8 +62,9 @@ pip install -e "./python[dev,mcp,pandas]"
    python scripts/compare.py check questions.jsonl javascript/tests/answers.mjs
    ```
 
-   Then write the new answers to the sample that all languages are held to, with
-   `python scripts/compare.py ask python tests/fixtures/answers.jsonl 42`.
+   If they are all meant, `python scripts/compare.py accept questions.jsonl python` writes them to
+   `tests/fixtures/corrected.jsonl`, for the review and for CI. Then write the sample that all languages are
+   held to: `python scripts/compare.py ask old tests/fixtures/answers.jsonl 42`.
 5. Add the change to the changelog, under Unreleased.
 
 ## Before a pull request

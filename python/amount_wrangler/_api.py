@@ -311,7 +311,7 @@ def find_amounts(
 
     The other settings are those of :func:`parse_amount`.
     """
-    given = settings(scale, None, basis or None, default_currency, decimal_mark, cr)
+    given = settings(scale, None, basis, default_currency, decimal_mark, cr)
     return [_found(f) for f in _core.find(_text(text, "find_amounts"), given, plain_numbers)]
 
 

@@ -14,7 +14,8 @@ use serde_json::{json, Map, Value};
 use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::values::{
-    amount, amount_from, decimal, notes, reading, scale, scale_from, style, tolerance,
+    amount, amount_from, currency, decimal, notes, one_of, reading, scale, scale_from, style,
+    text_of, tolerance,
 };
 
 /// Why there is no answer: the core's error, or a question that is wrong in itself.
@@ -66,7 +67,6 @@ pub fn version() -> String {
 }
 
 fn answer(question: &str, text: &str, given: &Value, written: &str) -> Answer {
-    let text_in = |name: &str| given[name].as_str();
     let is = |name: &str| given[name].as_bool() == Some(true);
     let amounts = |name: &str| -> Result<Vec<aw::Amount>, Wrong> {
         given[name].as_array().into_iter().flatten().map(amount_from).collect()
@@ -120,7 +120,7 @@ fn answer(question: &str, text: &str, given: &Value, written: &str) -> Answer {
             let one = |source| {
                 let a = aw::agrees(&written, source, &tolerance);
                 let error = a.error.as_ref().map(|e| e.to_string());
-                let how = how(a.how);
+                let how = a.how.as_str();
                 json!({ "agrees": a.agrees(), "how": how, "error": error, "notes": notes(&a.notes) })
             };
             amounts("sources")?.iter().map(one).collect()
@@ -128,19 +128,22 @@ fn answer(question: &str, text: &str, given: &Value, written: &str) -> Answer {
         // Writing.
         "format" => json!(format(given)?.write(&amount_from(&given["amount"])?)?),
         "unit" => {
-            let sizes: Result<Vec<aw::Decimal>, Wrong> =
-                given["values"].as_array().into_iter().flatten().map(decimal).collect();
-            let style = style(given)?.unwrap_or(aw::Style::International);
-            let fit =
-                if text_in("by") == Some("middle") { aw::Fit::Middle } else { aw::Fit::Largest };
-            let full = text_in("names") == Some("full");
-            json!(aw::choose_unit_for(&sizes?, style, fit, full)?.as_str())
+            let one = |value: &Value| match value {
+                Value::Object(_) => amount_from(value),
+                _ => Ok(aw::Amount::of(decimal(value)?, None)),
+            };
+            let values: Result<Vec<aw::Amount>, Wrong> =
+                given["values"].as_array().into_iter().flatten().map(one).collect();
+            let middle = one_of(given, "by", "middle", "largest")? == Some(true);
+            let fit = if middle { aw::Fit::Middle } else { aw::Fit::Largest };
+            let full = one_of(given, "names", "full", "short")? == Some(true);
+            json!(aw::choose_unit(&values?, style(given)?, fit, full)?.as_str())
         }
         "header" => {
-            let currency = text_in("currency").map(aw::Currency::new).transpose()?;
-            json!(aw::format_header(aw::Unit::new(text)?, currency, text_in("symbol"))?)
+            let (currency, symbol) = (currency(given, "currency")?, text_of(given, "symbol")?);
+            json!(aw::format_header(aw::Unit::new(text)?, currency, symbol)?)
         }
-        "column" => column(given)?,
+        "column" => column(given, unstated)?,
         "tool" => match aw::tool::call(given) {
             Ok(answer) => answer,
             Err(message) => return Err(Wrong::Call(message)),
@@ -172,20 +175,6 @@ fn found_amount(found: aw::Found, place: &mut impl FnMut(usize) -> usize) -> Val
     })
 }
 
-fn how(how: aw::How) -> &'static str {
-    match how {
-        aw::How::Exact => "exact",
-        aw::How::Rounded => "rounded",
-        aw::How::MoreDigits => "more digits",
-        aw::How::Value => "value",
-        aw::How::Currency => "currency",
-        aw::How::Basis => "basis",
-        aw::How::Kind => "kind",
-        aw::How::Range => "range",
-        aw::How::TooCoarse => "too coarse",
-    }
-}
-
 fn format(given: &Value) -> Result<aw::Format, Wrong> {
     let mut format = aw::Format::new();
     if let Some(style) = style(given)? {
@@ -194,13 +183,14 @@ fn format(given: &Value) -> Result<aw::Format, Wrong> {
     if let Some(digits) = given["digits"].as_u64() {
         format = format.digits(digits as u32);
     }
-    if let Some(unit) = given["unit"].as_str() {
+    if let Some(unit) = text_of(given, "unit")? {
         format = format.unit(aw::Unit::new(unit)?);
     }
     match &given["symbol"] {
         Value::String(symbol) => format = format.symbol(symbol),
         Value::Bool(false) => format = format.symbol(""),
-        _ => {}
+        Value::Null => {}
+        other => return Err(Wrong::Call(format!("symbol must be a mark or false, not {other}"))),
     }
     if given["unitName"] == false {
         format = format.without_unit_name();
@@ -214,14 +204,18 @@ fn format(given: &Value) -> Result<aw::Format, Wrong> {
     Ok(format)
 }
 
-fn column(given: &Value) -> Answer {
+fn column(given: &Value, unstated: aw::Unstated) -> Answer {
     let list = |name: &str| given[name].as_array().map(Vec::as_slice).unwrap_or_default();
-    // A cell is null, text, or a list of one text, which is a number.
+    // A cell is null, text, or a list of one text, which is a number. JavaScript prints 1e-7.
+    let numbers: Vec<Option<String>> =
+        list("cells").iter().map(|cell| Some(decimal(cell.get(0)?).ok()?.to_string())).collect();
     let cells: Vec<aw::Cell> = list("cells")
         .iter()
-        .map(|cell| match cell {
-            Value::String(text) => aw::Cell::Text(text),
-            Value::Array(_) => aw::Cell::Number(cell[0].as_str().unwrap_or("")),
+        .zip(&numbers)
+        .map(|(cell, number)| match (cell, number) {
+            (Value::String(text), _) => aw::Cell::Text(text),
+            (_, Some(number)) => aw::Cell::Number(number),
+            (Value::Array(_), _) => aw::Cell::Number(cell[0].as_str().unwrap_or("")),
             _ => aw::Cell::Empty,
         })
         .collect();
@@ -229,8 +223,8 @@ fn column(given: &Value) -> Answer {
     let settings = given["settings"].clone();
     let key = settings.to_string();
     let reader = reader(&settings, if settings.is_null() { "" } else { &key })?;
-    let read = reader.read_column(given["name"].as_str(), &cells, &labels)?;
-    let currencies = |unstated| match read.currencies(unstated) {
+    let read = reader.read_column(text_of(given, "name")?, &cells, &labels)?;
+    let currencies = match read.currencies(unstated) {
         Ok(shared) => json!(shared.iter().map(|c| c.as_str()).collect::<Vec<_>>()),
         Err(error) => json!({ "code": error.code(), "message": error.to_string() }),
     };
@@ -241,7 +235,7 @@ fn column(given: &Value) -> Answer {
         "issues": read.issues.iter().map(issue).collect::<Vec<_>>(),
         "notes": notes(&read.notes), "blank": read.blank, "unread": read.unread(),
         "scale": read.scale.as_ref().map(scale),
-        "currencies": currencies(aw::Unstated::Assume),
+        "currencies": currencies,
     }))
 }
 
@@ -251,12 +245,17 @@ thread_local! {
     static KEPT: RefCell<HashMap<String, Rc<aw::Reader>>> = RefCell::default();
 }
 const MOST: usize = 4096;
+/// Longer than any header and label that are read, in bytes. What is refused is not kept.
+const LONGEST: usize = 12_000;
 
 fn reader(given: &Value, written: &str) -> Result<Rc<aw::Reader>, Wrong> {
     if let Some(reader) = KEPT.with_borrow(|kept| kept.get(written).cloned()) {
         return Ok(reader);
     }
     let reader = Rc::new(new_reader(given)?);
+    if written.len() > LONGEST {
+        return Ok(reader);
+    }
     KEPT.with_borrow_mut(|kept| {
         if kept.len() >= MOST {
             kept.clear();
@@ -267,39 +266,32 @@ fn reader(given: &Value, written: &str) -> Result<Rc<aw::Reader>, Wrong> {
 }
 
 fn new_reader(given: &Value) -> Result<aw::Reader, Wrong> {
-    if let Some(label) = given["label"].as_str() {
+    if let Some(label) = text_of(given, "label")? {
         // A column has one header and many rows, so the header is worked out once for all.
         let mut column = given.as_object().cloned().unwrap_or_else(Map::new);
         column.remove("label");
         let column = Value::from(column);
         return Ok(reader(&column, &column.to_string())?.row(label));
     }
-    let one_of = |name: &str, first: &str, second: &str| match &given[name] {
-        Value::Null => Ok(None),
-        Value::String(text) if text == first => Ok(Some(true)),
-        Value::String(text) if text == second => Ok(Some(false)),
-        other => {
-            Err(Wrong::Call(format!("{name} must be \"{first}\" or \"{second}\", not {other}")))
-        }
-    };
     let mut reader = aw::Reader::new();
     reader = match &given["scale"] {
         Value::Null => reader,
         Value::String(header) => reader.header(header),
-        known => reader.scale(scale_from(known)?),
+        known @ Value::Object(_) => reader.scale(scale_from(known)?),
+        other => return Err(Wrong::Call(format!("scale must be a header, not {other}"))),
     };
-    if let Some(gross) = one_of("basis", "gross", "net")? {
+    if let Some(gross) = one_of(given, "basis", "gross", "net")? {
         reader = reader.basis(if gross { aw::Basis::Gross } else { aw::Basis::Net });
     }
-    if let Some(dot) = one_of("decimalMark", ".", ",")? {
+    if let Some(dot) = one_of(given, "decimalMark", ".", ",")? {
         reader =
             reader.decimal_mark(if dot { aw::DecimalMark::Dot } else { aw::DecimalMark::Comma });
     }
-    if let Some(crore) = one_of("cr", "crore", "credit")? {
+    if let Some(crore) = one_of(given, "cr", "crore", "credit")? {
         reader = reader.cr(if crore { aw::Cr::Crore } else { aw::Cr::Credit });
     }
-    if let Some(code) = given["defaultCurrency"].as_str() {
-        reader = reader.default_currency(aw::Currency::new(code)?);
+    if let Some(code) = currency(given, "defaultCurrency")? {
+        reader = reader.default_currency(code);
     }
     Ok(reader)
 }

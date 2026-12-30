@@ -27,9 +27,6 @@ use crate::vocab::{
 const MAX_LENGTH: usize = 200;
 const MAX_LABEL: usize = 500;
 const CHINESE_DIGITS: &str = "〇零一二三四五六七八九十百千万萬億亿兆壱壹弐贰参叁肆伍陆柒捌玖拾佰仟";
-/// How many times the first end of a range the second may be, if both have a currency and one a
-/// scale.
-pub(crate) const CLOSE: i32 = 10;
 
 /// What a `Cr` is that could be either.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -58,6 +55,7 @@ pub fn diagnose(text: &str) -> Diagnostic {
 
 /// How sure the answer is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Status {
     /// Everything was written.
     Ok,
@@ -82,6 +80,7 @@ impl Status {
 
 /// What was read, or why nothing was.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct Diagnostic {
     pub text: String,
     pub status: Status,
@@ -1006,7 +1005,10 @@ impl Cell<'_> {
         if !self.column.row_note.is_empty() {
             self.notes.add(NoteCode::AssumedMoney, &self.column.row_note, LIKELY);
         }
-        Ok(scale.places as i32)
+        match i32::try_from(scale.places) {
+            Ok(places) if places <= 1_000 => Ok(places),
+            _ => Err(Error::Setting(format!("a scale of {} places is too large", scale.places))),
+        }
     }
 
     fn own_scale(&mut self, scales: &[Run]) {
@@ -1133,6 +1135,7 @@ impl Cell<'_> {
         let (first, second) = (read(low)?, read(high)?);
         if first < second {
             if !low.options.is_empty() && !high.options.is_empty() && !first.is_zero() {
+                // Within ten times of each other.
                 if second > first.shift(1) {
                     return Err(Error::ambiguous(format!(
                         "the first number in {} has a currency and no scale: it may be written out \

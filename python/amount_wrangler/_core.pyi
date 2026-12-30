@@ -1,8 +1,9 @@
 """The Rust core. What is public has its documentation in ``_api.py`` and ``_types.py``."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
-from typing import Any, Self
+from typing import Any, Self, final
 
 from ._types import Basis, Kind, Note
 
@@ -12,6 +13,7 @@ Reading = tuple[str, Amount | None, str, list[str], list[Note]]
 Found = tuple[str, int, int, Reading, str]
 Settings = tuple[Any, ...] | None
 
+@final
 @dataclass(frozen=True)
 class Amount:
     low: Decimal
@@ -26,6 +28,13 @@ class Amount:
     notes: tuple[Note, ...] = field(default=(), compare=False)
     text: str = field(default="", compare=False)
 
+    # Notes may be given as plain text; what is read back are all `Note`s.
+    def __init__(
+        self, low: Decimal | int, high: Decimal | int, kind: Kind = ..., currency: str | None = ...,
+        currency_options: Sequence[str] = ..., basis: Basis = ..., approximate: bool = ...,
+        quantum: Decimal | None = ..., confidence: float = ..., notes: Sequence[str] = ...,
+        text: str = ...,
+    ) -> None: ...
     @classmethod
     def of(
         cls, value: Decimal | int, currency: str | None = None, basis: Basis | str = ...,
@@ -46,6 +55,7 @@ class Amount:
     def __gt__(self, other: Amount) -> bool: ...
     def __ge__(self, other: Amount) -> bool: ...
 
+@final
 @dataclass(frozen=True)
 class Scale:
     multiplier: int

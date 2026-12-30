@@ -41,6 +41,9 @@ impl fmt::Display for NotADecimal {
 
 impl std::error::Error for NotADecimal {}
 
+/// How far from 1 the last digit may be, as a power of ten. Nothing real comes near.
+const FARTHEST: i32 = 1_000_000;
+
 /// Adding 1E+999999 to 0.01 exactly would need a million digits. Nothing real comes near.
 const MOST_DIGITS: i64 = 10_000;
 
@@ -96,12 +99,16 @@ impl Decimal {
     }
 
     /// The number times ten to the `places`, exact and written out in full.
+    ///
+    /// # Panics
+    ///
+    /// If its last digit would be a million places from the point or more.
     pub fn shift(&self, places: i32) -> Decimal {
         if self.is_zero() {
             return Decimal::ZERO;
         }
         let mut new = self.clone();
-        new.exponent += places;
+        new.exponent = near(new.exponent, places);
         if new.exponent > 0 {
             new.digits.resize(new.digits.len() + new.exponent as usize, 0);
             new.exponent = 0;
@@ -117,8 +124,12 @@ impl Decimal {
 
     /// The same number times ten to the `places`, with the digits it has: `5.0` moved by 2 is
     /// `5.0` with its last digit in the tens. [`Decimal::shift`] writes it out in full.
+    ///
+    /// # Panics
+    ///
+    /// If its last digit would be a million places from the point or more.
     pub fn moved(mut self, places: i32) -> Decimal {
-        self.exponent += places;
+        self.exponent = near(self.exponent, places);
         self
     }
 
@@ -270,7 +281,7 @@ impl Decimal {
 
     /// The number as `digits` and the power of ten of the last one: `-1234.50` is `-123450` and -2.
     pub fn digits_and_exponent(&self) -> (String, i32) {
-        (self.clone().moved(-self.exponent).to_string(), self.exponent)
+        (Decimal { exponent: 0, ..self.clone() }.to_string(), self.exponent)
     }
 
     /// The closest `f64`. An `f64` cannot hold most decimals exactly.
@@ -291,13 +302,24 @@ impl Decimal {
                 }
                 continue;
             }
-            value = value.checked_mul(10)?.checked_add(i128::from(digit))?;
+            // Below zero, where there is room for one more.
+            value = value.checked_mul(10)?.checked_sub(i128::from(digit))?;
         }
         if value != 0 && self.exponent > 0 {
             value = value.checked_mul(10i128.checked_pow(self.exponent as u32)?)?;
         }
-        Some(if self.negative { -value } else { value })
+        if self.negative {
+            Some(value)
+        } else {
+            value.checked_neg()
+        }
     }
+}
+
+fn near(exponent: i32, places: i32) -> i32 {
+    let new = exponent.saturating_add(places);
+    assert!(new.abs_diff(0) <= FARTHEST.unsigned_abs(), "a decimal number too far from 1");
+    new
 }
 
 /// Whether the whole number `a` is below `b`. Neither starts with a zero.
@@ -367,11 +389,20 @@ macro_rules! from_whole {
 from_whole!(i32 i64 i128 u32 u64 u128);
 
 impl fmt::Display for Decimal {
+    /// As for the numbers of Rust: `{:.2}` rounds to two decimals, halves away from zero, and
+    /// `{:>12}`, `{:012}` and `{:+}` do what they do there.
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        let mut out = String::with_capacity(self.digits.len() + 3);
-        if self.is_negative() {
-            out.push('-');
+        if let Some(digits) = f.precision() {
+            let rounded = self.round_to(-(digits.min(FARTHEST as usize) as i32));
+            return f.pad_integral(!rounded.is_negative(), "", &rounded.unsigned());
         }
+        f.pad_integral(!self.is_negative(), "", &self.unsigned())
+    }
+}
+
+impl Decimal {
+    fn unsigned(&self) -> String {
+        let mut out = String::with_capacity(self.digits.len() + 3);
         let length = self.digits.len() as i32;
         let whole = length + self.exponent;
         if self.is_zero() || whole <= 0 {
@@ -392,7 +423,7 @@ impl fmt::Display for Decimal {
         if !self.is_zero() && self.exponent > 0 {
             out.extend(std::iter::repeat_n('0', self.exponent as usize));
         }
-        f.pad(&out)
+        out
     }
 }
 

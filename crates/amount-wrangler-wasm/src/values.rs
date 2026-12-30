@@ -27,6 +27,7 @@ pub fn amount(a: &aw::Amount) -> Value {
         "notes": notes(&a.notes),
         "text": a.text,
         "string": a.to_string(),
+        "isRange": a.is_range(),
     })
 }
 
@@ -44,6 +45,27 @@ pub fn scale(s: &aw::Scale) -> Value {
     })
 }
 
+/// What a setting says, if it is there.
+pub fn text_of<'v>(given: &'v Value, name: &str) -> Result<Option<&'v str>, Wrong> {
+    match &given[name] {
+        Value::Null => Ok(None),
+        Value::String(text) => Ok(Some(text)),
+        other => Err(Wrong::Call(format!("{name} must be text, not {other}"))),
+    }
+}
+
+/// One of two words.
+pub fn one_of(given: &Value, name: &str, first: &str, second: &str) -> Result<Option<bool>, Wrong> {
+    match &given[name] {
+        Value::Null => Ok(None),
+        Value::String(text) if text == first => Ok(Some(true)),
+        Value::String(text) if text == second => Ok(Some(false)),
+        other => {
+            Err(Wrong::Call(format!("{name} must be \"{first}\" or \"{second}\", not {other}")))
+        }
+    }
+}
+
 /// A number as JavaScript prints it: `1234.5`, `1e-7`.
 pub fn decimal(value: &Value) -> Result<aw::Decimal, Wrong> {
     let text = value.as_str().unwrap_or("");
@@ -55,8 +77,8 @@ pub fn decimal(value: &Value) -> Result<aw::Decimal, Wrong> {
     }
 }
 
-fn currency(value: &Value) -> Result<Option<aw::Currency>, Wrong> {
-    Ok(value.as_str().map(aw::Currency::new).transpose()?)
+pub fn currency(given: &Value, name: &str) -> Result<Option<aw::Currency>, Wrong> {
+    Ok(text_of(given, name)?.map(aw::Currency::new).transpose()?)
 }
 
 fn currencies(value: &Value) -> Result<Vec<aw::Currency>, Wrong> {
@@ -66,6 +88,9 @@ fn currencies(value: &Value) -> Result<Vec<aw::Currency>, Wrong> {
 
 pub fn amount_from(value: &Value) -> Result<aw::Amount, Wrong> {
     let call = |message: &str| Err(Wrong::Call(message.into()));
+    if !value.is_object() {
+        return call("this takes an Amount: parseAmount reads one from text");
+    }
     let (low, high) = (decimal(&value["low"])?, decimal(&value["high"])?);
     if low > high {
         return Err(Wrong::Call(format!("low {low} is above high {high}")));
@@ -82,7 +107,7 @@ pub fn amount_from(value: &Value) -> Result<aw::Amount, Wrong> {
         _ => return call("basis must be \"gross\", \"net\" or \"unspecified\""),
     };
     let (currency, options) =
-        (currency(&value["currency"])?, currencies(&value["currencyOptions"])?);
+        (currency(value, "currency")?, currencies(&value["currencyOptions"])?);
     if currency.is_some() && !options.is_empty() {
         return call("give a currency or its options, not both");
     }
@@ -115,7 +140,7 @@ pub fn scale_from(value: &Value) -> Result<aw::Scale, Wrong> {
     let places = value["places"].as_u64().filter(|p| *p <= 100);
     Ok(aw::Scale {
         places: places.ok_or(Wrong::Call("places must be a whole number from 0".into()))? as u32,
-        currency: currency(&value["currency"])?,
+        currency: currency(value, "currency")?,
         currency_options: currencies(&value["currencyOptions"])?,
         exceptions: exceptions.filter_map(Value::as_str).map(String::from).collect(),
         text: value["text"].as_str().unwrap_or("").into(),
@@ -123,12 +148,8 @@ pub fn scale_from(value: &Value) -> Result<aw::Scale, Wrong> {
 }
 
 pub fn style(given: &Value) -> Result<Option<aw::Style>, Wrong> {
-    match given["style"].as_str() {
-        None => Ok(None),
-        Some("indian") => Ok(Some(aw::Style::Indian)),
-        Some("international") => Ok(Some(aw::Style::International)),
-        _ => Err(Wrong::Call("style must be \"indian\" or \"international\"".into())),
-    }
+    let indian = one_of(given, "style", "indian", "international")?;
+    Ok(indian.map(|yes| if yes { aw::Style::Indian } else { aw::Style::International }))
 }
 
 pub fn tolerance(given: &Value, unstated: aw::Unstated) -> Result<aw::Tolerance, Wrong> {

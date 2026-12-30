@@ -103,6 +103,8 @@ type Kept = HashMap<u64, Vec<(Key, Arc<aw::Reader>)>>;
 
 /// A reader works its header and label out once, so those in use are kept.
 const MOST: usize = 4096;
+/// Longer than any header or label that is read, in bytes. What is refused is not kept.
+const LONGEST: usize = 8_000;
 
 impl Settings {
     pub fn reader(self) -> PyResult<Arc<aw::Reader>> {
@@ -144,6 +146,14 @@ impl Key {
             None => self.make(),
         };
         let reader = Arc::new(reader);
+        let header = match &self.header {
+            Header::Text(text) => text.len(),
+            Header::Known(scale) => scale.text.len(),
+            Header::None => 0,
+        };
+        if header.max(self.label.as_ref().map_or(0, String::len)) > LONGEST {
+            return reader;
+        }
         if kept.len() >= MOST {
             kept.clear();
         }

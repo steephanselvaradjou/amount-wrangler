@@ -2,17 +2,33 @@
 
 ## Unreleased
 
-No answer changes.
+### Changes answers
+
+Wrong without saying so. Single amounts read as before; these are about texts and headers:
+
+- `find_amounts` reads the dash in `Revenue - €5 million` and `Authorized – 4.6 billion shares` as part of the
+  sentence, with the new note `dash_before` and at confidence 0.8. It gave minus 5 million. A minus right before
+  its amount, or in front of an amount alone on its line, is still one.
+- `find_amounts` keeps the currency of `5 million US$`, `5 Mio. US$` and `USD$5 million`, which it dropped, and
+  finds `500 US$`. Dollars that it does not know, as in `TT$5 million`, are found and refused.
+- `find_amounts` finds `US$5-million` as a whole and refuses it, as `parse_amount` does. It gave US$5. `10-million-euro`
+  and `5-percent` are found too.
+- The headers `R'000 000` and `US$ 000 000` are millions. They were read as thousands.
+- The headers `₹ in '00`, `US$ (1,000)`, `$ (add 000)` and `£000m` raise. Part of what they say was ignored.
+- `find_amounts` finds an amount in words, and the "in millions" that a text states, however long the text is. In
+  texts of 50,000 characters and more it could miss them.
+- `5 million kroner` is written as that. It was written as `5 million`.
 
 ### The rules are in Rust now, for Python and JavaScript
 
-- The Python package calls a core written in Rust. 170,101 answers, to real reports, the tests and made-up
-  texts, are the same as those of the Python code before it. A finished package comes for Windows, macOS
+- The Python package calls a core written in Rust. Of 171,245 answers, to real reports, the tests and made-up
+  texts, all but the 521 changed above are the same as those of 0.4.0. A finished package comes for Windows, macOS
   and Linux; elsewhere, `pip` needs a Rust compiler.
 - Python 3.11 is the oldest supported.
 - `Amount`, `Scale` and the functions stay as they were, and `dataclasses.replace` still works. The modules
   behind them, such as `amount_wrangler.parse`, are gone: import from `amount_wrangler`. A pickle made by
-  an older version cannot be read.
+  an older version cannot be read. The two classes cannot be subclassed any more, setting a field raises an
+  `AttributeError` that is no `FrozenInstanceError`, and settings such as `plain_numbers` take `True` and not `1`.
 - New: a package for JavaScript and TypeScript, `npm install amount-wrangler`, and one for Rust. All three have
   the same rules, answers and version.
 - Notes and errors have a `code` for programs, the same in every language, while their words may change. In

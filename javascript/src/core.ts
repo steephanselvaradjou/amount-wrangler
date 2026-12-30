@@ -43,6 +43,31 @@ export function ask<T>(question: string, text = "", given?: object): T {
   return answer as T;
 }
 
+export function text(value: unknown, name: string): string {
+  if (typeof value === "string") return value;
+  throw new TypeError(`${name} reads text, not ${value === null ? "null" : typeof value}`);
+}
+
+const FLAGS = new Set(["strict", "plainNumbers", "unitName", "roundedMark", "stepDown"]);
+
+/**
+ * The options that were given, without those that are null. One with a name that `name` does not
+ * know is an error, since to leave it out could change the answer: `decimal_mark`.
+ */
+export function options<T extends object>(given: T | null | undefined, known: readonly (keyof T)[], name: string): T {
+  if (given === null || given === undefined) return {} as T;
+  if (typeof given !== "object") throw new TypeError(`${name} takes its options as an object, not ${typeof given}`);
+  const said = Object.entries(given).filter(([key, value]) => {
+    if (value === undefined || value === null) return false;
+    if (!known.includes(key as keyof T)) {
+      throw new TypeError(`${name} has no option ${JSON.stringify(key)}: it has ${known.join(", ")}`);
+    }
+    if (FLAGS.has(key) && typeof value !== "boolean") throw new TypeError(`${key} must be true or false`);
+    return true;
+  });
+  return Object.fromEntries(said) as T;
+}
+
 export function version(): string {
   needed();
   return wasm.version();

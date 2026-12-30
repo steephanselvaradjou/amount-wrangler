@@ -12,11 +12,13 @@ dist/
 .ruff_cache/
 .coverage
 htmlcov/
+coverage.xml
 .hypothesis/
 
 # The last release, for scripts/compare.py
 /old/
 /old.tar
+/questions.jsonl
 
 # Rust
 /target/

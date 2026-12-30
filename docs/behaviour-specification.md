@@ -79,7 +79,9 @@ Two amounts are equal if they mean the same: `5.0 million` equals `5,000,000`. `
 | `5-` | | refused |
 | `-0` | | `0` |
 
-In a sentence, brackets around an amount do not make it negative; a note says that they might.
+In a sentence, brackets around an amount do not make it negative. Around a bare one, such as `($510)`, a note says
+that they might. A dash with a space after it is a minus only where the amount stands alone, on its line or after a
+colon. In `Revenue - €5 million` it belongs to the sentence, and a note says so.
 
 ## Scales
 
@@ -98,6 +100,7 @@ In a sentence, brackets around an amount do not make it negative; a note says th
 | `5 lakh crore` | | `5000000000000` |
 | `5 million million` | | refused |
 | `$ 5 mil` | | refused |
+| `US$5-million` | | refused |
 
 A letter that is also something else, such as `m` for metres, needs a currency beside it. A unit that is not
 known, or is misspelt, is refused and never dropped.
@@ -114,6 +117,9 @@ known, or is misspelt, is refused and never dropped.
 | `€5` | default currency: USD | `5` EUR |
 | `5` | default currency: USD | `5` USD `default_currency` |
 | `$5€` | | refused |
+| `5 million US$` | | `5000000` USD |
+| `TT$5` | | refused |
+| `5 million kroner` | | `5000000` open `open_currency` |
 
 ## Ranges, percentages and other words
 
@@ -146,6 +152,9 @@ known, or is misspelt, is refused and never dropped.
 | `1,234` | header: (Mio. €) | unclear |
 | `5` | header: Revenue | unclear |
 | `5` | header: $ Millon | unclear |
+| `5` | header: US$'000 000 | `5000000` USD |
+| `5` | header: US$ (1,000) | unclear |
+| `5` | header: £000m | unclear |
 
 The header is part of the reading. The row's name says whether an exception applies to it, and whether it is
 money at all. A cell with its own scale or a percent sign is clear without its header.
@@ -156,8 +165,8 @@ money at all. A cell with its own scale or a percent sign is clear without its h
 empty, never read as 0, because some tables mean "none" by them and some "not known".
 
 Reading a column never stops at a bad cell. The result has an amount or nothing for each cell, a list of the cells
-to look at, and notes that hold for the whole column. It raises only if the header itself is unclear, or the
-column's name states another scale than its header. Taking plain numbers out of a column raises if the cells do
+to look at, and notes that hold for the whole column. It raises only if the header itself is unclear, or if the
+column's name contradicts it: another scale or currency, or a name that is not money, such as `Employees`. Taking plain numbers out of a column raises if the cells do
 not all mean the same kind of thing, since numbers alone have nowhere to say that one of them is in dollars.
 
 ## Amounts in a text
@@ -176,14 +185,16 @@ Amounts are added, subtracted and compared only if they mean the same thing. Dif
 a percentage with an amount are errors; so is a range, which has no single value. Sums are exact.
 
 If only one of the two states its currency or basis, it is taken to hold for both, with a note and a lower
-`confidence`. In strict mode that is an error.
+`confidence`. In strict mode that is an error. `compare` in JavaScript is strict unless told otherwise, since -1, 0
+and 1 leave no place for a note; Python gives a warning there.
 
 A figure **agrees** with its source if it is the source, or the source rounded to the digits that the figure shows. It
 works one way: a figure with more digits than its source does not agree. Rounding by more than 5% gets a note.
 
 ## Writing
 
-What is written without `digits` reads back as the same amount. With them, halves round away from zero, on the
+What is written without `digits` reads back as the same amount, but for the 20 currency codes that are also
+words, such as `ALL` and `TOP`: `ALL 5` is refused. With them, halves round away from zero, on the
 number as it is written: 1.005 becomes 1.01. A `~` marks what rounding changed. An amount that would be cut to
 zero keeps two digits: 4,000 euros in millions is `€0.004 M`.
 
@@ -246,6 +257,7 @@ version.
 | `limit` | a word such as "over" makes it a limit |
 | `rate` | what follows makes it a rate, such as "per share" |
 | `in_brackets` | it stands in brackets, which may make it negative |
+| `dash_before` | a dash before it was taken as part of the sentence, not as a minus |
 | `basis_before` | "gross" or "net" before it was taken to be about it |
 | `scale_from_list` | the scale at the end of a list was used |
 | `as_written` | it was read as it stands, and not in the unit of the text |

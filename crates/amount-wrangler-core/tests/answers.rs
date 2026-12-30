@@ -28,7 +28,7 @@ fn cases(text: &str) -> Vec<Value> {
     cases
 }
 
-// The cases that every version of the library is held to, copied from the Python repository.
+// The cases that the packages for all languages are held to.
 
 #[test]
 fn writes_the_shared_cases() {

@@ -1,5 +1,7 @@
-import { Amount, type AmountData, type Note, numeral, type Numeric, type StrictOption } from "./amount.ts";
-import { ask, version as coreVersion } from "./core.ts";
+import {
+  Amount, type AmountData, amountRead, type Note, numeral, type Numeric, type ReadAmount, type StrictOption,
+} from "./amount.ts";
+import { ask, options as known, text, version as coreVersion } from "./core.ts";
 import { errorFrom } from "./errors.ts";
 
 export { Amount } from "./amount.ts";
@@ -60,17 +62,24 @@ export interface Found {
   readonly limit: string;
 }
 
-type Raw<T> = Omit<T, "amount" | "reading"> & { amount: AmountData | null };
+type Raw<T> = Omit<T, "amount" | "reading"> & { amount: ReadAmount | null };
 
-function given(options: object | undefined): object | undefined {
-  if (!options) return undefined;
-  const said = Object.entries(options).filter(([, value]) => value !== undefined && value !== null);
-  return said.length ? Object.fromEntries(said) : undefined;
+const TEXT = ["scale", "defaultCurrency", "decimalMark", "cr"] as const;
+const READ = [...TEXT, "label", "basis"] as const;
+
+/** The options, or nothing if there are none, which is the fastest way to ask. */
+function some(options: object): object | undefined {
+  return Object.keys(options).length ? options : undefined;
 }
 
-function text(value: unknown, name: string): string {
-  if (typeof value === "string") return value;
-  throw new TypeError(`${name} reads text, not ${value === null ? "null" : typeof value}`);
+function settings(options: ReadOptions | undefined, name: string): object | undefined {
+  return options ? some(known(options, READ, name)) : undefined;
+}
+
+/** The items of a list. Text is a list of letters, which nobody means. */
+function list<T>(items: Iterable<T>, name: string): T[] {
+  if (typeof items === "string") throw new TypeError(`${name} is a list, not a text`);
+  return [...items];
 }
 
 function amountOf(amount: Amount | AmountData | string): Amount {
@@ -90,16 +99,16 @@ function amountOf(amount: Amount | AmountData | string): Amount {
  * ```
  */
 export function parseAmount(amount: string, options?: ReadOptions): Amount {
-  return new Amount(ask("parse", text(amount, "parseAmount"), given(options)));
+  return amountRead(ask("parse", text(amount, "parseAmount"), settings(options, "parseAmount")));
 }
 
 /** `parseAmount`, explaining itself instead of throwing on the text. */
 export function diagnose(amount: string, options?: ReadOptions): Diagnostic {
-  return diagnostic(ask("diagnose", text(amount, "diagnose"), given(options)));
+  return diagnostic(ask("diagnose", text(amount, "diagnose"), settings(options, "diagnose")));
 }
 
 function diagnostic(raw: Raw<Diagnostic>): Diagnostic {
-  return { ...raw, amount: raw.amount && new Amount(raw.amount) };
+  return { ...raw, amount: raw.amount && amountRead(raw.amount) };
 }
 
 /**
@@ -123,7 +132,8 @@ export interface FindOptions extends Omit<ReadOptions, "label"> {
  * that states it once, as in "(dollars in millions)", and then writes `$510`.
  */
 export function findAmounts(longText: string, options?: FindOptions): Found[] {
-  return ask<RawFound[]>("find", text(longText, "findAmounts"), given(options)).map(found);
+  const said = known(options, [...TEXT, "basis", "plainNumbers"], "findAmounts");
+  return ask<RawFound[]>("find", text(longText, "findAmounts"), some(said)).map(found);
 }
 
 type RawFound = Omit<Found, "amount" | "reading"> & { reading: Raw<Diagnostic> };
@@ -161,22 +171,21 @@ export interface CheckOptions extends Omit<ReadOptions, "label" | "basis">, Agre
 export function checkText(
   longText: string, sources: Iterable<Amount | AmountData | Found | string>, options: CheckOptions = {},
 ): Checked[] {
-  if (typeof sources === "string") throw new TypeError("sources is a list of amounts, not a text");
-  const { strict, maxError, ...settings } = options;
+  const { strict, maxError, ...settings } = known(options, [...TEXT, "strict", "maxError"], "checkText");
   const places: number[] = [];
-  const known: Amount[] = [];
+  const amounts: Amount[] = [];
   let place = 0;
-  for (const source of sources) {
+  for (const source of list(sources, "sources")) {
     const amount = typeof source === "string"
-      ? parseAmount(source, { defaultCurrency: options.defaultCurrency ?? null })
+      ? parseAmount(source, { defaultCurrency: settings.defaultCurrency ?? null })
       : "reading" in source ? source.amount : amountOf(source);
     if (amount) {
       places.push(place);
-      known.push(amount);
+      amounts.push(amount);
     }
     place += 1;
   }
-  const asked = { sources: known, settings: given(settings) ?? null, strict, maxError: limit(maxError) };
+  const asked = { sources: amounts, settings: some(settings) ?? null, strict, maxError: limit(maxError) };
   type RawChecked = Omit<Checked, "found" | "supported"> & { found: RawFound };
   return ask<RawChecked[]>("check", text(longText, "checkText"), asked).map((raw) => ({
     ...raw,
@@ -186,8 +195,8 @@ export function checkText(
   }));
 }
 
-function limit(maxError: Numeric | undefined): string | undefined {
-  return maxError === undefined ? undefined : numeral(maxError, "maxError");
+function limit(maxError: Numeric | null | undefined): string | undefined {
+  return maxError === undefined || maxError === null ? undefined : numeral(maxError, "maxError");
 }
 
 /** The answer of `agrees`. */
@@ -210,29 +219,29 @@ export interface Agreement {
 export function agrees(
   written: Amount | AmountData | string, source: Amount | AmountData | string, options: AgreeOptions = {},
 ): Agreement {
-  return agreements(written, [source], options)[0] as Agreement;
+  return agreements(written, [source], options, "agrees")[0] as Agreement;
 }
 
 /** The place in `sources` of each one that `written` agrees with, and how it does. */
 export function findAgreeing(
   written: Amount | AmountData | string, sources: Iterable<Amount | AmountData | string>, options: AgreeOptions = {},
 ): { index: number; agreement: Agreement }[] {
-  return agreements(written, [...sources], options)
+  return agreements(written, list(sources, "sources"), options, "findAgreeing")
     .map((agreement, index) => ({ index, agreement }))
     .filter((one) => one.agreement.agrees);
 }
 
 function agreements(
-  written: Amount | AmountData | string, sources: (Amount | AmountData | string)[], options: AgreeOptions,
+  written: Amount | AmountData | string, sources: (Amount | AmountData | string)[], options: AgreeOptions, name: string,
 ): Agreement[] {
-  const { strict, maxError } = options;
+  const { strict, maxError } = known(options, ["strict", "maxError"], name);
   const asked = { written: amountOf(written), sources: sources.map(amountOf), strict, maxError: limit(maxError) };
   return ask("agrees", "", asked);
 }
 
 /** The sum, refusing amounts that do not mean the same thing. */
 export function total(amounts: Iterable<Amount | AmountData>, options: StrictOption = {}): Amount {
-  return new Amount(ask("total", "", { amounts: [...amounts], ...options }));
+  return amountRead(ask("total", "", { amounts: list(amounts, "amounts"), ...known(options, ["strict"], "total") }));
 }
 
 export type Style = "indian" | "international";
@@ -259,17 +268,20 @@ export interface FormatOptions {
 
 /** `€52 million`, or in the form that the options say. An amount is never written as zero. */
 export function formatAmount(amount: Amount | AmountData, options: FormatOptions = {}): string {
-  const { digits, symbol } = options;
+  const said = known(
+    options, ["style", "digits", "unit", "symbol", "unitName", "roundedMark", "stepDown"], "formatAmount",
+  );
+  const { digits, symbol } = said;
   if (digits !== undefined && !(Number.isInteger(digits) && digits >= 0 && digits <= 1000)) {
     throw new TypeError(`digits must be a whole number from 0, not ${digits}`);
   }
   if (symbol === "") throw new TypeError("symbol must be a mark, or false for none");
-  return ask("format", "", { ...options, amount });
+  return ask("format", "", { ...said, amount });
 }
 
 /** `(US$ M)`: the header of a column whose cells leave out the currency and the unit. */
 export function formatHeader(unit: Unit = "one", currency?: string | null, options: { symbol?: string } = {}): string {
-  return ask("header", unit, { currency, ...options });
+  return ask("header", text(unit, "formatHeader"), { currency, ...known(options, ["symbol"], "formatHeader") });
 }
 
 export interface UnitOptions {
@@ -284,24 +296,15 @@ export interface UnitOptions {
 export function chooseUnit(
   values: Iterable<Amount | Numeric | null | undefined>, options: UnitOptions = {},
 ): Unit {
-  const sizes: string[] = [];
-  let rupees = true;
-  for (const value of values) {
+  const said = known(options, ["style", "by", "names"], "chooseUnit");
+  const sizes: (Amount | string)[] = [];
+  for (const value of list(values, "values")) {
     if (value === null || value === undefined || Number.isNaN(value)) continue;
-    if (value instanceof Amount) {
-      if (value.kind === "percent") {
-        throw errorFrom({ code: "kind_mismatch", message: "a percentage has no unit such as million" });
-      }
-      rupees &&= value.currency === "INR";
-      const larger = Math.abs(value.toNumber("low")) > Math.abs(value.toNumber("high"));
-      sizes.push(larger ? value.low : value.high);
-    } else {
-      rupees = false;
-      sizes.push(typeof value === "number" ? String(value) : numeral(value, "value"));
-    }
+    // The size of a number matters here, and not its last digit.
+    if (value instanceof Amount) sizes.push(value);
+    else sizes.push(typeof value === "number" ? String(value) : numeral(value, "value"));
   }
-  if (!sizes.length) return "one";
-  return ask("unit", "", { style: rupees ? "indian" : "international", ...given(options), values: sizes });
+  return ask("unit", "", { ...said, values: sizes });
 }
 
 /** A cell to look at: see `ColumnReading`. */
@@ -339,34 +342,54 @@ export interface ColumnOptions extends Omit<ReadOptions, "label"> {
   name?: string | null;
   /** The names of the rows, as many as there are cells, or one for all. */
   labels?: string | readonly (string | null | undefined)[];
+  /** Whether `values()` throws if only some cells state a currency. By default a note says so. */
+  strict?: boolean;
 }
 
-/** Read every cell of a table's column. Numbers count as JavaScript prints them. */
+/**
+ * Read every cell of a table's column. Numbers count as JavaScript prints them, but for whole ones
+ * over 2^53: those have lost digits, and are refused.
+ */
 export function readColumn(
   cells: Iterable<string | number | bigint | null | undefined>, options: ColumnOptions = {},
 ): ColumnReading {
-  const { name, labels, ...settings } = options;
-  const all = [...cells].map((cell) => {
+  const { name, labels, strict, ...settings } = known(
+    options, [...TEXT, "basis", "name", "labels", "strict"], "readColumn",
+  );
+  const inexact: Issue[] = [];
+  const all = list(cells, "cells").map((cell, row) => {
     if (cell === null || cell === undefined || Number.isNaN(cell)) return null;
-    return typeof cell === "string" ? cell : [String(cell)];
+    if (typeof cell === "string") return cell;
+    if (typeof cell === "number" && Number.isInteger(cell) && !Number.isSafeInteger(cell)) {
+      const reason = `${cell} is not exact as a number: give it as text or a bigint`;
+      inexact.push({ row, status: "refused", reason });
+      return null;
+    }
+    return [String(cell)];
   });
-  const rows = typeof labels === "string" ? all.map(() => labels) : (labels ?? []);
+  const rows = typeof labels === "string" ? all.map(() => labels) : [...(labels ?? [])];
+  if (rows.some((label) => typeof label !== "string" && label !== null && label !== undefined)) {
+    throw new TypeError("labels are text, or null for a row without a name");
+  }
   if (rows.length && rows.length !== all.length) {
     throw new TypeError(`${rows.length} labels for ${all.length} cells`);
   }
   type RawColumn = Omit<ColumnReading, "amounts" | "values" | "currency"> & {
-    amounts: (AmountData | null)[];
+    amounts: (ReadAmount | null)[];
     currencies: string[] | { code: string; message: string };
   };
-  const asked = { cells: all, labels: rows, name, settings: given(settings) ?? null };
+  const asked = { cells: all, labels: rows, name, strict, settings: some(settings) ?? null };
   const { currencies, amounts: raw, ...rest } = ask<RawColumn>("column", "", asked);
-  const amounts = raw.map((amount) => amount && new Amount(amount));
+  const amounts = raw.map((amount) => amount && amountRead(amount));
   const shared = (): string[] => {
     if (Array.isArray(currencies)) return currencies;
     throw errorFrom(currencies);
   };
   return {
     ...rest,
+    issues: [...rest.issues, ...inexact].sort((a, b) => a.row - b.row),
+    blank: rest.blank - inexact.length,
+    unread: rest.unread + inexact.length,
     amounts,
     values() {
       shared();

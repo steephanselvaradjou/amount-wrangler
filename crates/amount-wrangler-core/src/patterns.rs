@@ -119,7 +119,7 @@ pub static ROWS_ABOUT: Pattern =
     Pattern::search(r"(?i)\s*\([^()]*[0-9][^()]*\b(?:par|shares?)\b[^()]*(?:\)|$)|\s*\([^()]*\b(?:par|shares?)\b[^()]*[0-9][^()]*(?:\)|$)|[\s,]*(?:\b(?:at|of)\s+)?\(?[$€£₹]\s?[0-9][0-9.,]*\)?\s*/?\s*per\s+(?:\w+\s+){0,3}shares?\b|\s*\bin\s+excess\s+of\s+(?:par|stated)(?:\s+value)?\b");
 
 pub static ROWS_STOCK: Pattern =
-    Pattern::whole(r"(?i)(?P<item>.*?\b(?:stock|capital|surplus|(?:common|ordinary|preferred|preference|equity)\s+shares)\b[^,:;(]*?)(?:[,:;(]|\s-|-\s)[\s-]*(?=.*(?:[$€£₹]\s?[0-9.]|\bpar\b|[0-9]\s+(?:\w+\s+){0,3}shares?\b))(?=.*(?:\bpar\b|[0-9]\s+(?:\w+\s+){0,3}shares?\b|\bauthori[sz]ed\b.*[0-9]{3})).*");
+    Pattern::whole(r"(?i)(?>(?P<item>.*?\b(?:stock|capital|surplus|(?:common|ordinary|preferred|preference|equity)\s+shares)\b[^,:;(]*?)(?:[,:;(]|\s-|-\s))[\s-]*(?=.*(?:[$€£₹]\s?[0-9.]|\bpar\b|[0-9]\s+(?:\w+\s+){0,3}shares?\b))(?=.*(?:\bpar\b|[0-9]\s+(?:\w+\s+){0,3}shares?\b|\bauthori[sz]ed\b.*[0-9]{3})).*");
 
 pub static ROWS_COUNTS_GIVEN: Pattern =
     Pattern::whole(r"(?i)\W*shares\b[^:]{0,20}:.*[0-9]{1,3}(?:,[0-9]{3}){2}.*");
@@ -202,6 +202,9 @@ pub static HEADER_MARKERS: Pattern =
 pub static HEADER_ROUND: Pattern =
     Pattern::search(r"(?<![0-9])(?<![0-9][.,])(?:10{0,2}|0{2,3})(?:,0{2,3})+(?![0-9]|[.,][0-9])");
 
+pub static HEADER_ROUND_SPACED: Pattern =
+    Pattern::search(r"(?<![0-9])(?<![0-9][.,\s])(?:10{0,2}|000)(?:[\s'’]000)+(?![0-9]|[.,\s'’][0-9])");
+
 pub static HEADER_PLURAL: Pattern =
     Pattern::search(r"(?i)(?<![\w&.'])(?:k|m|mm|mn|bn|cr)'s\b");
 
@@ -215,7 +218,7 @@ pub static FIND_RAND: Pattern =
     Pattern::here(r"(?<![A-Za-z])R(?=\s?'?(?:000|(?:[0-9][0-9.]*\s?)?(?:k|m|mn|bn|million|billion)\b|[0-9]{3}|[0-9]{1,3}[\s,.'][0-9]{2}))");
 
 pub static FIND_BEFORE: Pattern =
-    Pattern::search(r"(?:\bU\.\s?S\.\s?\$|\b(?:US|HK|NZ|NT)\s\$|(?:(?<![A-Za-z])(?:(?:US|HK|NZ|NT|MX|CA|AU|SG|A|C|S|R)\$|(?:zł|Kč)(?!\w))|[₹$€£¥₨₩₦₱₺฿₫₪₽₴₵])|T€|(?<![A-Za-z])(?:[A-Z]{3,4}|[A-Z]{1,3}\$|R[Ss]\.?|rs\.?|kr\.?|Kr\.?|RM|Rp|KSh|Ksh|R|usd|inr|eur|gbp|[Ee]uro))[^\S\n]{0,3}$");
+    Pattern::search(r"(?:\bU\.\s?S\.\s?\$|\b(?:US|HK|NZ|NT)\s\$|(?:(?<![A-Za-z])(?:(?:US|HK|NZ|NT|MX|CA|AU|SG|A|C|S|R)\$|(?:zł|Kč)(?!\w))|[₹$€£¥₨₩₦₱₺฿₫₪₽₴₵])|T€|(?<![A-Za-z])(?:[A-Z]{3,4}|[A-Z][A-Za-z]{0,3}\$|R[Ss]\.?|rs\.?|kr\.?|Kr\.?|RM|Rp|KSh|Ksh|R|usd|inr|eur|gbp|[Ee]uro))[^\S\n]{0,3}$");
 
 pub static FIND_EURO: Pattern =
     Pattern::here(r"[0-9][0-9 .,]*(?:[.,][0-9]{2}|[^\S\n]?(?i:thousand|million|billion|tsd|tausend|mio|mrd|mill?iarde))|(?!(?:19|20)[0-9]{2}(?![0-9]))[0-9]{3}");
@@ -230,7 +233,7 @@ pub static FIND_ABOUT_AFTER: Pattern =
     Pattern::here(r"(?i)\s?\(?approx(?:imately)?\b\.?\)?");
 
 pub static FIND_NAMED_AFTER: Pattern =
-    Pattern::here(r"(?i)[^\S\n]{0,3}\n?[^\S\n]{0,3}(?:U\.\s?S\.\s?dollars?|(?:US|American)\s+dollars?|Canadian\s+dollars?|Australian\s+dollars?|Singapore\s+dollars?|Hong\s+Kong\s+dollars?|New\s+Zealand\s+dollars?|Indian\s+rupees?|Pakistani?\s+rupees?|Nepal(?:ese|i)\s+rupees?|Sri\s+Lankan?\s+rupees?|pounds?\s+sterling|(?:New\s+)?Taiwan\s+dollars?|(?:South\s+)?Korean\s+won|of\s+won|Swiss\s+francs?)\b");
+    Pattern::here(r"(?i)[^\S\n]{0,3}\n?[^\S\n]{0,3}(?:U\.\s?S\.\s?dollars?|US-dollars?|(?:US|American)\s+dollars?|Canadian\s+dollars?|Australian\s+dollars?|Singapore\s+dollars?|Hong\s+Kong\s+dollars?|New\s+Zealand\s+dollars?|Indian\s+rupees?|Pakistani?\s+rupees?|Nepal(?:ese|i)\s+rupees?|Sri\s+Lankan?\s+rupees?|pounds?\s+sterling|(?:New\s+)?Taiwan\s+dollars?|(?:South\s+)?Korean\s+won|of\s+won|Swiss\s+francs?)\b");
 
 pub static FIND_FOREIGN: Pattern =
     Pattern::here(r"(?i)[^\S\n]{0,3}\n?[^\S\n]{0,3}\b(?:milliers|migliaia|milion[ei]|miliard[oi]|miles(?=\s+de\b)|mil(?=\s+mil)|millones|millón|billones|milhares|milhões|milhão|bilhões|tys\b\.?|tysi[ąaęe]c\w*|milion(?:y|ów)|miliard(?:y|ów)|tusen|miljoner|miljarder|millioner|milliarder|[tm]kr|mdkr|milj\b\.?|duizend|miljoen|miljard|tuhatta|miljoonaa|miljardia|[tmk](?:euro?|chf|sek|nok|dkk|usd)|(?:millions?|milliards?|billions?)(?=\s+(?:de\s|d['’]))|mill\b\.?|mia\b\.?|m[rd]?ds?\b\.?(?=\s?€))(?!\w)(?:\s(?:de|di)\b)?(?:\s(?:milliers|migliaia|milion[ei]|miliard[oi]|miles(?=\s+de\b)|mil(?=\s+mil)|millones|millón|billones|milhares|milhões|milhão|bilhões|tys\b\.?|tysi[ąaęe]c\w*|milion(?:y|ów)|miliard(?:y|ów)|tusen|miljoner|miljarder|millioner|milliarder|[tm]kr|mdkr|milj\b\.?|duizend|miljoen|miljard|tuhatta|miljoonaa|miljardia|[tmk](?:euro?|chf|sek|nok|dkk|usd)|(?:millions?|milliards?|billions?)(?=\s+(?:de\s|d['’]))|mill\b\.?|mia\b\.?|m[rd]?ds?\b\.?(?=\s?€))(?!\w)(?:\s(?:de|di)\b)?)?(?:\s?(?:d['’]euros?|euros?|euroa|reais|kronor|kroner|kr|zł(?:otych)?|€|\$|dollars|dólares|dollari|EUR|NOK|SEK|DKK|PLN|USD)(?!\w))?");
@@ -273,6 +276,9 @@ pub static FIND_ONE_BEFORE: Pattern =
 
 pub static FIND_STATED: Pattern =
     Pattern::search(r"(?i)\bin\s(?:[^\W\d_]+\s|[A-Z]{0,3}[$€£¥₹]\s?)?(?:thousands|millions|billions|trillions|crores?|lakhs?)\b(?!\sof\s(?!US|dollars|euros?|pounds|yen|rupees))");
+
+pub static FIND_HYPHENED: Pattern =
+    Pattern::here(r"(?i)[-‐‑](?:thousand|million|billion|trillion|crore|lakh|millionen|milliarden|mio|mrd|mn|bn|per[- ]?cent|prozent)\b(?:[-‐‑ ](?:(?:US[- ]?)?dollars?|euros?|pounds?|sterling|yen|rupees?)\b)?");
 
 pub static FIND_JOIN: Pattern =
     Pattern::here(r"([^\S\n]{0,3}\n?[^\S\n]{0,3})(-|–|—|to|and)([^\S\n]{0,3}\n?[^\S\n]{0,3})(?=[-−]?\S)");

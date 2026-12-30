@@ -166,8 +166,11 @@ pub fn decimal(value: &Bound<'_, PyAny>, name: &str) -> PyResult<aw::Decimal> {
     }
     let text: String = value.str()?.extract()?;
     let (digits, places) = text.split_once(['E', 'e']).unwrap_or((&text, "0"));
-    match (digits.parse::<aw::Decimal>(), places.parse::<i32>()) {
-        (Ok(digits), Ok(places)) => Ok(digits.moved(places)),
+    match (digits.parse::<aw::Decimal>(), places.parse::<i64>()) {
+        (Ok(digits), Ok(places)) if places.abs() + (digits.exponent().abs() as i64) < 1_000_000 => {
+            Ok(digits.moved(places as i32))
+        }
+        (Ok(_), _) => Err(setting(format!("{name} is too large or too small: {text}"))),
         _ => Err(setting(format!("{name} must be a finite number, got {text}"))),
     }
 }

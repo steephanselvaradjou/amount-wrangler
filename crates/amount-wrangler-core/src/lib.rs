@@ -3,7 +3,9 @@
 
 mod agree;
 mod check;
+/// What the command does. It is here for the program itself and for the Python package.
 #[cfg(feature = "cli")]
+#[doc(hidden)]
 pub mod cli;
 mod column;
 mod decimal;

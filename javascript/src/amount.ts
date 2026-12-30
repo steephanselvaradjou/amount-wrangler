@@ -1,4 +1,4 @@
-import { ask } from "./core.ts";
+import { ask, options as known, text } from "./core.ts";
 import { RangeNotSupported } from "./errors.ts";
 
 export type Kind = "amount" | "percent";
@@ -33,7 +33,7 @@ export interface AmountData {
 
 /** Whether what only one of two amounts states, such as the currency, is an error. */
 export interface StrictOption {
-  /** By default it is taken to hold for the other, with a note. */
+  /** By default it is taken to hold for the other, with a note. For `compare` it is an error. */
   strict?: boolean;
 }
 
@@ -67,11 +67,16 @@ export class Amount implements Required<AmountData> {
   readonly notes!: readonly Note[];
   readonly text!: string;
   readonly #string!: string;
+  readonly #range!: boolean;
 
   /** An amount from plain data, such as `JSON.parse` gives. It is checked. */
   constructor(data: AmountData) {
-    const { string, ...fields } = isRead(data) ? data : ask<ReadAmount>("amount", "", data);
+    const { string, isRange, ...fields } = isRead(data) ? data : ask<ReadAmount>("amount", "", data);
     this.#string = string;
+    this.#range = isRange;
+    fields.notes.forEach(Object.freeze);
+    Object.freeze(fields.notes);
+    Object.freeze(fields.currencyOptions);
     Object.freeze(Object.assign(this, fields));
   }
 
@@ -80,11 +85,11 @@ export class Amount implements Required<AmountData> {
     value: Numeric, currency: string | null = null, options: { basis?: Basis; kind?: Kind } = {},
   ): Amount {
     const number = numeral(value, "value");
-    return new Amount({ low: number, high: number, currency, ...options });
+    return new this({ low: number, high: number, currency, ...known(options, ["basis", "kind"], "Amount.of") });
   }
 
   get isRange(): boolean {
-    return this.low !== this.high && this.toNumber("low") !== this.toNumber("high");
+    return this.#range;
   }
 
   /** The number, exactly. A range has two, so it throws: use `low` and `high`. */
@@ -102,22 +107,26 @@ export class Amount implements Required<AmountData> {
 
   /** The value counted in a scale: `€1.2bn` to `"million"` is `"1200"`. */
   to(scale: string): string {
-    return ask("to", scale, { amount: this });
+    return ask("to", text(scale, "to"), { amount: this });
   }
 
   /** The sum. It throws if the two do not mean the same thing. */
   add(other: Amount, options: StrictOption = {}): Amount {
-    return new Amount(ask("add", "", { a: this, b: other, ...options }));
+    return amountRead(ask("add", "", { a: this, b: other, ...known(options, STRICT, "add") }));
   }
 
   /** The difference. It throws if the two do not mean the same thing. */
   subtract(other: Amount, options: StrictOption = {}): Amount {
-    return new Amount(ask("subtract", "", { a: this, b: other, ...options }));
+    return amountRead(ask("subtract", "", { a: this, b: other, ...known(options, STRICT, "subtract") }));
   }
 
-  /** -1, 0 or 1, for `sort`. It throws if the two do not mean the same thing. */
+  /**
+   * -1, 0 or 1, for `sort`. It throws if the two do not mean the same thing, and also if only one
+   * of them states a currency or a basis: the answer has no place for a note. With
+   * `{ strict: false }` that is taken to hold for both.
+   */
   compare(other: Amount, options: StrictOption = {}): -1 | 0 | 1 {
-    return ask("compare", "", { a: this, b: other, ...options });
+    return ask("compare", "", { a: this, b: other, strict: true, ...known(options, STRICT, "compare") });
   }
 
   /**
@@ -139,10 +148,21 @@ export class Amount implements Required<AmountData> {
   }
 }
 
-interface ReadAmount extends Required<AmountData> {
+/** An amount as the core gives it. */
+export interface ReadAmount extends Required<AmountData> {
   readonly string: string;
+  readonly isRange: boolean;
 }
 
+const STRICT = ["strict"] as const;
+const own = new WeakSet<AmountData>();
+
+/** What comes from the core needs no check. Nobody else can say so of their data. */
 function isRead(data: AmountData): data is ReadAmount {
-  return "string" in data;
+  return own.has(data);
+}
+
+export function amountRead(data: ReadAmount): Amount {
+  own.add(data);
+  return new Amount(data);
 }

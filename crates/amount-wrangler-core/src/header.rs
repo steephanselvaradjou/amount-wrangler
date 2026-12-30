@@ -348,6 +348,11 @@ pub fn detect_scale(text: &str) -> Result<Option<Scale>, Error> {
     let main = header_in_english(&tidied);
     let main = MARK.replace(&main, "");
     let main = HEADER_ROUND.replace_with(&main, |m| m.whole().replace(',', ""));
+    let main = HEADER_ROUND_SPACED.replace_with(&main, |m| {
+        let mark = if m.whole().starts_with('0') { "'" } else { "" }; // "R'000 000"
+        let digits: String = m.whole().chars().filter(char::is_ascii_digit).collect();
+        format!("{mark}{digits}")
+    });
     let main = HEADER_MARKERS.replace(&main, " ");
     let mut main = HEADER_UNLESS.replace(&main, " ").into_owned();
     let mut shares = None;
@@ -461,7 +466,9 @@ fn scan(main: &str, text: &str) -> Result<Option<Unit>, Error> {
             let following = at(after);
             let before = previous.word();
             let small = word.to_lowercase();
-            if step == 0 {
+            if previous.kind == Kind::Zeros && weak && word.len() < 3 {
+                unread = Some(word.into()); // "£000m" may be thousands or millions
+            } else if step == 0 {
                 let beside = previous.is_currency()
                     || following.is_currency()
                     || (previous.text == "(" && further.is_currency());
@@ -550,7 +557,13 @@ fn scan(main: &str, text: &str) -> Result<Option<Unit>, Error> {
             {
                 let bare = format!("'{}", word.trim_matches(is_space).trim_matches(['\'', 's']));
                 place(&mut places, zeros as i32, &bare);
+            } else if money && previous.kind != Kind::Zeros {
+                doubtful = Some(bare_zeros(word)); // "$ (add 000)"
             }
+        } else if kind == Kind::Zeros
+            && (previous.is_currency() || (money && previous.text.eq_ignore_ascii_case("in")))
+        {
+            unread = Some(bare_zeros(word)); // "₹ in '00"
         }
         i += 1;
     }
@@ -604,6 +617,10 @@ fn scan(main: &str, text: &str) -> Result<Option<Unit>, Error> {
     Ok(Some((places.first().map_or(0, |p| p.0), options)))
 }
 
+fn bare_zeros(word: &str) -> String {
+    word.trim_matches(is_space).into()
+}
+
 fn not_understood(text: &str, unit: &str) -> Error {
     // The unit may have been put into other words by now: then the header has to do.
     let part = if text.contains(unit) { format!(": {}", quoted(unit)) } else { String::new() };
@@ -619,8 +636,13 @@ fn counted_unit(main: &str, text: &str) -> Result<Option<i32>, Error> {
     if !main.contains('1') {
         return Ok(None);
     }
+    let mut after_money = false;
     for clause in APART.replace(main, "\0").split('\0') {
         let tokens = tokens(clause);
+        let beside = after_money && tokens.len() == 1; // "US$ (1,000)"
+        if !tokens.is_empty() {
+            after_money = tokens.last().is_some_and(Token::is_currency);
+        }
         let mut numbers = Vec::new();
         let mut words = Vec::new();
         let mut money = false;
@@ -643,13 +665,15 @@ fn counted_unit(main: &str, text: &str) -> Result<Option<i32>, Error> {
         let scales: Vec<i32> = words.iter().filter_map(|w| power(w)).collect();
         let others =
             words.iter().any(|w| power(w).is_none() && !is_in_unit(w) && !is_around_unit(w));
-        let ([number], true, false, true) = (&numbers[..], scales.len() < 2, others, money) else {
+        let ([number], true, false, true) =
+            (&numbers[..], scales.len() < 2, others, money || beside)
+        else {
             continue;
         };
         let number: String = number.chars().filter(|c| c.is_ascii_digit() || *c == '.').collect();
         let places = number.matches('0').count() as i32 + scales.first().unwrap_or(&0);
         let round = number.strip_prefix('1').is_some_and(|rest| rest.bytes().all(|b| b == b'0'));
-        if !round || places < 3 {
+        if !round || places < if beside { 2 } else { 3 } {
             continue; // "(US$ 22 billion)" is an amount: units are powers of ten
         }
         if words.iter().any(|w| is_in_unit(w)) {

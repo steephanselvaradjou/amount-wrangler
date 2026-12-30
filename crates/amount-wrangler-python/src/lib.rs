@@ -2,7 +2,7 @@
 //!
 //! The rules are in the crate `amount-wrangler`. Here is only what turns Python's values into its
 //! values and back. The functions people call, with their documentation, are in
-//! `src/amount_wrangler/_api.py`.
+//! `python/amount_wrangler/_api.py`.
 
 mod amount;
 mod convert;
@@ -110,17 +110,7 @@ fn agree<'py>(
     max_error: Option<Bound<'_, PyAny>>,
 ) -> PyResult<Agreement<'py>> {
     let answer = aw::agrees(&written.inner, &source.inner, &tolerance(py, max_error)?);
-    let how = match answer.how {
-        aw::How::Exact => "exact",
-        aw::How::Rounded => "rounded",
-        aw::How::MoreDigits => "more digits",
-        aw::How::Value => "value",
-        aw::How::Currency => "currency",
-        aw::How::Basis => "basis",
-        aw::How::Kind => "kind",
-        aw::How::Range => "range",
-        aw::How::TooCoarse => "too coarse",
-    };
+    let how = answer.how.as_str();
     let error = answer.error.as_ref().map(|e| convert::to_python(py, e)).transpose()?;
     Ok((answer.agrees(), how, error, PyTuple::new(py, notes(answer.notes))?))
 }
@@ -275,8 +265,8 @@ fn in_pythons_words(answer: Value) -> Value {
 
 /// The answer as JSON, or what is wrong with the call.
 #[pyfunction]
-fn tool_call(arguments: &str) -> PyResult<(bool, String)> {
-    let arguments = serde_json::from_str(arguments).map_err(|e| setting(e.to_string()))?;
+fn tool_call(arguments: Text) -> PyResult<(bool, String)> {
+    let arguments = serde_json::from_str(&arguments.0).map_err(|e| setting(e.to_string()))?;
     Ok(match aw::tool::call(&arguments) {
         Ok(answer) => (true, in_pythons_words(answer).to_string()),
         Err(wrong) => (false, wrong),

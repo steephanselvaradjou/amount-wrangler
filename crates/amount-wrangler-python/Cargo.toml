@@ -12,7 +12,7 @@ publish = false
 [lib]
 name = "_core"
 crate-type = ["cdylib"]
-# There is nothing to test without Python: tests/ does that.
+# There is nothing to test without Python: python/tests does that.
 test = false
 doctest = false
 

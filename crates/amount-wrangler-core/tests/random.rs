@@ -5,7 +5,7 @@ use proptest::prelude::*;
 use proptest::sample::select;
 
 /// The parts of amounts, which make more sense and more trouble than random letters do.
-const PARTS: [&str; 52] = [
+const PARTS: [&str; 56] = [
     "$",
     "US$",
     "€",
@@ -19,6 +19,10 @@ const PARTS: [&str; 52] = [
     "Mio.",
     "Mrd.",
     "R$",
+    "TT$",
+    "-million",
+    " - ",
+    "kroner",
     "kr",
     "5",
     "1.234",

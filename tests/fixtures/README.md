@@ -7,6 +7,8 @@ to the same answers. The tests of all three packages run every case.
   `format_amount`, and one that is absent has its default.
 - `answers.jsonl`: one question a line, with its `answer`: a sample of about 4,000 from real texts and
   made-up ones, on every part of the library. `scripts/compare.py` writes it.
+- `corrected.jsonl`: the answers that differ from the last release on purpose. `scripts/compare.py accept` writes
+  it, and CI allows these differences and no others.
 - `choose_unit.json`: `values` with `null` for an empty one.
 
 Two rules cause most differences. Halves round away from zero, on the number as it is written: 1.005 to two

@@ -38,6 +38,8 @@ pub enum NoteCode {
     Rate,
     /// It stands in brackets, which may make it negative.
     InBrackets,
+    /// A dash before it was taken as part of the sentence, not as a minus.
+    DashBefore,
     /// "Gross" or "net" before it was taken to be about it.
     BasisBefore,
     /// The scale at the end of a list was used.
@@ -77,11 +79,11 @@ pub enum NoteCode {
 impl NoteCode {
     /// The code with this name.
     pub fn new(name: &str) -> Option<NoteCode> {
-        NoteCode::ALL.into_iter().find(|code| code.as_str() == name)
+        NoteCode::ALL.iter().copied().find(|code| code.as_str() == name)
     }
 
     /// Every code there is.
-    pub const ALL: [NoteCode; 33] = [
+    pub const ALL: &'static [NoteCode] = &[
         NoteCode::ExceptionsNotChecked,
         NoteCode::RowScale,
         NoteCode::AssumedMoney,
@@ -98,6 +100,7 @@ impl NoteCode {
         NoteCode::Limit,
         NoteCode::Rate,
         NoteCode::InBrackets,
+        NoteCode::DashBefore,
         NoteCode::BasisBefore,
         NoteCode::ScaleFromList,
         NoteCode::AsWritten,
@@ -135,6 +138,7 @@ impl NoteCode {
             NoteCode::Limit => "limit",
             NoteCode::Rate => "rate",
             NoteCode::InBrackets => "in_brackets",
+            NoteCode::DashBefore => "dash_before",
             NoteCode::BasisBefore => "basis_before",
             NoteCode::ScaleFromList => "scale_from_list",
             NoteCode::AsWritten => "as_written",
