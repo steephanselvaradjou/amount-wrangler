@@ -31,10 +31,10 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest]
-        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
         include:
           - os: windows-latest
-            python-version: "3.10"
+            python-version: "3.11"
           - os: windows-latest
             python-version: "3.14"
           # Named, not macos-latest: jobs for that label sat 15 minutes without a runner and
@@ -51,8 +51,11 @@ jobs:
       - run: python -m pip install --upgrade pip
       # The MCP extra everywhere, so the server is started over stdio on every platform:
       # Windows pipes are where a stdio server is most likely to break.
-      # Python 3.10 gets pandas 2 and later versions pandas 3, so both are tested.
+      # pip builds the Rust core, with the compiler that GitHub's machines come with.
       - run: pip install -e ".[dev,mcp,pandas]"
+      # Python 3.11 with pandas 2 and later versions with pandas 3, so both are tested.
+      - if: matrix.python-version == '3.11'
+        run: pip install "pandas<3"
       - run: pytest -q
 
   # The core alone, as most installs have it. The MCP and pandas tests skip; everything else has
@@ -69,15 +72,15 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: pytest -q
 
-  # The Rust core, which is to replace the rules in Python. Its tests hold it to Python's answers.
+  # The Rust core, where the rules are.
   rust:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - run: rustup toolchain install stable --profile minimal -c clippy -c rustfmt && rustup default stable
       - run: cargo fmt --all --check
-      - run: cargo clippy --workspace --all-targets --features cli -- -D warnings
-      - run: cargo test --workspace --features cli
+      - run: cargo clippy --workspace --all-targets --features amount-wrangler/cli -- -D warnings
+      - run: cargo test --workspace --features amount-wrangler/cli
       # The core alone, without the tool and the command line.
       - run: cargo check -p amount-wrangler
 

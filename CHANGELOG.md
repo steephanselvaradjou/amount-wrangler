@@ -41,6 +41,16 @@ With a note now, and the same value:
   `$510`. In 40 US annual reports that its rules had not seen, 763 of 773 such amounts were right, and none
   was wrong without a note. Amounts per share, with cents or written out in full are left as they are.
 
+### The rules are in Rust now
+
+- The Python package calls a core written in Rust. 170,101 answers, to real reports, the tests and made-up
+  texts, are the same as those of the Python code before it. A finished package comes for Windows, macOS
+  and Linux; elsewhere, `pip` needs a Rust compiler.
+- Python 3.11 is the oldest supported.
+- `Amount`, `Scale` and the functions stay as they were, and `dataclasses.replace` still works. The modules
+  behind them, such as `amount_wrangler.parse`, are gone: import from `amount_wrangler`. A pickle made by
+  an older version cannot be read.
+
 ### Faster
 
 - Texts that differ only in their digits, such as `$12.5M` and `$48.3M`, go through the rules once. 3,000

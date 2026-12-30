@@ -48,7 +48,7 @@ money: a name it does not know is scaled, with a note.
 ## Install
 
 ```bash
-pip install amount-wrangler          # Python 3.10+, no dependencies
+pip install amount-wrangler          # Python 3.11+, no dependencies
 pip install "amount-wrangler[mcp]"   # with the MCP server for AI agents
 pip install "amount-wrangler[pandas]"
 ```
@@ -270,13 +270,13 @@ has every cell.
 >>> b = parse_amount("€800k", basis="gross")
 >>> a + b
 Traceback (most recent call last):
-amount_wrangler.types.BasisMismatch: cannot add net and gross amounts
+amount_wrangler.BasisMismatch: cannot add net and gross amounts
 >>> parse_amount("€5 million") + parse_amount("£5 million")
 Traceback (most recent call last):
-amount_wrangler.types.CurrencyMismatch: cannot add EUR and GBP amounts
+amount_wrangler.CurrencyMismatch: cannot add EUR and GBP amounts
 >>> parse_amount("€5 million") + parse_amount("12%")
 Traceback (most recent call last):
-amount_wrangler.types.TypeMismatch: cannot add a percentage and an amount
+amount_wrangler.TypeMismatch: cannot add a percentage and an amount
 
 ```
 
@@ -292,7 +292,7 @@ it is an error:
 >>> with strict_mode():
 ...     a + parse_amount("€800k")
 Traceback (most recent call last):
-amount_wrangler.types.BasisMismatch: strict mode: one amount does not say gross or net; it was taken as net
+amount_wrangler.BasisMismatch: strict mode: one amount does not say gross or net; it was taken as net
 
 ```
 
@@ -443,7 +443,7 @@ still runs.
 
 No answer changes silently. Before every release, every text, header and row name in the benchmark
 and the tests is read under several settings and compared with the previous release
-(`scripts/answer_sweep.py`). Each difference is reviewed, and each one that ships is listed under
+(`scripts/compare.py`). Each difference is reviewed, and each one that ships is listed under
 **Changes answers** in the [changelog](https://github.com/steephanselvaradjou/amount-wrangler/blob/main/CHANGELOG.md).
 
 Before anything public is removed, using it gives a `DeprecationWarning` that names the replacement,

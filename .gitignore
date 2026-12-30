@@ -1,5 +1,7 @@
 __pycache__/
 *.py[cod]
+*.so
+*.pdb
 .venv/
 venv/
 build/
@@ -12,7 +14,7 @@ dist/
 htmlcov/
 .hypothesis/
 
-# The last release, unpacked for scripts/answer_sweep.py
+# The last release, for scripts/compare.py
 /old/
 /old.tar
 

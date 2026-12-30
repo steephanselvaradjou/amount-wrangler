@@ -1,3 +1,5 @@
+import copy
+import dataclasses
 import pickle
 import warnings
 from decimal import Decimal as D, localcontext
@@ -220,6 +222,23 @@ def test_amounts_are_values():
     with pytest.raises(AttributeError):
         a.low = D(1)
     assert a.kind is Kind.AMOUNT
+
+
+def test_amounts_and_scales_are_dataclasses():
+    a = parse_amount("~€5.25 million net")
+    changed = dataclasses.replace(a, currency="USD", notes=("checked",))
+    assert (changed.value, changed.currency, changed.notes) == (5_250_000, "USD", ("checked",))
+    assert (changed.basis, changed.approximate, changed.text) == (a.basis, True, a.text)
+    assert dataclasses.asdict(a)["quantum"] == 10_000 and copy.deepcopy(a) == copy.copy(a) == a
+    assert repr(a).startswith("Amount(low=Decimal('5250000'), high=Decimal('5250000'), kind=<Kind")
+    assert eval(repr(Scale(1000, "EUR"))) == Scale(1000, "EUR") == pickle.loads(
+        pickle.dumps(Scale(1000, "EUR"))
+    )
+    assert dataclasses.replace(Scale(1000), multiplier=10**6).places == 6
+    assert len({Scale(1000), Scale(1000, text="(in thousands)"), a, a}) == 2
+    match a:
+        case Amount(low=low, currency="EUR"):
+            assert low == 5_250_000
 
 
 def test_signs_and_formatting_ignore_the_callers_precision():

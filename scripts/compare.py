@@ -1,15 +1,17 @@
-"""Ask the Python code and the Rust core the same questions, and list every answer that differs.
+"""Compare the answers of two versions of the library, one question at a time.
 
-    python scripts/rust_compare.py ask questions.jsonl          # Python's answers to all of them
-    python scripts/rust_compare.py ask questions.jsonl 1 find   # to one kind of question
+    git archive -o old.tar v0.4.0 src && mkdir old && tar -xf old.tar -C old
+    python scripts/compare.py ask old/src questions.jsonl          # the old answers to everything
+    python scripts/compare.py ask old/src questions.jsonl 1 find   # to one kind of question
+    python scripts/compare.py check questions.jsonl python         # the installed Python package
     cargo build --release --features cli --example answers
-    python scripts/rust_compare.py check questions.jsonl target/release/examples/answers
+    python scripts/compare.py check questions.jsonl target/release/examples/answers   # the core
 
-    python scripts/rust_compare.py ask cases/answers.jsonl 40   # every 40th, for the tests
+    python scripts/compare.py ask old/src cases/answers.jsonl 42   # every 42nd, for the tests
 
 The texts are those of the benchmark and the tests, and made-up ones. Of the messages only the notes
 and what a column or the tool says are compared: a reason may name a setting, which each language
-does in its own way. This goes when the Python code does.
+does in its own way.
 """
 
 import ast
@@ -26,7 +28,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 if sys.argv[1:2] == ["ask"]:
-    sys.path.insert(0, str(ROOT / "src"))
+    sys.path.insert(0, str(Path(sys.argv[2]).resolve()))
+if sys.argv[1:2] == ["ask"] or sys.argv[3:4] == ["python"]:
     import pandas as pd
 
     import amount_wrangler as aw
@@ -540,7 +543,7 @@ def words(value):
     return json.loads(text)
 
 
-def ask(name: str, step: str = "1", *kinds: str) -> int:
+def ask(_source: str, name: str, step: str = "1", *kinds: str) -> int:
     warnings.simplefilter("ignore")
     asked = [q for q in questions() if q["ask"] in (kinds or [q["ask"]])][:: int(step)]
     with open(name, "w", encoding="utf-8", newline="\n") as out:
@@ -553,19 +556,25 @@ def ask(name: str, step: str = "1", *kinds: str) -> int:
 
 def check(name: str, program: str) -> int:
     given = Path(name).read_bytes()
-    run = subprocess.run([str(Path(program).resolve())], input=given, capture_output=True)
-    if run.returncode:
-        print(run.stderr.decode(errors="replace")[-2000:])
-        return 2
+    if program == "python":
+        warnings.simplefilter("ignore")
+        questions = [json.loads(line) for line in given.decode().splitlines()]
+        answers = [words(python(q)) for q in questions]
+    else:
+        run = subprocess.run([str(Path(program).resolve())], input=given, capture_output=True)
+        if run.returncode:
+            print(run.stderr.decode(errors="replace")[-2000:])
+            return 2
+        answers = [json.loads(line) for line in run.stdout.decode().splitlines()]
     counts, wrong = collections.Counter(), collections.Counter()
-    lines = zip(given.decode().splitlines(), run.stdout.decode().splitlines(), strict=True)
-    for q, ours in ((json.loads(a), json.loads(b)) for a, b in lines):
+    for line, ours in zip(given.decode().splitlines(), answers, strict=True):
+        q = json.loads(line)
         theirs, kind = q.pop("answer"), q["ask"]
         counts[kind] += 1
         if ours != theirs:
             wrong[kind] += 1
             if wrong[kind] <= 12:
-                print(f"{q}\n  python: {theirs}\n  rust:   {ours}")
+                print(f"{q}\n  was: {theirs}\n  now: {ours}")
     for kind, count in counts.items():
         print(f"{kind:12} {count:7} answers, {wrong[kind]} differ")
     return 1 if wrong else 0

@@ -1,5 +1,5 @@
 //! Answers questions given as lines of JSON, so that the answers can be compared with those of
-//! the Python library: see scripts/rust_compare.py.
+//! the Python library: see scripts/compare.py.
 //!
 //!     cargo run --release --features cli --example answers < questions.jsonl > answers.jsonl
 

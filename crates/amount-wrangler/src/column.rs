@@ -153,13 +153,15 @@ pub fn one_meaning(
         let missing = rows(&|a| a.currencies().is_empty());
         if !shared.is_empty() && !missing.is_empty() {
             let missing = list(&missing);
-            return Err(Error::CurrencyMismatch(format!("strict: no currency in rows {missing}")));
+            return Err(Error::CurrencyMismatch(format!(
+                "strict mode: no currency in rows {missing}"
+            )));
         }
         let missing = rows(&|a| a.basis == Basis::Unspecified);
         if basis != Basis::Unspecified && !missing.is_empty() {
             let missing = list(&missing);
             return Err(Error::BasisMismatch(format!(
-                "strict: neither gross nor net in rows {missing}"
+                "strict mode: neither gross nor net in rows {missing}"
             )));
         }
     }

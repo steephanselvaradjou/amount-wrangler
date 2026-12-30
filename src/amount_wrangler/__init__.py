@@ -10,32 +10,42 @@ not mean the same thing.
     Decimal('391035000000')
 """
 
-from .agree import Agreement, agrees, find_agreeing
-from .check import Checked, check_text
-from .find import Found, find_amounts
-from .format import choose_unit, format_amount, format_header
-from .header import detect_scale
-from .parse import Diagnostic, diagnose, parse_amount
-from .types import (
+from ._api import (
+    agrees,
+    check_text,
+    choose_unit,
+    detect_scale,
+    diagnose,
+    find_agreeing,
+    find_amounts,
+    format_amount,
+    format_header,
+    parse_amount,
+    total,
+)
+from ._core import Amount, Scale, __version__
+from ._types import (
+    Agreement,
     AmbiguousAmount,
-    Amount,
     AmountError,
     Basis,
     BasisMismatch,
+    Checked,
     CurrencyMismatch,
+    Diagnostic,
+    Found,
     Kind,
     MismatchError,
     NotAnAmount,
     ParseError,
     RangeNotSupported,
-    Scale,
     TypeMismatch,
     UnspecifiedWarning,
+    as_dataclasses,
     strict_mode,
-    total,
 )
 
-__version__ = "0.3.0"
+as_dataclasses(Amount, Scale)
 
 #: ``amount_wrangler.format(...)``, the same function under its short name.
 format = format_amount
@@ -50,3 +60,9 @@ __all__ = [
     "CurrencyMismatch", "BasisMismatch", "TypeMismatch", "RangeNotSupported",
     "UnspecifiedWarning", "__version__",
 ]
+
+for _name in __all__:
+    # Errors and pickles name the place that is meant to last, and not where a class is written.
+    if isinstance(globals()[_name], type):
+        globals()[_name].__module__ = __name__
+del _name

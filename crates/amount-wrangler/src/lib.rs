@@ -35,4 +35,4 @@ pub use header::detect_scale;
 pub use numbers::DecimalMark;
 pub use parse::{diagnose, parse_amount, Cr, Diagnostic, Reader, Status};
 pub use types::{total, Amount, Basis, Kind, Scale, Unstated};
-pub use vocab::Currency;
+pub use vocab::{exponent_of, Currency};

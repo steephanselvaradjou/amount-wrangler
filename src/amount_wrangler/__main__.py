@@ -7,15 +7,16 @@ import json
 import sys
 
 from . import __version__, tool
-from .parse import diagnose
-from .types import AmountError
-from .vocab import CODES, exponent_of
+from ._api import diagnose
+from ._core import currency_code, exponent_of
+from ._types import AmountError
 
 
 def _currency(code: str) -> str:
-    if code.upper() not in CODES:
-        raise argparse.ArgumentTypeError(f"unknown currency code {code!r}")
-    return code.upper()
+    try:
+        return currency_code(code)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"unknown currency code {code!r}") from None
 
 
 def _scale(name: str) -> str:

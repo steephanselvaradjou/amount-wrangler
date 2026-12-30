@@ -90,6 +90,7 @@ def test_tool():
     assert tool.call({"text": "5L"})["readings"] == ["500000", "5 litres"]
     assert tool.call({"text": "₹5-6 lakh"})["low"] == "500000"
     assert "currency" not in tool.call({"text": "5%", "header": None})
+    assert 'cr="crore"' in tool.call({"text": "1,234.50 Cr"})["reason"]
     for wrong in ({}, {"text": 5}, {"text": "5", "scale": "x"}, {"text": "5", "basis": "nett"},
                   {"text": "5", "default_currency": "XXX"}):
         with pytest.raises(tool.ToolInputError):

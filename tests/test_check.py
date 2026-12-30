@@ -1,6 +1,9 @@
 """Checking a text against its sources, and writing a column's header."""
 
+import contextlib
 from decimal import Decimal
+from itertools import product
+from string import ascii_uppercase
 
 import pytest
 
@@ -14,8 +17,26 @@ from amount_wrangler import (
     format_header,
     strict_mode,
 )
-from amount_wrangler.format import _UNITS
-from amount_wrangler.vocab import _ALSO_WORDS, CODES
+
+#: Every code of ISO 4217 that the library knows, and those that are also words or names.
+UNITS = {
+    "one": 0, "K": 3, "thousand": 3, "L": 5, "lakh": 5, "M": 6, "mn": 6, "million": 6, "Cr": 7,
+    "crore": 7, "B": 9, "bn": 9, "billion": 9, "T": 12, "trillion": 12,
+}
+ALSO_WORDS = {
+    "ALL", "AMD", "BAM", "BIF", "BOB", "CDF", "CUP", "CVE", "ERN", "GIP", "MDL", "NIO", "SBD",
+    "SDG", "SLE", "SOS", "SSP", "STN", "TMT", "TOP",
+}
+
+
+def codes():
+    for letters in product(ascii_uppercase, repeat=3):
+        code = "".join(letters)
+        with contextlib.suppress(ValueError):
+            yield Amount.of(1, code).currency
+
+
+CODES = set(codes())
 
 SOURCES = ["US$1,343.1 million", "-US$20 million", "12.5%", "US$5 million", "€2.00 bn",
            "US$10 million", "US$12 million", "US$0"]
@@ -90,18 +111,18 @@ def test_wrong_sources_and_settings_raise():
     assert check_text("€5 million", [])[0].status == "missing"
 
 
-@pytest.mark.parametrize("unit", _UNITS)
+@pytest.mark.parametrize("unit", UNITS)
 def test_a_header_reads_back(unit):
-    for code in sorted(CODES - _ALSO_WORDS):
+    for code in sorted(CODES - ALSO_WORDS):
         scale = detect_scale(format_header(unit, code))
-        assert (scale.places, scale.currency) == (_UNITS[unit], code)
+        assert (scale.places, scale.currency) == (UNITS[unit], code)
     header = format_header(unit)
-    assert header == "" if unit == "one" else detect_scale(header).places == _UNITS[unit]
+    assert header == "" if unit == "one" else detect_scale(header).places == UNITS[unit]
 
 
 def test_the_codes_that_are_also_words():
-    assert len(_ALSO_WORDS) == 20  # as format_header says
-    assert detect_scale(format_header("M", "ALL")) is None
+    assert len(CODES) == 155 and len(ALSO_WORDS) == 20  # as format_header says
+    assert all(detect_scale(format_header("M", code)) is None for code in ALSO_WORDS)
 
 
 def test_a_column_and_its_header_give_the_amounts_back():

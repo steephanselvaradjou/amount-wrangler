@@ -18,11 +18,14 @@ anything private; the shape of the text is enough.
    with the text, the old answer and the new one. See
    [What counts as a breaking change](README.md#what-counts-as-a-breaking-change).
 5. **The scope stays narrow.** The README lists what is left out. Please open an issue before
-   working on any of it. The core takes no dependencies.
+   working on any of it.
+6. **A rule is written once.** All of them are in the Rust core, `crates/amount-wrangler`. The Python
+   package turns values from one language into the other and decides nothing.
 
 ## Set up
 
-Python 3.10 or newer.
+Python 3.11 or newer, and [Rust](https://rustup.rs). `pip` builds the core; run it again after a change in
+`crates/`.
 
 ```bash
 git clone https://github.com/steephanselvaradjou/amount-wrangler
@@ -35,14 +38,18 @@ pip install -e ".[dev,mcp,pandas]"
 1. Add a line to `REVIEW` in `benchmark/build_corpus.py`. The top of that file explains the format.
    Never edit `heldout.jsonl`: it is kept as it was first scored.
 2. Run `python benchmark/build_corpus.py`, then `pytest`, and see the case fail.
-3. Fix the code. Where the fix is a rule, add a case that must still work next to it: `Employees`
-   is a count, and `Employee benefits expense` is money.
+3. Fix the rule in `crates/amount-wrangler/src`. The patterns are in `patterns.rs`. Add a case that must
+   still work next to it: `Employees` is a count, and `Employee benefits expense` is money.
 4. Compare every answer with the last release, and read each difference:
 
    ```bash
-   git archive -o old.tar "$(git tag --sort=-v:refname | head -1)" src && mkdir old && tar -xf old.tar -C old
-   python scripts/answer_sweep.py old/src src
+   pip install --target old "amount-wrangler[pandas]"
+   python scripts/compare.py ask old questions.jsonl
+   python scripts/compare.py check questions.jsonl python
    ```
+
+   Then write the new answers to the sample that all languages are held to, with
+   `python scripts/compare.py ask src cases/answers.jsonl 42`.
 5. Add the change to the changelog, under Unreleased.
 
 ## Before a pull request
@@ -52,9 +59,12 @@ ruff check src tests benchmark scripts
 mypy
 pytest
 python benchmark/speed.py    # before and after, if you touched the parser
+cargo fmt --all
+cargo clippy --workspace --all-targets --features amount-wrangler/cli -- -D warnings
+cargo test --workspace --features amount-wrangler/cli
 ```
 
-CI runs the same on Python 3.10 to 3.14, on Linux, Windows and macOS.
+CI runs the same on Python 3.11 to 3.14, on Linux, Windows and macOS.
 
 The actions in `.github/workflows` are pinned to a commit, with the version in a comment. To update
 one, change both.

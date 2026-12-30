@@ -176,6 +176,12 @@ impl Amount {
         Ok(self.low.cmp(&other.low))
     }
 
+    /// What adding or comparing the two takes for granted: "one amount has no currency; it was
+    /// taken as USD". Empty if both state the same.
+    pub fn assumed(&self, other: &Amount) -> Result<Vec<String>, Error> {
+        Ok(self.common(other, "compare", Unstated::Assume)?.2)
+    }
+
     /// The amount with the other sign.
     pub fn negated(&self) -> Result<Amount, Error> {
         let value = self.value()?.negated();
@@ -253,7 +259,7 @@ impl Amount {
         }
         if let Some(note) = assumed {
             if strict {
-                return Err(Error::CurrencyMismatch(format!("strict: {note}")));
+                return Err(Error::CurrencyMismatch(format!("strict mode: {note}")));
             }
             notes.push(note);
         }
@@ -264,7 +270,7 @@ impl Amount {
                 let note =
                     format!("one amount does not say gross or net; it was taken as {}", b.as_str());
                 if strict {
-                    return Err(Error::BasisMismatch(format!("strict: {note}")));
+                    return Err(Error::BasisMismatch(format!("strict mode: {note}")));
                 }
                 notes.push(note);
                 b
@@ -358,6 +364,12 @@ impl PartialEq for Scale {
 }
 
 impl Eq for Scale {}
+
+impl std::hash::Hash for Scale {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        (self.places, self.currency, &self.currency_options, &self.exceptions).hash(state);
+    }
+}
 
 impl Scale {
     /// A scale of ten to the `places`, for a unit that you know: 6 for million.

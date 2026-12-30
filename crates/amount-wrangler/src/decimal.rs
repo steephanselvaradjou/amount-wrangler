@@ -115,8 +115,9 @@ impl Decimal {
         new
     }
 
-    /// The same number times ten to the `places`, with the digits it has.
-    pub(crate) fn moved(mut self, places: i32) -> Decimal {
+    /// The same number times ten to the `places`, with the digits it has: `5.0` moved by 2 is
+    /// `5.0` with its last digit in the tens. [`Decimal::shift`] writes it out in full.
+    pub fn moved(mut self, places: i32) -> Decimal {
         self.exponent += places;
         self
     }
@@ -265,6 +266,11 @@ impl Decimal {
         }
         let digits = value.to_string().bytes().map(|b| b - b'0').collect();
         Decimal { negative: false, digits, exponent }
+    }
+
+    /// The number as `digits` and the power of ten of the last one: `-1234.50` is `-123450` and -2.
+    pub fn digits_and_exponent(&self) -> (String, i32) {
+        (self.clone().moved(-self.exponent).to_string(), self.exponent)
     }
 
     /// The closest `f64`. An `f64` cannot hold most decimals exactly.
@@ -517,6 +523,7 @@ mod tests {
             d("5") == d("5.00") && d("-5") < d("3") && d("-5") < d("-3") && d("10") > d("9.99")
         );
         assert!(d("0") == d("-0.00") && d("0.1") < d("1"));
+        assert_eq!(d("-1234.50").digits_and_exponent(), ("-123450".into(), -2));
         assert_eq!(d("-1200.00").to_i128(), Some(-1200));
         assert_eq!(d("12.5").to_i128(), None);
         assert_eq!(d("12.5").to_f64(), 12.5);

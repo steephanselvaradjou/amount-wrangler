@@ -286,7 +286,7 @@ pub fn stacked(first: &str, second: &str) -> Option<i32> {
     written.then_some(outer + inner)
 }
 
-/// The power of ten a scale name stands for, as given to `Amount::to`.
+/// The power of ten a scale name stands for, as given to [`crate::Amount::to`]: 6 for "million".
 pub fn exponent_of(name: &str) -> Option<i32> {
     let words: Vec<&str> = name.split_whitespace().collect();
     match words[..] {

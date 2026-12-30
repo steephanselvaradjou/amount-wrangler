@@ -1,4 +1,4 @@
-//! The answers of the Python library, a sample of those that tools/compare.py checks.
+//! The answers of the Python library, a sample of those that scripts/compare.py checks.
 
 #[allow(dead_code)]
 #[path = "../examples/answers.rs"]
