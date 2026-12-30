@@ -15,6 +15,7 @@ doctest = false
 
 [dependencies]
 amount-wrangler = { path = "../amount-wrangler-core", features = ["tool"] }
+serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # The program of the same name has to have exactly this version: see javascript/README.md.
 wasm-bindgen = "=0.2.131"

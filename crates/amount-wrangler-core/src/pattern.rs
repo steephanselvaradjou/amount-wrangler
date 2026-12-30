@@ -6,11 +6,39 @@
 //! finds nothing, the pattern cannot either.
 
 use std::borrow::Cow;
+use std::cell::Cell;
 use std::ops::Deref;
 use std::sync::OnceLock;
 
 use fancy_regex::RegexInput;
 use regex_automata::{meta, util::captures, Anchored, Input};
+
+thread_local! {
+    /// Whether an engine has given up since `certain` began.
+    static GAVE_UP: Cell<bool> = const { Cell::new(false) };
+}
+
+/// What `work` answers. None if an engine gave up meanwhile, as `fancy-regex` does after a million
+/// steps: it then finds nothing where there may be something, so the answer may be wrong.
+///
+/// What gave up inside of an inner `certain` is that one's to report.
+pub fn certain<T>(work: impl FnOnce() -> T) -> Option<T> {
+    let outer = GAVE_UP.replace(false);
+    let answer = work();
+    (!GAVE_UP.replace(outer)).then_some(answer)
+}
+
+/// Let the `certain` around this know that something in it is not.
+pub fn gave_up() {
+    GAVE_UP.set(true);
+}
+
+fn known<T: Default>(found: Result<T, fancy_regex::Error>) -> T {
+    found.unwrap_or_else(|_| {
+        gave_up();
+        T::default()
+    })
+}
 
 #[derive(Clone, Copy, PartialEq)]
 enum How {
@@ -267,8 +295,7 @@ impl Pattern {
                 found.is_match().then_some(Groups::Plain(hay.text, found))
             }
             Engine::LooksAround(regex) => {
-                let found = regex.captures_input(self.around(hay.text, at));
-                found.ok().flatten().map(Groups::LooksAround)
+                known(regex.captures_input(self.around(hay.text, at))).map(Groups::LooksAround)
             }
         }
     }
@@ -284,8 +311,8 @@ impl Pattern {
                 regex.search(&self.input(hay.text, at)).map(|m| (m.start(), m.end()))
             }
             Engine::LooksAround(regex) => {
-                let found = regex.find_input(self.around(hay.text, at));
-                found.ok().flatten().map(|m| (m.start(), m.end()))
+                let found = known(regex.find_input(self.around(hay.text, at)));
+                found.map(|m| (m.start(), m.end()))
             }
         }
     }
@@ -306,9 +333,7 @@ impl Pattern {
         }
         match self.engine(hay) {
             Engine::Plain(regex) => regex.is_match(self.input(hay.text, 0)),
-            Engine::LooksAround(regex) => {
-                regex.is_match_input(self.around(hay.text, 0)).unwrap_or(false)
-            }
+            Engine::LooksAround(regex) => known(regex.is_match_input(self.around(hay.text, 0))),
         }
     }
 
@@ -655,4 +680,32 @@ fn closing(text: &str) -> usize {
         }
     }
     text.len()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_engine_that_gives_up_is_not_taken_for_one_that_found_nothing() {
+        static ENDLESS: Pattern = Pattern::search(r"(?:(?=a)(?:a|aa))+$(?<!a)");
+        static EASY: Pattern = Pattern::search(r"(?<!b)a$");
+        let long = "a".repeat(60);
+        assert_eq!(certain(|| EASY.is_match("a") && !EASY.is_match("ba")), Some(true));
+        assert_eq!(certain(|| ENDLESS.is_match(&long)), None);
+        assert_eq!(certain(|| ENDLESS.find(&long, 0)), None);
+        assert!(certain(|| ENDLESS.groups(&long, 0).is_some()).is_none());
+        // It is forgotten once it is reported, and an inner report is not one of the outer.
+        assert_eq!(certain(|| EASY.is_match("a")), Some(true));
+        assert_eq!(certain(|| certain(|| ENDLESS.is_match(&long))), Some(None));
+        assert_eq!(
+            certain(|| certain(|| ENDLESS.is_match(&long)).unwrap_or_else(gave_up_too)),
+            None
+        );
+    }
+
+    fn gave_up_too() -> bool {
+        gave_up();
+        false
+    }
 }

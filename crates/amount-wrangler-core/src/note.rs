@@ -42,6 +42,8 @@ pub enum NoteCode {
     DashBefore,
     /// "Minus" or "negative" beside it was taken as its sign.
     MinusInWords,
+    /// "Loss" or the like beside it may say that it is below zero.
+    LossInWords,
     /// "Gross" or "net" before it was taken to be about it.
     BasisBefore,
     /// The scale at the end of a list was used.
@@ -104,6 +106,7 @@ impl NoteCode {
         NoteCode::InBrackets,
         NoteCode::DashBefore,
         NoteCode::MinusInWords,
+        NoteCode::LossInWords,
         NoteCode::BasisBefore,
         NoteCode::ScaleFromList,
         NoteCode::AsWritten,
@@ -143,6 +146,7 @@ impl NoteCode {
             NoteCode::InBrackets => "in_brackets",
             NoteCode::DashBefore => "dash_before",
             NoteCode::MinusInWords => "minus_in_words",
+            NoteCode::LossInWords => "loss_in_words",
             NoteCode::BasisBefore => "basis_before",
             NoteCode::ScaleFromList => "scale_from_list",
             NoteCode::AsWritten => "as_written",

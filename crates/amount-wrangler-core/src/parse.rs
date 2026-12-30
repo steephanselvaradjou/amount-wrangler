@@ -15,6 +15,7 @@ use crate::header::{continental, detect_scale};
 use crate::languages::cell_in_english;
 use crate::note::{Note, NoteCode};
 use crate::numbers::{join_groups, read_number, DecimalMark, Number};
+use crate::pattern::certain;
 use crate::patterns::PARSE_NORDIC;
 use crate::rows::{self, covers, names_money, only_taxes, row_scale, ASSUMED_MONEY};
 use crate::text::{is_space, quoted};
@@ -236,7 +237,16 @@ impl Reader {
     /// The error is [`Error::Ambiguous`] when the text has two readings, [`Error::NotAnAmount`]
     /// when it has none, and [`Error::CurrencyMismatch`] when it contradicts its header.
     pub fn read(&self, text: &str) -> Result<Amount, Error> {
-        let prepared = self.prepared.get_or_init(|| self.prepare());
+        certain(|| self.read_text(text)).unwrap_or_else(|| Err(Error::too_involved(text)))
+    }
+
+    fn read_text(&self, text: &str) -> Result<Amount, Error> {
+        let prepared = self.prepared.get_or_init(|| {
+            certain(|| self.prepare()).unwrap_or_else(|| {
+                let wrong = Error::too_involved(self.label.as_deref().unwrap_or("the header"));
+                Prepared { wrong: Some(wrong), ..Prepared::default() }
+            })
+        });
         if let Some(wrong) = &prepared.wrong {
             return Err(wrong.clone());
         }

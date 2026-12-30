@@ -354,9 +354,14 @@ amount-wrangler "391,035" --header "(US$ in millions)" --json
 amount-wrangler-mcp                                          # MCP server over stdio
 ```
 
-The command exits with 1 if any amount was not read. The MCP server has one tool,
-`parse_amount`, which takes the table header and row label as well as the text. To use it
-without MCP, `amount_wrangler.tool.definition()` is the schema and `tool.call(arguments)` runs it.
+The command exits with 1 if any amount was not read. The MCP server has three tools:
+
+- `parse_amount` reads one amount, and takes the table header and row label as well.
+- `find_amounts` finds the amounts in a text.
+- `check_text` says which figures of a text its sources do not have.
+
+To use them without MCP, `amount_wrangler.tool.definitions()` gives their schemas and
+`tool.run(name, arguments)` runs one.
 
 ## How well it works
 

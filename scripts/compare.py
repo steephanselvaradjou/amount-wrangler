@@ -509,8 +509,10 @@ def answer(q):
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             try:
                 code = cli(q["arguments"])
-            except SystemExit as e:
+            except SystemExit as e:  # up to 0.4.0
                 return [e.code, out.getvalue(), ""]
+        if code == 2:
+            return [code, out.getvalue(), ""]
         return [code, out.getvalue(), err.getvalue()]
     if ask == "check":
         return [

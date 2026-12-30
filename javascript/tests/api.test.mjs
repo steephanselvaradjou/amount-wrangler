@@ -6,7 +6,7 @@ import { test } from "node:test";
 import {
   agrees, AmbiguousAmount, Amount, AmountError, callTool, checkText, chooseUnit, detectScale, diagnose,
   findAgreeing, findAmounts, formatAmount, formatHeader, MismatchError, NotAnAmount, parseAmount,
-  RangeNotSupported, readColumn, toolDefinition, total, version,
+  RangeNotSupported, readColumn, toolDefinition, toolDefinitions, total, version,
 } from "amount-wrangler";
 
 test("an amount is exact, has methods and does not change", () => {
@@ -112,6 +112,14 @@ test("numbers that are not exact are refused", () => {
 
 test("the tool for agents", () => {
   assert.equal(toolDefinition().definition.name, "parse_amount");
+  assert.deepEqual(
+    toolDefinitions().map((tool) => tool.definition.name), ["parse_amount", "find_amounts", "check_text"],
+  );
+  const call = { text: "Sales were €4.2 million, up 9%.", sources: ["€4,213,870"] };
+  const { figures } = callTool(call, "check_text");
+  assert.deepEqual(figures.map((one) => one.status), ["ok", "missing"]);
+  assert.throws(() => callTool(call, "find_amounts"), TypeError);
+  assert.throws(() => callTool(call, "other"), TypeError);
   assert.equal(callTool({ text: "2,871", header: "(US$ in millions)" }).value, "2871000000");
   assert.throws(() => callTool({ text: 5 }), TypeError);
 });

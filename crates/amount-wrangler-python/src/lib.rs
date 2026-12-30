@@ -254,13 +254,13 @@ fn total(py: Python<'_>, amounts: Vec<PyRef<'_, Amount>>, stacklevel: i32) -> Py
 }
 
 #[pyfunction]
-fn tool_definition() -> String {
-    aw::tool::definition().to_string()
+fn tool_definitions() -> String {
+    Value::from(aw::tool::definitions()).to_string()
 }
 
 #[pyfunction]
-fn tool_output_schema() -> String {
-    aw::tool::output_schema().to_string()
+fn tool_output_schema(name: &str) -> Option<String> {
+    aw::tool::output_schema_of(name).map(|schema| schema.to_string())
 }
 
 fn in_pythons_words(answer: Value) -> Value {
@@ -274,12 +274,20 @@ fn in_pythons_words(answer: Value) -> Value {
 
 /// The answer as JSON, or what is wrong with the call.
 #[pyfunction]
-fn tool_call(arguments: Text) -> PyResult<(bool, String)> {
+fn tool_run(name: &str, arguments: Text) -> PyResult<(bool, String)> {
     let arguments = serde_json::from_str(&arguments.0).map_err(|e| setting(e.to_string()))?;
-    Ok(match aw::tool::call(&arguments) {
+    Ok(match aw::tool::run(name, &arguments) {
         Ok(answer) => (true, in_pythons_words(answer).to_string()),
         Err(wrong) => (false, wrong),
     })
+}
+
+/// What the command line prints, on which of its two ways out, and its exit code.
+#[pyfunction]
+fn command_line(arguments: Vec<Text>) -> (String, String, i32) {
+    let arguments: Vec<String> = arguments.into_iter().map(|a| a.0).collect();
+    let done = aw::cli::run(&arguments);
+    (done.out, done.err, done.code)
 }
 
 #[pyfunction]
@@ -317,9 +325,10 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
         wrap_pyfunction!(read_column, m)?,
         wrap_pyfunction!(one_meaning, m)?,
         wrap_pyfunction!(total, m)?,
-        wrap_pyfunction!(tool_definition, m)?,
+        wrap_pyfunction!(tool_definitions, m)?,
         wrap_pyfunction!(tool_output_schema, m)?,
-        wrap_pyfunction!(tool_call, m)?,
+        wrap_pyfunction!(tool_run, m)?,
+        wrap_pyfunction!(command_line, m)?,
         wrap_pyfunction!(exponent_of, m)?,
         wrap_pyfunction!(currency_code, m)?,
     ] {

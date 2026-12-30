@@ -62,31 +62,30 @@ header that states no scale or currency (`Revenue`) now has no answer. It used t
 ## Speed
 
 The best time for each job on texts not seen before, all four on one Windows laptop with Python 3.13 and
-Node.js 22. The laptop was busy, so compare the columns with each other and not with another computer.
+Node.js 22. Compare the columns with each other and not with another computer.
 
 | milliseconds | calls | Python 0.4.0 | Python | JavaScript | Rust |
 |---|--:|--:|--:|--:|--:|
-| amounts, mixed | 3,000 | 46.6 | 22.5 | 188.4 | 10.8 |
-| amounts, ranges | 3,000 | 963.5 | 31.9 | 212.4 | 18.5 |
-| not amounts | 3,000 | 269.7 | 44.4 | 307.4 | 10.7 |
-| cells under a header | 3,000 | 38.6 | 21.7 | 194.6 | 6.1 |
-| cells, 60 row names | 3,000 | 148.6 | 22.1 | 198.8 | 9.6 |
-| cells, all rows different | 3,000 | 3251.0 | 261.6 | 1251.9 | 154.8 |
-| headers, all different | 515 | 387.5 | 70.8 | 155.4 | 65.5 |
-| sentences, find | 3,000 | 2404.7 | 331.9 | 1250.7 | 226.4 |
-| one text of 200 KB, find | 1 | 1861.1 | 231.4 | 896.9 | 103.5 |
-| sentences, check | 1,000 | 570.8 | 82.6 | 1314.1 | 38.1 |
-| write | 3,000 | 100.9 | 10.3 | 102.3 | 5.1 |
-| compare two amounts | 3,000 | 46.8 | 10.6 | 106.4 | 1.5 |
+| amounts, mixed | 3,000 | 15.4 | 7.2 | 28.5 | 3.6 |
+| amounts, ranges | 3,000 | 468.5 | 12.8 | 49.8 | 9.6 |
+| not amounts | 3,000 | 104.8 | 15.4 | 109.5 | 4.2 |
+| cells under a header | 3,000 | 15.3 | 8.2 | 28.4 | 2.7 |
+| cells, 60 row names | 3,000 | 68.5 | 9.1 | 34.3 | 3.7 |
+| cells, all rows different | 3,000 | 1114.4 | 97.3 | 438.6 | 55.3 |
+| headers, all different | 515 | 141.2 | 23.6 | 43.9 | 22.3 |
+| sentences, find | 3,000 | 815.8 | 120.9 | 449.3 | 84.1 |
+| one text of 200 KB, find | 1 | 691.6 | 105.6 | 359.0 | 83.7 |
+| sentences, check | 1,000 | 398.6 | 62.2 | 582.6 | 32.3 |
+| write | 3,000 | 59.5 | 8.7 | 41.7 | 3.7 |
+| compare two amounts | 3,000 | 37.6 | 8.3 | 70.9 | 1.2 |
 
-- **Python** calls the Rust core, and is 2 to 30 times faster than 0.4.0, which was written in Python. The
+- **Python** calls the Rust core, and is 2 to 35 times faster than 0.4.0, which was written in Python. The
   most is gained on ranges, long texts and new row names.
-- **JavaScript** runs the same core as WebAssembly. One amount takes about 0.06 ms, so a table is read at once,
-  but it is 2 to 70 times slower than Rust. On short amounts it is also 4 to 5 times slower than 0.4.0 was, and on
-  ranges and long texts 2 to 5 times faster. No one step takes
-  most of the time: the core itself is slower as WebAssembly, and every answer passes through JSON.
-  Comparing texts is the slowest, because `checkText` hands over all the sources with each text.
-- **The first call** in JavaScript takes about 25 ms more, to load the core.
+- **JavaScript** runs the same core as WebAssembly. One amount takes about 0.01 ms, so a table is read at once,
+  but it is 2 to 60 times slower than Rust. Single short amounts, comparing and many short checks also take 1.5 to 2 times
+  as long as in 0.4.0; everything else is faster, ranges 9 times. The core itself is slower as WebAssembly, and every
+  answer passes through JSON. For a table, `readColumn` crosses over once and takes about half as long per cell.
+- **The first call** in JavaScript takes about 45 ms more, to load the core.
 - A browser does nothing else while it reads. For 100,000 amounts or more, use a Web Worker.
 
 `benchmarks/languages.py` makes this table; the top of the file says how.

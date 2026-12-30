@@ -12,7 +12,7 @@ use crate::error::Error;
 use crate::header::is_slip;
 use crate::note::{Note, NoteCode};
 use crate::parse::{Diagnostic, Reader, Status};
-use crate::pattern::{next_char, Groups, Hay, Pattern};
+use crate::pattern::{certain, next_char, Groups, Hay, Pattern};
 use crate::patterns::*;
 use crate::text::{ahead, back, is_letter, is_space, is_word, one_spaced, quoted};
 use crate::types::{Amount, Basis, Scale};
@@ -114,6 +114,14 @@ impl Reader {
     }
 
     fn find(&self, text: &str, plain: bool) -> Result<Vec<Found>, Error> {
+        certain(|| self.search(text, plain)).unwrap_or_else(|| {
+            // Something may be missing, so the text as a whole is not taken for searched.
+            let reason = "the text is too involved to be searched with certainty: pass it in parts";
+            Ok(vec![refused(text, 0, text.len(), reason)])
+        })
+    }
+
+    fn search(&self, text: &str, plain: bool) -> Result<Vec<Found>, Error> {
         let (reader, unit) = self.for_text()?;
         let text = Hay::from(text);
         let mut pieces = pieces(text, plain);
@@ -135,13 +143,17 @@ impl Reader {
                 continue;
             }
             let reason = "amounts in words are not read: write it in digits, as in \"5 million\"";
-            let text = text[start..end].to_string();
-            let reading = Diagnostic::refused(&text, reason.into());
-            found.push(Found { text, start, end, reading, limit: String::new() });
+            found.push(refused(&text, start, end, reason));
         }
         found.sort_by_key(|f| f.start);
         Ok(found)
     }
+}
+
+fn refused(text: &str, start: usize, end: usize, reason: &str) -> Found {
+    let text = text[start..end].to_string();
+    let reading = Diagnostic::refused(&text, reason.into());
+    Found { text, start, end, reading, limit: String::new() }
 }
 
 /// Every match in a text of any length. One search through a long text would run into the limit
@@ -243,11 +255,11 @@ fn leave_dash(text: &str, piece: &mut Piece) {
     if amount.len() == rest.len() {
         return;
     }
-    let line = text[..piece.start].rsplit('\n').next().unwrap_or("").trim_end_matches(is_space);
-    let after = text[piece.end..].split('\n').next().unwrap_or("");
-    let in_sentence = match line.chars().next_back() {
+    let on_line = |c: &char| *c != '\n';
+    let mut before = text[..piece.start].chars().rev().take_while(on_line);
+    let in_sentence = match before.find(|c| !is_space(*c)) {
         Some(last) => is_word(last) || matches!(last, ')' | ']' | '"' | '”' | '’' | '\'' | '%'),
-        None => after.contains(is_letter), // "- €5 million in fees", one line of a list
+        None => text[piece.end..].chars().take_while(on_line).any(is_letter), // "- €5 million in fees", one line of a list
     };
     if in_sentence {
         piece.start = piece.end - amount.len();
@@ -381,12 +393,11 @@ fn word_from(text: &str, at: usize) -> Option<(usize, usize)> {
 
 /// Where the dollars end that `text` starts with: `US$`, `HK$`, and `TT$` too, which is refused.
 fn dollars_at(text: &str) -> Option<usize> {
-    let end = text.find('$')?;
+    // No further than that: the text may be long, and this is asked at each of its numbers.
+    let end = text.bytes().take(5).position(|b| b == b'$')?;
     let country = &text.as_bytes()[..end];
-    ((1..=4).contains(&end)
-        && country[0].is_ascii_uppercase()
-        && country.iter().all(u8::is_ascii_alphabetic))
-    .then_some(end + 1)
+    (end > 0 && country[0].is_ascii_uppercase() && country.iter().all(u8::is_ascii_alphabetic))
+        .then_some(end + 1)
 }
 
 fn after_gap(text: &str, at: usize) -> usize {
@@ -942,10 +953,22 @@ impl Search<'_> {
             ));
         }
         reading = self.basis(reading, piece, near, &mut notes);
+        let zero = Decimal::default();
         if either {
             reading = either_sign(reading, written, "it may be above or below zero");
         } else if !minus.is_empty() {
             reading = in_minus(reading, written, &minus, subtracted, &mut notes);
+        } else if piece.counts() && reading.amount.as_ref().is_some_and(|a| a.high > zero) {
+            let before = text.part(back(&text, piece.start, 80, 0), piece.start);
+            let said = FIND_LOSS.groups(before, 0);
+            let said = said.or_else(|| FIND_LOSS_AFTER.groups(text, piece.end));
+            if let Some(word) = said.as_ref().and_then(|s| s.get(1)) {
+                let word = quoted(&one_spaced(word));
+                notes.push(Note::new(
+                    NoteCode::LossInWords,
+                    format!("{word} may put it below zero: it was read as it is written"),
+                ));
+            }
         }
         Found {
             text: written.into(),

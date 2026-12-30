@@ -4,6 +4,131 @@
 
 use crate::pattern::Pattern;
 
+// ---- parts that several patterns have ------------------------------------------------------
+
+/// Up to six spaces, with one line break among them.
+macro_rules! gap {
+    () => {
+        r"[^\S\n]{0,3}\n?[^\S\n]{0,3}"
+    };
+}
+/// Scales, shortened.
+macro_rules! short_scales {
+    () => {
+        r"(?i:mio|mrd|tsd|mill|mln|mn|mia|bn)"
+    };
+}
+/// A currency beside the scale of a header.
+macro_rules! header_money {
+    () => {
+        r"(?:[€$£₹]|\bRs\b\.?|\b(?:[A-Z]{3}|euros?|kr)\b\.?)"
+    };
+}
+/// The money of the languages that shorten a million to `mill`.
+macro_rules! nordic_or_euro {
+    () => {
+        r"(?:€|\b(?:NOK|SEK|DKK|ISK|EUR|CHF|euros?|kroner)\b|\bkr\b\.?)"
+    };
+}
+/// Scales in English, whole.
+macro_rules! full_scales {
+    () => {
+        r"(?i:thousand|million|billion|trillion|crores?|lakhs?|lacs?|cr)"
+    };
+}
+/// The marks of currencies.
+macro_rules! marks {
+    () => {
+        r"(?:(?<![A-Za-z])(?:(?:US|HK|NZ|NT|MX|CA|AU|SG|A|C|S|R)\$|(?:zł|Kč)(?!\w))|[₹$€£¥₨₩₦₱₺฿₫₪₽₴₵])"
+    };
+}
+/// The codes that count wherever they stand: those of `COMMON` in `vocab.rs`.
+macro_rules! codes {
+    () => {
+        r"(?:AED|AUD|BDT|BHD|BRL|CAD|CHF|CNY|CZK|DKK|EGP|EUR|GBP|HKD|HUF|IDR|ILS|INR|JPY|KES|KRW|KWD|LKR|MUR|MXN|MYR|NGN|NOK|NPR|NZD|OMR|PHP|PKR|PLN|QAR|RUB|SAR|SCR|SEK|SGD|THB|TWD|USD|VND|ZAR)"
+    };
+}
+/// What stands before a figure that a ratio is worked out from.
+macro_rules! kinds_of_figure {
+    () => {
+        r"(?:net|total|gross|average|avg\.?|adj\.?|adjusted|operating|current|fixed|working|tangible|risk[\s-]weighted|shareholders?'?|free|trade|interest|book|bad|long[\s-]term|short[\s-]term|other)"
+    };
+}
+/// Numbers in words.
+macro_rules! number_words {
+    () => {
+        r"(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|half|quarter|dozen|hundred|couple\sof)"
+    };
+}
+/// What a ratio is worked out from.
+macro_rules! figures {
+    () => {
+        r"debts?|borrowings?|loans?|advances|credit|deposits?|equity|capital(?:\s+employed)?|(?:net\s+)?worth|assets?|liabilit(?:y|ies)|sales|revenues?|turnover|income|earnings|profits?|ebitda?r?|ebit|pat|pbt|cfo|ffo|fcf|cash(?:\s+flows?)?|costs?|expenses?|expenditure|opex|capex|depreciation|interest|price|book|value|ev|gdp|receivables|payables|inventor(?:y|ies)|provisions?|npas?|npls?|capitali[sz]ation|bill"
+    };
+}
+/// Scales in other languages, which need `languages.rs`.
+macro_rules! foreign_scales {
+    () => {
+        r"(?:milliers|migliaia|milion[ei]|miliard[oi]|miles(?=\s+de\b)|mil(?=\s+mil)|millones|millón|billones|milhares|milhões|milhão|bilhões|tys\b\.?|tysi[ąaęe]c\w*|milion(?:y|ów)|miliard(?:y|ów)|tusen|miljoner|miljarder|millioner|milliarder|[tm]kr|mdkr|milj\b\.?|duizend|miljoen|miljard|tuhatta|miljoonaa|miljardia|[tmk](?:euro?|chf|sek|nok|dkk|usd)|(?:millions?|milliards?|billions?)(?=\s+(?:de\s|d['’]))|mill\b\.?|mia\b\.?|m[rd]?ds?\b\.?(?=\s?€))"
+    };
+}
+/// A scale that is written with a currency, with either of them first: `TEUR`, `Mio. EUR`, `EUR m`.
+macro_rules! unit_first {
+    () => {
+        concat!(r"(?:(?P<glued>[KkMm])\s?(?P<of>", codes!(), r"(?![A-Za-z])|€)|(?P<t>[Tt])\s?(?P<oft>(?:EUR|CHF|SEK|NOK|DKK|[Ee]uro)(?![A-Za-z])|€)|(?P<kr>(?:[MmTt]|Mn|mn|Md|md)kr)\b\.?|(?P<short>(?i:mio|mrd|tsd|mln)\b\.?)\s?(?P<ofshort>", codes!(), r"(?![A-Za-z])|(?i:euro)\b|", marks!(), r")|(?P<full>", short_scales!(), r"\b\.?|", full_scales!(), r"\b\.?)\s(?P<offull>", codes!(), r"(?![A-Za-z]))|(?P<cur>", codes!(), r"|", marks!(), r"|(?i:rs)\b\.?|(?i:euro)\b)(?:\s?(?P<scale>", short_scales!(), r"\b\.?|", full_scales!(), r"\b\.?)|(?P<letter>bn|[mkKM])(?![A-Za-z]))|(?P<code>", codes!(), r")\s(?P<capital>[MK])(?![A-Za-z]))")
+    };
+}
+
+/// Words that make an amount a limit in French, German, Spanish, Italian, Portuguese, Dutch, the languages
+/// of Scandinavia, Polish and Finnish.
+macro_rules! limits_elsewhere {
+    () => {
+        concat!(
+            r"(?:pas\s)?(?:plus|moins)\sd(?:e|es)|jusqu['’](?:à|aux?)|au\s(?:plus|maximum|minimum)|(?:sup|inf)érieure?s?\s(?:à|aux?)|(?:au|en)[-\s]dess(?:us|ous)\sd(?:e|es)|dépass\w*|excèd\w*|sous|à\spartir\sd(?:e|es)",
+            r"|(?:nicht\s)?(?:mehr|weniger)\sals|über|unter|bis(?:\szu)?|mindestens|wenigstens|höchstens|maximal|(?:ober|unter)halb(?:\svon)?|über(?:steig|stieg|schreit|schritt)\w*|ab",
+            r"|(?:no\s)?(?:más|menos)\s(?:de|que)|hasta|como\s(?:mínimo|máximo)|por\s(?:encima|debajo)\sde|(?:sup|inf)erior(?:es)?\sa|a\slo\ssumo|supera(?:n|r|ndo|ron)?|superó|a\spartir\sde",
+            r"|(?:non\s)?(?:più|meno)\s(?:di|dei|degli)|oltre|fino\sa(?:i|gli)?|al\s(?:massimo|minimo)|(?:sup|inf)erior[ei]\sa(?:i|gli)?|sopra|sotto|superan?o|a\spartire\sda(?:i|gli)?",
+            r"|(?:não\s)?(?:mais|menos)\s(?:d(?:e|os|as|o\sque)|que)|até|n?o\s(?:mínimo|máximo)|a(?:cima|baixo)\sd(?:e|os|as)|ao\smenos|exced\w*",
+            r"|(?:niet\s)?(?:meer|minder)\sdan|tot(?:\s(?:wel|aan))?|ten\s(?:minste|hoogste)|minstens|maximaal|hoogstens|boven|onder|vanaf|overschr\w*",
+            r"|(?:inte\s|ikke\s)?(?:mer|mere|mindre)\s(?:än|enn|end)|över|upp\still|opp?\stil|opptil|inntil|mind?st|högst|høyst|højst|som\s(?:mest|minst)|maximalt|maksimalt|över?stig\w*|overstig\w*",
+            r"|ponad|powyżej|poniżej|co\snaj(?:mniej|wyżej)|(?:nie\s)?(?:więcej|mniej)\sniż|przynajmniej|maksymalnie|minimalnie|najwyżej|przekracza\w*|od",
+            r"|yli|alle|enintään|vähintään|korkeintaan|jopa|ylittä\w*",
+            r"|(?:zwischen|entre|tra|tussen|mellan|mellom|mellem|między|pomiędzy)",
+            r"|(?:zwischen|entre|tra|fra|tussen|mellan|mellom|mellem|między|pomiędzy)\s[0-9][0-9.,]*(?:\s?[%€]|\s[^\W\d_]+\.?){0,3}\s(?:und|et|y|e|en|och|og|a|i)",
+            r"|(?<![0-9.,])(?!(?:19|20)[0-9]{2}\s)[0-9][0-9.,]*\s(?:bis|à|tot|till?)|[0-9][0-9.,]*\s?%\sbis",
+            r"|(?:de|da|dai|dal|del|van|von|från|fra|od)\s[0-9][0-9.,]*\s(?:a|al|ai|à|do)",
+        )
+    };
+}
+/// "About" in the same languages.
+macro_rules! abouts_elsewhere {
+    () => {
+        concat!(
+            r"environ|près\sd(?:e|es)|quelques?|autour\sd(?:e|es)|(?:de\s)?l['’]ordre\sd(?:e|es)|aux\salentours\sd(?:e|es)|à\speu\sprès|presque|approximativement",
+            r"|rund|(?:in\s)?etwa|zirka|ungefähr|knapp|gut|fast|nahezu|annähernd|beinahe",
+            r"|unos|unas|alrededor\sde|aproximadamente|cerca\sde|casi|en\storno\sa",
+            r"|quasi|(?:in|at)torno\sa(?:i|gli)?|all['’]incirca|approssimativamente|pressoché",
+            r"|quase|em\storno\sd(?:e|os|as)|por\svolta\sd(?:e|os|as)|perto\sd(?:e|os|as)|cerca\sd(?:os|as)",
+            r"|ongeveer|bijna|rond(?:\sde)?|ruim|zo['’]n|om\sen\snabij",
+            r"|cirka|ungefär|omkring|nästan|närmare|drygt|knappt|omtrent|rundt|nesten|om\slag|nær|næsten|godt|knap",
+            r"|około|ok\.|blisko|prawie|niemal|niespełna|w\sprzybliżeniu|mniej\swięcej",
+            r"|noin|lähes|melkein|n\.",
+        )
+    };
+}
+/// "Loss" in the same languages.
+macro_rules! losses_elsewhere {
+    () => {
+        concat!(
+            r"(?:netto|jahres)?(?:verlust(?:e|en|es|s)?|fehlbeträge?|fehlbetrag(?:s|es)?)|pertes?|déficits?",
+            r"|pérdidas?|perdit[ae]|disavanz[oi]|prejuízos?|perdas?|(?:netto)?(?:verlies|verliezen|tekort)",
+            r"|förlust(?:er|en)?|(?:netto)?underskudd?(?:et)?|nettotap|tapet|nettotab|tabet|strat[aęy]|tappio\w*",
+        )
+    };
+}
+
+// ---- the patterns --------------------------------------------------------------------------
+
 pub static VOCAB_NAMED_PATTERNS: [(Pattern, &str); 15] = [
     (Pattern::search(r"(?i)\b(?:US|American)\s+dollars?\b"), r"USD"),
     (Pattern::search(r"(?i)\bCanadian\s+dollars?\b"), r"CAD"),
@@ -29,10 +154,10 @@ pub static VOCAB_TAUSEND: Pattern =
     Pattern::search(r"(?<![A-Za-z])T\s?(?=€|(?:EUR|CHF|[Ee]uro)\b)");
 
 pub static VOCAB_UNIT_FIRST: Pattern =
-    Pattern::search(r"(?<![A-Za-z0-9])(?:(?P<glued>[KkMm])\s?(?P<of>(?:AED|AUD|BDT|BHD|BRL|CAD|CHF|CNY|CZK|DKK|EGP|EUR|GBP|HKD|HUF|IDR|ILS|INR|JPY|KES|KRW|KWD|LKR|MUR|MXN|MYR|NGN|NOK|NPR|NZD|OMR|PHP|PKR|PLN|QAR|RUB|SAR|SCR|SEK|SGD|THB|TWD|USD|VND|ZAR)(?![A-Za-z])|€)|(?P<t>[Tt])\s?(?P<oft>(?:EUR|CHF|SEK|NOK|DKK|[Ee]uro)(?![A-Za-z])|€)|(?P<kr>(?:[MmTt]|Mn|mn|Md|md)kr)\b\.?|(?P<short>(?i:mio|mrd|tsd|mln)\b\.?)\s?(?P<ofshort>(?:AED|AUD|BDT|BHD|BRL|CAD|CHF|CNY|CZK|DKK|EGP|EUR|GBP|HKD|HUF|IDR|ILS|INR|JPY|KES|KRW|KWD|LKR|MUR|MXN|MYR|NGN|NOK|NPR|NZD|OMR|PHP|PKR|PLN|QAR|RUB|SAR|SCR|SEK|SGD|THB|TWD|USD|VND|ZAR)(?![A-Za-z])|(?i:euro)\b|(?:(?<![A-Za-z])(?:(?:US|HK|NZ|NT|MX|CA|AU|SG|A|C|S|R)\$|(?:zł|Kč)(?!\w))|[₹$€£¥₨₩₦₱₺฿₫₪₽₴₵]))|(?P<full>(?i:mio|mrd|tsd|mill|mln|mn|mia|bn)\b\.?|(?i:thousand|million|billion|trillion|crores?|lakhs?|lacs?|cr)\b\.?)\s(?P<offull>(?:AED|AUD|BDT|BHD|BRL|CAD|CHF|CNY|CZK|DKK|EGP|EUR|GBP|HKD|HUF|IDR|ILS|INR|JPY|KES|KRW|KWD|LKR|MUR|MXN|MYR|NGN|NOK|NPR|NZD|OMR|PHP|PKR|PLN|QAR|RUB|SAR|SCR|SEK|SGD|THB|TWD|USD|VND|ZAR)(?![A-Za-z]))|(?P<cur>(?:AED|AUD|BDT|BHD|BRL|CAD|CHF|CNY|CZK|DKK|EGP|EUR|GBP|HKD|HUF|IDR|ILS|INR|JPY|KES|KRW|KWD|LKR|MUR|MXN|MYR|NGN|NOK|NPR|NZD|OMR|PHP|PKR|PLN|QAR|RUB|SAR|SCR|SEK|SGD|THB|TWD|USD|VND|ZAR)|(?:(?<![A-Za-z])(?:(?:US|HK|NZ|NT|MX|CA|AU|SG|A|C|S|R)\$|(?:zł|Kč)(?!\w))|[₹$€£¥₨₩₦₱₺฿₫₪₽₴₵])|(?i:rs)\b\.?|(?i:euro)\b)(?:\s?(?P<scale>(?i:mio|mrd|tsd|mill|mln|mn|mia|bn)\b\.?|(?i:thousand|million|billion|trillion|crores?|lakhs?|lacs?|cr)\b\.?)|(?P<letter>bn|[mkKM])(?![A-Za-z]))|(?P<code>(?:AED|AUD|BDT|BHD|BRL|CAD|CHF|CNY|CZK|DKK|EGP|EUR|GBP|HKD|HUF|IDR|ILS|INR|JPY|KES|KRW|KWD|LKR|MUR|MXN|MYR|NGN|NOK|NPR|NZD|OMR|PHP|PKR|PLN|QAR|RUB|SAR|SCR|SEK|SGD|THB|TWD|USD|VND|ZAR))\s(?P<capital>[MK])(?![A-Za-z]))\s{0,3}(?P<number>[-+(~]?\s?\.?[0-9](?:[0-9.,']|\s(?=[0-9]{3}(?![0-9])))*)");
+    Pattern::search(concat!(r"(?<![A-Za-z0-9])", unit_first!(), r"\s{0,3}(?P<number>[-+(~]?\s?\.?[0-9](?:[0-9.,']|\s(?=[0-9]{3}(?![0-9])))*)"));
 
 pub static VOCAB_GLUED_AFTER: Pattern =
-    Pattern::search(r"(?<=[0-9])\s?([KkMm])((?:AED|AUD|BDT|BHD|BRL|CAD|CHF|CNY|CZK|DKK|EGP|EUR|GBP|HKD|HUF|IDR|ILS|INR|JPY|KES|KRW|KWD|LKR|MUR|MXN|MYR|NGN|NOK|NPR|NZD|OMR|PHP|PKR|PLN|QAR|RUB|SAR|SCR|SEK|SGD|THB|TWD|USD|VND|ZAR))(?![A-Za-z])");
+    Pattern::search(concat!(r"(?<=[0-9])\s?([KkMm])(", codes!(), r")(?![A-Za-z])"));
 
 pub static VOCAB_OTHER_END: Pattern =
     Pattern::here(r"\s*(?:-|to|and)\s*[0-9][0-9.,']*(?=\)?$)");
@@ -72,21 +197,21 @@ pub static LANGUAGES_SCALES: [(Pattern, &str); 22] = [
     (Pattern::search(r"(?i)\bmilion(?:y|[óo]w|ach|a)\b"), r" mio "),
     (Pattern::search(r"(?i)\b(?:miljoner|miljon|millioner|miljoen(?:en)?|miljoon(?:aa|ina|issa|at)|milj)\b\.?"), r" mio "),
     (Pattern::search(r"(?i)\b(?:mkr|mnkr)\b\.?"), r" mio kr "),
-    (Pattern::search(r"(?i)\bmill\b\.?\s?(?=(?:€|\b(?:NOK|SEK|DKK|ISK|EUR|CHF|euros?|kroner)\b|\bkr\b\.?))"), r" mio "),
-    (Pattern::search(r"(?i)((?:€|\b(?:NOK|SEK|DKK|ISK|EUR|CHF|euros?|kroner)\b|\bkr\b\.?)(?:\s?[0-9][0-9.,\s]*)?)\s?mill\b\.?"), r"\1 mio "),
+    (Pattern::search(concat!(r"(?i)\bmill\b\.?\s?(?=", nordic_or_euro!(), r")")), r" mio "),
+    (Pattern::search(concat!(r"(?i)(", nordic_or_euro!(), r"(?:\s?[0-9][0-9.,\s]*)?)\s?mill\b\.?")), r"\1 mio "),
     (Pattern::search(r"(?i)\b(?:miliard[io]|bilh[õo]es|bilh[ãa]o)\b(?:\s+d[ei]\b)?"), r" mrd "),
     (Pattern::search(r"(?i)\b(?:miliard(?:y|[óo]w|ach|a)|miljard(?:er|en|ia|eina|eissa)?|milliarder)\b"), r" mrd "),
     (Pattern::search(r"(?i)\bmdr?\s?kr\b\.?"), r" mrd kr "),
     (Pattern::search(r"(?i)\b(?:mds?|mrds?)\b\.?\s?(?=€|EUR\b)"), r" mrd "),
-    (Pattern::search(r"(?i)\bmia\b\.?\s?(?=(?:€|\b(?:NOK|SEK|DKK|ISK|EUR|CHF|euros?|kroner)\b|\bkr\b\.?))"), r" mrd "),
-    (Pattern::search(r"(?i)((?:€|\b(?:NOK|SEK|DKK|ISK|EUR|CHF|euros?|kroner)\b|\bkr\b\.?)(?:\s?[0-9][0-9.,\s]*)?)\s?mia\b\.?"), r"\1 mrd "),
+    (Pattern::search(concat!(r"(?i)\bmia\b\.?\s?(?=", nordic_or_euro!(), r")")), r" mrd "),
+    (Pattern::search(concat!(r"(?i)(", nordic_or_euro!(), r"(?:\s?[0-9][0-9.,\s]*)?)\s?mia\b\.?")), r"\1 mrd "),
 ];
 
 pub static LANGUAGES_HEADER: [(Pattern, &str); 7] = [
-    (Pattern::search(r"(?i)((?:[€$£₹]|\bRs\b\.?|\b(?:[A-Z]{3}|euros?|kr)\b\.?))\s?/\s?'?(?:000|1[.\s]?000)(?=\s*(?:[)\],;:|]|$))"), r"\1 '000"),
-    (Pattern::search(r"(?i)(?:\bx|×)\s?((?:[€$£₹]|\bRs\b\.?|\b(?:[A-Z]{3}|euros?|kr)\b\.?))\s?1\s+(?=(?:tsd|mio|mrd|mln)\b)"), r"\1 "),
-    (Pattern::search(r"(?i)(?:\bx|×)\s?((?:[€$£₹]|\bRs\b\.?|\b(?:[A-Z]{3}|euros?|kr)\b\.?))?\s?1[.\s]?000(?![0-9.,]|\s[0-9])"), r" \1 x1000 "),
-    (Pattern::search(r"(?i)\b(?:in|i|en|em|w)\s+((?:[€$£₹]|\bRs\b\.?|\b(?:[A-Z]{3}|euros?|kr)\b\.?))?\s?1[.\s]000\s?((?:[€$£₹]|\bRs\b\.?|\b(?:[A-Z]{3}|euros?|kr)\b\.?))?(?=\s*(?:[)\],;:|]|$))"), r" \1 x1000 \2 "),
+    (Pattern::search(concat!(r"(?i)(", header_money!(), r")\s?/\s?'?(?:000|1[.\s]?000)(?=\s*(?:[)\],;:|]|$))")), r"\1 '000"),
+    (Pattern::search(concat!(r"(?i)(?:\bx|×)\s?(", header_money!(), r")\s?1\s+(?=(?:tsd|mio|mrd|mln)\b)")), r"\1 "),
+    (Pattern::search(concat!(r"(?i)(?:\bx|×)\s?(", header_money!(), r")?\s?1[.\s]?000(?![0-9.,]|\s[0-9])")), r" \1 x1000 "),
+    (Pattern::search(concat!(r"(?i)\b(?:in|i|en|em|w)\s+(", header_money!(), r")?\s?1[.\s]000\s?(", header_money!(), r")?(?=\s*(?:[)\],;:|]|$))")), r" \1 x1000 \2 "),
     (Pattern::search(r"(?i)(?<![0-9.,])(?<![0-9]\s)1[.\s]000(?![0-9.,]|\s[0-9])"), r"1000"),
     (Pattern::search(r"(?i)\bsauf\s+(?:indication|mention|si\b)|\bsalvo\s+(?:indica|diversa|dove|ove|se\b|que\b|quando)|\b(?:se|ove|dove)\s+non\s+(?:altrimenti|diversamente)\b|\bo\s+ile\s+nie\b|\bchyba\s+[żz]e\b|\b(?:sofern|soweit|wenn)\s+nicht\b|\bom\s+(?:inte|ej)\s+annat\b|\bd[äa]r\s+(?:inte|inget|ej)\s+annat\b|\b(?:hvis|om|dersom)\s+ikke\s+an(?:net|det)\b|\bmed\s?mindre\s+an(?:net|det)\b|\btenzij\b|\bellei\s+toisin\b"), r" unless "),
     (Pattern::search(r"(?i)\bsauf\b|\bhors\b|\bexcept[ée]\b|\b[àa]\s+l'exception\s+d(?:e|es|u)\b|\b(?:salvo|eccetto|tranne|excepto|exceto)\b|\bad\s+eccezione\s+d\w+|\bcon\s+excepci[óo]n\s+de\b|\bcom\s+exce[çc][ãa]o\s+d\w+|\bz\s+wyj[ąa]tkiem\b|\bopr[óo]cz\b|\bau(?:ß|ss)er\b|\bausgenommen\b|\bmit\s+ausnahme\b|\b(?:utom|f[öo]rutom|unntatt|undtagen|behalve|uitgezonderd|paitsi)\b|\bmed\s+(?:undantag|unntak|undtagelse)\s+(?:av|f[öo]r|af)\b|\bbortset\s+fra\b|\bmet\s+uitzondering\s+van\b"), r" except "),
@@ -107,7 +232,7 @@ pub static NUMBERS_SPACED: Pattern =
     Pattern::search(r"(?<![0-9.,'])(?P<whole>[1-9][0-9]{0,2}(?P<gap>['\u00a0\u202f\u2009 ])[0-9]{3}(?:(?P=gap)[0-9]{3})*)(?:(?P<mark>[.,])(?P<rest>[0-9]+))?(?![0-9]|[.,' ][0-9])");
 
 pub static NUMBERS_MARK_BEFORE: Pattern =
-    Pattern::search(r"(?:(?:(?<![A-Za-z])(?:(?:US|HK|NZ|NT|MX|CA|AU|SG|A|C|S|R)\$|(?:zł|Kč)(?!\w))|[₹$€£¥₨₩₦₱₺฿₫₪₽₴₵])|[A-Za-z]+\.?)\s?$");
+    Pattern::search(concat!(r"(?:", marks!(), r"|[A-Za-z]+\.?)\s?$"));
 
 pub static ROWS_PER_SHARE: Pattern =
     Pattern::search(r"(?i)/\s?share\b|\bper[\s-]+(?:[\w.]+[\s-]+){0,3}?(?:shares?|units?|ads|adrs?)\b|\b(?:EPS|DPS|EPU)\b");
@@ -146,13 +271,13 @@ pub static ROWS_NOT_MONEY: Pattern =
     Pattern::search(r"(?i)\bratios?\b|\bpercentages?\b|(?<![0-9])(?<![0-9]\s)%|^\W*[0-9.,\s-]+%\W*$|\b(?:number|no\.|nos\.)\s+of\b|(?<!at )\b(?:face|par|nominal)\s+value\b|\bgrowth\W*$|\bgrowth\s+(?:rate|yoy|y-o-y|\()|\b(?:operating|profit|ebitda?|ebit|net|interest|pat|pbt)\s+margins?\b|\bpay-?\s?out\W*$|(?<!insurance )\bcover\W*$|\bgearing\b|\badequacy\b|\bturns\W*$|\b(?:interest|credit)\s+spreads?\b|\bcost\s+of\s+(?:capital|equity|debt)\W*$|\b(?:share|strike|exercise)\s+price\W*$|\bas\s+a\s+(?:share|proportion|multiple)\s+of\b|\b(?:efficiency|productivity|density|payback)\W*$|\bdays\s+on\s+hand\b|(?:\bx|×|\btimes)\s+ebitda\b|\baverage\b.*\b(?:life|maturity|tenor|tenure|age|duration)\b|\((?:years|months)\)|\((?:in\s+)?(?:(?:thousands?|millions?|mn|k|'?000s?)\s+(?:of\s+)?)?(?:metric\s+)?(?:tonnes?|tons?|mt|kt|mtpa|kgs?|lbs?|ounces|oz|[kmgt]wh?|lit(?:re|er)s|kl|barrels|bbls?|m*boe|mmbtu|[bm]cf|kms?|miles|met(?:re|er)s|sq\.?\s?(?:ft|feet|m|km|miles?)\.?|square\s+\w+|sq(?:m|ft)|m2|acres|hectares|units?|nos?\.?|numbers?|hours|hrs|persons|people|employees|headcount|shares|pieces|pcs|mbps|gb|tb|teus?)\)|\((?-i:[A-Z]{3})\s?/\s?(?-i:[A-Z]{3})\)|\byields?\W*$|\b(?:roe|roce|roi|roa|roic|ronw|irr|cagr|crar|nim)\b|(?<!expected )\breturn\s+on\s+(?!(?:the\s+)?(?:plans?\b|schemes?\b))|\brates?\s+of\s+(?:return|interest|inflation|(?:\w+\s+)?increases?)\b|^\W*prices?\W*$|\b(?:inventory|stock|debtors?|receivables?|creditors?|payables?|assets?|capital)\s+turnover\b|(?<!as )\bper\s+(?:user|customer|subscriber|member|employee|fte|head|capita|store|room|day|month|sq|square|tonne|ton|kg|mt|barrel)\b|\bscore\W*$|^(?!.*\b(?:at|effects?|impact|subject|different)\b).*\brate\W*$|\b(?:rating|leverage|coverage|multiple|multiplier|(?:capacity|asset)\s+utili[sz]ation|attrition|churn)\W*$|\bmarket\s+share\b|\bp/e\b|\bev\s?/|\bin\s+times\b|\((?:x|times|bps|days)\)|\bbps\W*$|^\W*days\b|(?<![0-9])(?<![0-9]\s)\bdays\W*$|\bconversion\s+cycle\b");
 
 pub static ROWS_RATIO: Pattern =
-    Pattern::whole(r"(?i)\W*(?:(?:net|total|gross|average|avg\.?|adj\.?|adjusted|operating|current|fixed|working|tangible|risk[\s-]weighted|shareholders?'?|free|trade|interest|book|bad|long[\s-]term|short[\s-]term|other)\s+)*(?P<above>debts?|borrowings?|loans?|advances|credit|deposits?|equity|capital(?:\s+employed)?|(?:net\s+)?worth|assets?|liabilit(?:y|ies)|sales|revenues?|turnover|income|earnings|profits?|ebitda?r?|ebit|pat|pbt|cfo|ffo|fcf|cash(?:\s+flows?)?|costs?|expenses?|expenditure|opex|capex|depreciation|interest|price|book|value|ev|gdp|receivables|payables|inventor(?:y|ies)|provisions?|npas?|npls?|capitali[sz]ation|bill)\s*(?:/|:|÷|\bover\b|\bto\b|\bvs\.?|\bversus\b|\bdivided\s+by\b)\s*(?:(?:net|total|gross|average|avg\.?|adj\.?|adjusted|operating|current|fixed|working|tangible|risk[\s-]weighted|shareholders?'?|free|trade|interest|book|bad|long[\s-]term|short[\s-]term|other)\s+)*(?P<below>debts?|borrowings?|loans?|advances|credit|deposits?|equity|capital(?:\s+employed)?|(?:net\s+)?worth|assets?|liabilit(?:y|ies)|sales|revenues?|turnover|income|earnings|profits?|ebitda?r?|ebit|pat|pbt|cfo|ffo|fcf|cash(?:\s+flows?)?|costs?|expenses?|expenditure|opex|capex|depreciation|interest|price|book|value|ev|gdp|receivables|payables|inventor(?:y|ies)|provisions?|npas?|npls?|capitali[sz]ation|bill)(?:\s+before\s+(?:interest|tax)\b.*)?\W*(?:\([^)]*\)\W*)?");
+    Pattern::whole(concat!(r"(?i)\W*(?:", kinds_of_figure!(), r"\s+)*(?P<above>", figures!(), r")\s*(?:/|:|÷|\bover\b|\bto\b|\bvs\.?|\bversus\b|\bdivided\s+by\b)\s*(?:", kinds_of_figure!(), r"\s+)*(?P<below>", figures!(), r")(?:\s+before\s+(?:interest|tax)\b.*)?\W*(?:\([^)]*\)\W*)?"));
 
 pub static ROWS_TO_FIGURE: Pattern =
-    Pattern::whole(r"(?i)(?P<above>.*\w.*)\bto\s+(?:(?:net|total|gross|average|avg\.?|adj\.?|adjusted|operating|current|fixed|working|tangible|risk[\s-]weighted|shareholders?'?|free|trade|interest|book|bad|long[\s-]term|short[\s-]term|other)\s+)*(?P<below>debts?|borrowings?|loans?|advances|credit|deposits?|equity|capital(?:\s+employed)?|(?:net\s+)?worth|assets?|liabilit(?:y|ies)|sales|revenues?|turnover|income|earnings|profits?|ebitda?r?|ebit|pat|pbt|cfo|ffo|fcf|cash(?:\s+flows?)?|costs?|expenses?|expenditure|opex|capex|depreciation|interest|price|book|value|ev|gdp|receivables|payables|inventor(?:y|ies)|provisions?|npas?|npls?|capitali[sz]ation|bill)(?:\s+before\s+(?:interest|tax)\b.*)?\W*(?:\([^)]*\)\W*)?");
+    Pattern::whole(concat!(r"(?i)(?P<above>.*\w.*)\bto\s+(?:", kinds_of_figure!(), r"\s+)*(?P<below>", figures!(), r")(?:\s+before\s+(?:interest|tax)\b.*)?\W*(?:\([^)]*\)\W*)?"));
 
 pub static ROWS_SPLIT: Pattern =
-    Pattern::whole(r"(?i).*\w\s*(?:/|÷|\bover\b|\bto\b|\bvs\.?|\bversus\b|\bdivided\s+by\b)\s*(?:(?:net|total|gross|average|avg\.?|adj\.?|adjusted|operating|current|fixed|working|tangible|risk[\s-]weighted|shareholders?'?|free|trade|interest|book|bad|long[\s-]term|short[\s-]term|other)\s+)*(?P<below>debts?|borrowings?|loans?|advances|credit|deposits?|equity|capital(?:\s+employed)?|(?:net\s+)?worth|assets?|liabilit(?:y|ies)|sales|revenues?|turnover|income|earnings|profits?|ebitda?r?|ebit|pat|pbt|cfo|ffo|fcf|cash(?:\s+flows?)?|costs?|expenses?|expenditure|opex|capex|depreciation|interest|price|book|value|ev|gdp|receivables|payables|inventor(?:y|ies)|provisions?|npas?|npls?|capitali[sz]ation|bill)(?:\s+before\s+(?:interest|tax)\b.*)?\W*(?:\([^)]*\)\W*)?");
+    Pattern::whole(concat!(r"(?i).*\w\s*(?:/|÷|\bover\b|\bto\b|\bvs\.?|\bversus\b|\bdivided\s+by\b)\s*(?:", kinds_of_figure!(), r"\s+)*(?P<below>", figures!(), r")(?:\s+before\s+(?:interest|tax)\b.*)?\W*(?:\([^)]*\)\W*)?"));
 
 pub static ROWS_MOVES: Pattern =
     Pattern::search(r"(?i)\b(?:trans?fer|re-?class|adjust|reconcil|attribut|relat|pa(?:y|id)|due|add|charge|credited|debited|allocat|appropriat|contribut|carried|taken|recogni|conver|writ|movement|exposure|distribut|return|capitali[sz]ed|mov|revers|given|made|brought|apportion|assign|subject|equal|amorti|accret|accru|up|prior|respect|access|right|loss(?:es)?\s+due)");
@@ -199,7 +324,7 @@ pub static HEADER_FOREIGN: Pattern =
     Pattern::search(r"(?i)\b(?:billions?\s+de|en\s+billions?|bill[oó]n|billones|bili[aã]o|bili[oõ]es|biljoen|biljoner|biljon|billioner|bilion\w*|bilioni|(?:tsd|mio|mrd|centaines?|cent|dix|dizaines|centinaia|decine|cientos|cien|decenas|centenas|cem|dezenas|setk[ia]\w*|dziesi[ąa]t\w+|hundra|hundre|tio|zehn|hundert|honderd|tien|satoja|kymmeni[äa])\s+(?:d[ei]\s+)?(?:tsd|mio|mrd)|tis|tis[ií]c\w*|ezer|milli[oó]|milli[aá]|mili[oó]n\w*|mii\s+(?:de\s+)?(?:lei|ron|eur\w*)|milioane|miliarde|milijun\w*|milijon\w*|tisu[cć]\w*|tiso[cč]\w*|t[uū]kst\w*|milyon|milyar|bin\s+(?:tl|try)|\w+tausend|(?:honderd|tien)duizend\w*|(?:hundra|hundre|tio|ti)tusen\w*|ktkr|mila\s+euro|тыс\w*|тис|хил|млн|млрд|миллион\w*|миллиард\w*|χιλ\w*|εκατ\w*|δισ\w*)\b|[十百千万萬億亿兆]+\s*(?:円|元|日元|美元|港元|韩元|ドル|$|[)）])|[천만억]\s*원");
 
 pub static HEADER_TOKEN: Pattern =
-    Pattern::search(r"(?P<zeros>(?<![0-9])(?<![0-9][.,])'?\s?0{2,}(?:'?s\b)?(?![0-9]|[.,][0-9]))|(?P<times>(?:(?<![A-Za-z])x|[×*])\s?'?100+(?![0-9]|[.,][0-9])|(?<![0-9])(?<![0-9][.,])100+'?s\b|(?<=\bin\s)100+(?:'?s\b|(?=\s*(?:[);:,]|$))))|(?P<cur>(?:(?<![A-Za-z])(?:(?:US|HK|NZ|NT|MX|CA|AU|SG|A|C|S|R)\$|(?:zł|Kč)(?!\w))|[₹$€£¥₨₩₦₱₺฿₫₪₽₴₵]))|(?P<badcur>(?<![A-Za-z])[A-Z]{1,3}\$)|(?P<num>[0-9][0-9.,]*)|(?P<word>[A-Za-z]+\.?)|(?P<other>\S)");
+    Pattern::search(concat!(r"(?P<zeros>(?<![0-9])(?<![0-9][.,])'?\s?0{2,}(?:'?s\b)?(?![0-9]|[.,][0-9]))|(?P<times>(?:(?<![A-Za-z])x|[×*])\s?'?100+(?![0-9]|[.,][0-9])|(?<![0-9])(?<![0-9][.,])100+'?s\b|(?<=\bin\s)100+(?:'?s\b|(?=\s*(?:[);:,]|$))))|(?P<cur>", marks!(), r")|(?P<badcur>(?<![A-Za-z])[A-Z]{1,3}\$)|(?P<num>[0-9][0-9.,]*)|(?P<word>[A-Za-z]+\.?)|(?P<other>\S)"));
 
 pub static HEADER_EXCEPT: Pattern =
     Pattern::search(r"(?i)\b(?:except(?:ing)?(?:\s+for)?|excluding|other\s+than)\b");
@@ -235,38 +360,38 @@ pub static FIND_RAND: Pattern =
     Pattern::here(r"(?<![A-Za-z])R(?=\s?'?(?:000|(?:[0-9][0-9.]*\s?)?(?:k|m|mn|bn|million|billion)\b|[0-9]{3}|[0-9]{1,3}[\s,.'][0-9]{2}))");
 
 pub static FIND_BEFORE: Pattern =
-    Pattern::search(r"(?:\bU\.\s?S\.\s?\$|\b(?:US|HK|NZ|NT)\s\$|(?:(?<![A-Za-z])(?:(?:US|HK|NZ|NT|MX|CA|AU|SG|A|C|S|R)\$|(?:zł|Kč)(?!\w))|[₹$€£¥₨₩₦₱₺฿₫₪₽₴₵])|T€|(?<![A-Za-z])(?:[A-Z]{3,4}|[A-Z][A-Za-z]{0,3}\$|R[Ss]\.?|rs\.?|kr\.?|Kr\.?|RM|Rp|KSh|Ksh|R|usd|inr|eur|gbp|[Ee]uro))[^\S\n]{0,3}$");
+    Pattern::search(concat!(r"(?:\bU\.\s?S\.\s?\$|\b(?:US|HK|NZ|NT)\s\$|", marks!(), r"|T€|(?<![A-Za-z])(?:[A-Z]{3,4}|[A-Z][A-Za-z]{0,3}\$|R[Ss]\.?|rs\.?|kr\.?|Kr\.?|RM|Rp|KSh|Ksh|R|usd|inr|eur|gbp|[Ee]uro))[^\S\n]{0,3}$"));
 
 pub static FIND_EURO: Pattern =
     Pattern::here(r"[0-9][0-9 .,]*(?:[.,][0-9]{2}|[^\S\n]?(?i:thousand|million|billion|tsd|tausend|mio|mrd|mill?iarde))|(?!(?:19|20)[0-9]{2}(?![0-9]))[0-9]{3}");
 
 pub static FIND_UNIT_BEFORE: Pattern =
-    Pattern::search(r"(?<![A-Za-z0-9])(?:(?P<glued>[KkMm])\s?(?P<of>(?:AED|AUD|BDT|BHD|BRL|CAD|CHF|CNY|CZK|DKK|EGP|EUR|GBP|HKD|HUF|IDR|ILS|INR|JPY|KES|KRW|KWD|LKR|MUR|MXN|MYR|NGN|NOK|NPR|NZD|OMR|PHP|PKR|PLN|QAR|RUB|SAR|SCR|SEK|SGD|THB|TWD|USD|VND|ZAR)(?![A-Za-z])|€)|(?P<t>[Tt])\s?(?P<oft>(?:EUR|CHF|SEK|NOK|DKK|[Ee]uro)(?![A-Za-z])|€)|(?P<kr>(?:[MmTt]|Mn|mn|Md|md)kr)\b\.?|(?P<short>(?i:mio|mrd|tsd|mln)\b\.?)\s?(?P<ofshort>(?:AED|AUD|BDT|BHD|BRL|CAD|CHF|CNY|CZK|DKK|EGP|EUR|GBP|HKD|HUF|IDR|ILS|INR|JPY|KES|KRW|KWD|LKR|MUR|MXN|MYR|NGN|NOK|NPR|NZD|OMR|PHP|PKR|PLN|QAR|RUB|SAR|SCR|SEK|SGD|THB|TWD|USD|VND|ZAR)(?![A-Za-z])|(?i:euro)\b|(?:(?<![A-Za-z])(?:(?:US|HK|NZ|NT|MX|CA|AU|SG|A|C|S|R)\$|(?:zł|Kč)(?!\w))|[₹$€£¥₨₩₦₱₺฿₫₪₽₴₵]))|(?P<full>(?i:mio|mrd|tsd|mill|mln|mn|mia|bn)\b\.?|(?i:thousand|million|billion|trillion|crores?|lakhs?|lacs?|cr)\b\.?)\s(?P<offull>(?:AED|AUD|BDT|BHD|BRL|CAD|CHF|CNY|CZK|DKK|EGP|EUR|GBP|HKD|HUF|IDR|ILS|INR|JPY|KES|KRW|KWD|LKR|MUR|MXN|MYR|NGN|NOK|NPR|NZD|OMR|PHP|PKR|PLN|QAR|RUB|SAR|SCR|SEK|SGD|THB|TWD|USD|VND|ZAR)(?![A-Za-z]))|(?P<cur>(?:AED|AUD|BDT|BHD|BRL|CAD|CHF|CNY|CZK|DKK|EGP|EUR|GBP|HKD|HUF|IDR|ILS|INR|JPY|KES|KRW|KWD|LKR|MUR|MXN|MYR|NGN|NOK|NPR|NZD|OMR|PHP|PKR|PLN|QAR|RUB|SAR|SCR|SEK|SGD|THB|TWD|USD|VND|ZAR)|(?:(?<![A-Za-z])(?:(?:US|HK|NZ|NT|MX|CA|AU|SG|A|C|S|R)\$|(?:zł|Kč)(?!\w))|[₹$€£¥₨₩₦₱₺฿₫₪₽₴₵])|(?i:rs)\b\.?|(?i:euro)\b)(?:\s?(?P<scale>(?i:mio|mrd|tsd|mill|mln|mn|mia|bn)\b\.?|(?i:thousand|million|billion|trillion|crores?|lakhs?|lacs?|cr)\b\.?)|(?P<letter>bn|[mkKM])(?![A-Za-z]))|(?P<code>(?:AED|AUD|BDT|BHD|BRL|CAD|CHF|CNY|CZK|DKK|EGP|EUR|GBP|HKD|HUF|IDR|ILS|INR|JPY|KES|KRW|KWD|LKR|MUR|MXN|MYR|NGN|NOK|NPR|NZD|OMR|PHP|PKR|PLN|QAR|RUB|SAR|SCR|SEK|SGD|THB|TWD|USD|VND|ZAR))\s(?P<capital>[MK])(?![A-Za-z]))[^\S\n]{0,3}$");
+    Pattern::search(concat!(r"(?<![A-Za-z0-9])", unit_first!(), r"[^\S\n]{0,3}$"));
 
 pub static FIND_UNIT_NEXT: Pattern =
-    Pattern::here(r"\s{0,3}(?<![A-Za-z0-9])(?:(?P<glued>[KkMm])\s?(?P<of>(?:AED|AUD|BDT|BHD|BRL|CAD|CHF|CNY|CZK|DKK|EGP|EUR|GBP|HKD|HUF|IDR|ILS|INR|JPY|KES|KRW|KWD|LKR|MUR|MXN|MYR|NGN|NOK|NPR|NZD|OMR|PHP|PKR|PLN|QAR|RUB|SAR|SCR|SEK|SGD|THB|TWD|USD|VND|ZAR)(?![A-Za-z])|€)|(?P<t>[Tt])\s?(?P<oft>(?:EUR|CHF|SEK|NOK|DKK|[Ee]uro)(?![A-Za-z])|€)|(?P<kr>(?:[MmTt]|Mn|mn|Md|md)kr)\b\.?|(?P<short>(?i:mio|mrd|tsd|mln)\b\.?)\s?(?P<ofshort>(?:AED|AUD|BDT|BHD|BRL|CAD|CHF|CNY|CZK|DKK|EGP|EUR|GBP|HKD|HUF|IDR|ILS|INR|JPY|KES|KRW|KWD|LKR|MUR|MXN|MYR|NGN|NOK|NPR|NZD|OMR|PHP|PKR|PLN|QAR|RUB|SAR|SCR|SEK|SGD|THB|TWD|USD|VND|ZAR)(?![A-Za-z])|(?i:euro)\b|(?:(?<![A-Za-z])(?:(?:US|HK|NZ|NT|MX|CA|AU|SG|A|C|S|R)\$|(?:zł|Kč)(?!\w))|[₹$€£¥₨₩₦₱₺฿₫₪₽₴₵]))|(?P<full>(?i:mio|mrd|tsd|mill|mln|mn|mia|bn)\b\.?|(?i:thousand|million|billion|trillion|crores?|lakhs?|lacs?|cr)\b\.?)\s(?P<offull>(?:AED|AUD|BDT|BHD|BRL|CAD|CHF|CNY|CZK|DKK|EGP|EUR|GBP|HKD|HUF|IDR|ILS|INR|JPY|KES|KRW|KWD|LKR|MUR|MXN|MYR|NGN|NOK|NPR|NZD|OMR|PHP|PKR|PLN|QAR|RUB|SAR|SCR|SEK|SGD|THB|TWD|USD|VND|ZAR)(?![A-Za-z]))|(?P<cur>(?:AED|AUD|BDT|BHD|BRL|CAD|CHF|CNY|CZK|DKK|EGP|EUR|GBP|HKD|HUF|IDR|ILS|INR|JPY|KES|KRW|KWD|LKR|MUR|MXN|MYR|NGN|NOK|NPR|NZD|OMR|PHP|PKR|PLN|QAR|RUB|SAR|SCR|SEK|SGD|THB|TWD|USD|VND|ZAR)|(?:(?<![A-Za-z])(?:(?:US|HK|NZ|NT|MX|CA|AU|SG|A|C|S|R)\$|(?:zł|Kč)(?!\w))|[₹$€£¥₨₩₦₱₺฿₫₪₽₴₵])|(?i:rs)\b\.?|(?i:euro)\b)(?:\s?(?P<scale>(?i:mio|mrd|tsd|mill|mln|mn|mia|bn)\b\.?|(?i:thousand|million|billion|trillion|crores?|lakhs?|lacs?|cr)\b\.?)|(?P<letter>bn|[mkKM])(?![A-Za-z]))|(?P<code>(?:AED|AUD|BDT|BHD|BRL|CAD|CHF|CNY|CZK|DKK|EGP|EUR|GBP|HKD|HUF|IDR|ILS|INR|JPY|KES|KRW|KWD|LKR|MUR|MXN|MYR|NGN|NOK|NPR|NZD|OMR|PHP|PKR|PLN|QAR|RUB|SAR|SCR|SEK|SGD|THB|TWD|USD|VND|ZAR))\s(?P<capital>[MK])(?![A-Za-z]))[^\S\n]{0,3}[-−–(]?[0-9]");
+    Pattern::here(concat!(r"\s{0,3}(?<![A-Za-z0-9])", unit_first!(), r"[^\S\n]{0,3}[-−–(]?[0-9]"));
 
 pub static FIND_ABOUT_AFTER: Pattern =
-    Pattern::here(r"(?i)\s?\(?approx(?:imately)?\b\.?\)?|,?\s(?:or\s(?:so|thereabouts)|give\sor\stake|more\sor\sless)\b");
+    Pattern::here(r"(?i)\s?\(?approx(?:imately)?\b\.?\)?|,?\s(?:or\s(?:so|thereabouts)|give\sor\stake|more\sor\sless)\b|\s(?:environ|circa|aproximadamente)\b(?!\s{1,3}[0-9€$£])");
 
 pub static FIND_NAMED_AFTER: Pattern =
-    Pattern::here(r"(?i)[^\S\n]{0,3}\n?[^\S\n]{0,3}(?:U\.\s?S\.\s?dollars?|US-dollars?|(?:US|American)\s+dollars?|Canadian\s+dollars?|Australian\s+dollars?|Singapore\s+dollars?|Hong\s+Kong\s+dollars?|New\s+Zealand\s+dollars?|Indian\s+rupees?|Pakistani?\s+rupees?|Nepal(?:ese|i)\s+rupees?|Sri\s+Lankan?\s+rupees?|pounds?\s+sterling|(?:New\s+)?Taiwan\s+dollars?|(?:South\s+)?Korean\s+won|of\s+won|Swiss\s+francs?)\b");
+    Pattern::here(concat!(r"(?i)", gap!(), r"(?:U\.\s?S\.\s?dollars?|US-dollars?|(?:US|American)\s+dollars?|Canadian\s+dollars?|Australian\s+dollars?|Singapore\s+dollars?|Hong\s+Kong\s+dollars?|New\s+Zealand\s+dollars?|Indian\s+rupees?|Pakistani?\s+rupees?|Nepal(?:ese|i)\s+rupees?|Sri\s+Lankan?\s+rupees?|pounds?\s+sterling|(?:New\s+)?Taiwan\s+dollars?|(?:South\s+)?Korean\s+won|of\s+won|Swiss\s+francs?)\b"));
 
 pub static FIND_FOREIGN: Pattern =
-    Pattern::here(r"(?i)[^\S\n]{0,3}\n?[^\S\n]{0,3}\b(?:milliers|migliaia|milion[ei]|miliard[oi]|miles(?=\s+de\b)|mil(?=\s+mil)|millones|millón|billones|milhares|milhões|milhão|bilhões|tys\b\.?|tysi[ąaęe]c\w*|milion(?:y|ów)|miliard(?:y|ów)|tusen|miljoner|miljarder|millioner|milliarder|[tm]kr|mdkr|milj\b\.?|duizend|miljoen|miljard|tuhatta|miljoonaa|miljardia|[tmk](?:euro?|chf|sek|nok|dkk|usd)|(?:millions?|milliards?|billions?)(?=\s+(?:de\s|d['’]))|mill\b\.?|mia\b\.?|m[rd]?ds?\b\.?(?=\s?€))(?!\w)(?:\s(?:de|di)\b)?(?:\s(?:milliers|migliaia|milion[ei]|miliard[oi]|miles(?=\s+de\b)|mil(?=\s+mil)|millones|millón|billones|milhares|milhões|milhão|bilhões|tys\b\.?|tysi[ąaęe]c\w*|milion(?:y|ów)|miliard(?:y|ów)|tusen|miljoner|miljarder|millioner|milliarder|[tm]kr|mdkr|milj\b\.?|duizend|miljoen|miljard|tuhatta|miljoonaa|miljardia|[tmk](?:euro?|chf|sek|nok|dkk|usd)|(?:millions?|milliards?|billions?)(?=\s+(?:de\s|d['’]))|mill\b\.?|mia\b\.?|m[rd]?ds?\b\.?(?=\s?€))(?!\w)(?:\s(?:de|di)\b)?)?(?:\s?(?:d['’]euros?|euros?|euroa|reais|kronor|kroner|kr|zł(?:otych)?|€|\$|dollars|dólares|dollari|EUR|NOK|SEK|DKK|PLN|USD)(?!\w))?");
+    Pattern::here(concat!(r"(?i)", gap!(), r"\b", foreign_scales!(), r"(?!\w)(?:\s(?:de|di)\b)?(?:\s", foreign_scales!(), r"(?!\w)(?:\s(?:de|di)\b)?)?(?:\s?(?:d['’]euros?|euros?|euroa|reais|kronor|kroner|kr|zł(?:otych)?|€|\$|dollars|dólares|dollari|EUR|NOK|SEK|DKK|PLN|USD)(?!\w))?"));
 
 pub static FIND_PART: Pattern =
-    Pattern::here(r"(?i)[^\S\n]{0,3}\n?[^\S\n]{0,3}[0-9][0-9.,]*[^\S\n]{0,3}\n?[^\S\n]{0,3}(crores?|cr|lakhs?|l|million|thousand|k)\b");
+    Pattern::here(concat!(r"(?i)", gap!(), r"[0-9][0-9.,]*", gap!(), r"(crores?|cr|lakhs?|l|million|thousand|k)\b"));
 
 pub static FIND_TWO_WORDS: Pattern =
-    Pattern::here(r"(?i)[^\S\n]{0,3}\n?[^\S\n]{0,3}(?:per\s+cent|basis\s+points?)\b");
+    Pattern::here(concat!(r"(?i)", gap!(), r"(?:per\s+cent|basis\s+points?)\b"));
 
 pub static FIND_APPROXIMATE: Pattern =
-    Pattern::search(r"(?i)(?<!\w)(?:(?:approx\.?|approximately|about|around|roughly|nearly|almost|circa|ca\.?|some|close\sto|more\sor\sless|plus\sou\smoins|m[áa]s\so\smenos|mais\sou\smenos|pi[ùu]\so\smeno|(?:in|of)\sthe\s(?:region|order|neighbou?rhood)\sof)\s{1,3}|(?:approx|ca|(?-i:c))\.\s{0,3}|(?-i:c))$");
+    Pattern::search(concat!(r"(?i)(?<!\w)(?:(?:approx\.?|approximately|about|around|roughly|nearly|almost|circa|ca\.?|some|close\sto|more\sor\sless|plus\sou\smoins|m[áa]s\so\smenos|mais\sou\smenos|pi[ùu]\so\smeno|(?:in|of)\sthe\s(?:region|order|neighbou?rhood)\sof|(?:", abouts_elsewhere!(), r")(?:\s(?:i|gli|le|los|las|os|as|les|die|den|de))?)\s{1,3}|(?:approx|ca|(?-i:c))\.\s{0,3}|(?-i:c))$"));
 
 /// "Negative €5 million". In French, Italian, Spanish and Portuguese "at least" ends in the same word.
 pub static FIND_MINUS: Pattern =
-    Pattern::search(r"(?i)(?<!\w)(?<!\bnon-)(\(negative\)|minus|negativ\w{0,2}|n[ée]gati(?:f|ve)s?|(?<!\bau )(?<!\bdu )(?<!\bou )moins|(?<!\bal )(?<!\blo )(?<!\bpelo )(?<!\bo )meno(?:s)?)\s{1,3}$");
+    Pattern::search(r"(?i)(?<!\w)(?<!\bnon-)(\(negative\)|minus|negativ\w{0,2}|n[ée]gati(?:f|ve)s?|(?<!\bau )(?<!\bdu )(?<!\bou )moins|(?<!\bal )(?<!\blo )(?<!\bpelo )(?<!\bo )(?<!\bao )meno(?:s)?)\s{1,3}$");
 
 /// "€5 million negative", and not "a €5 million negative impact".
 pub static FIND_MINUS_AFTER: Pattern =
@@ -277,10 +402,18 @@ pub static FIND_EITHER_SIGN: Pattern =
     Pattern::search(r"(?i)(?:\bplus\s?(?:or|/|-|and)?\s?minus|±|\+\s?/?\s?[-−–])\s{0,3}$");
 
 pub static FIND_LIMIT: Pattern =
-    Pattern::search(r"(?i)(?<!\w)(over|above|under|below|exceed(?:s|ed|ing)?|beyond|up\s?to|at\s(?:least|most)|(?:(?:no|not)\s)?(?:more|less|fewer|greater|higher|lower)\sthan|(?:minimum|maximum|min\.?|max\.?)(?:\sof)?|in\sexcess\sof|(?:north|south|upwards?)\sof|as\s(?:much|little|high|low|many|few)\sas|capped\sat|limited\sto|within|au\smoins|(?:al|por\slo|pelo)\smenos|almeno|[<>≤≥]=?)\s{0,3}$");
+    Pattern::search(concat!(r"(?i)(?<!\w)(over|above|under|below|exceed(?:s|ed|ing)?|beyond|up\s?to|at\s(?:least|most)|(?:(?:no|not)\s)?(?:more|less|fewer|greater|higher|lower)\sthan|(?:minimum|maximum|min\.?|max\.?)(?:\sof)?|in\sexcess\sof|(?:north|south|upwards?)\sof|as\s(?:much|little|high|low|many|few)\sas|capped\sat|limited\sto|within|au\smoins|(?:al|por\slo|pelo)\smenos|almeno|[<>≤≥]=?|(?:", limits_elsewhere!(), r")(?:\s(?:i|gli|le|los|las|os|as|les|die|den|de))?)\s{0,3}$"));
 
 pub static FIND_LIMIT_AFTER: Pattern =
-    Pattern::here(r"(?i)(?:\s?\+(?!\s?[0-9])|-plus\b|,?\s\(?(?:(?:or|and)\s(?:more|less|above|over|below|under|fewer|higher|lower|up|upwards?)|at\s(?:the\s)?(?:most|least)|max(?:imum)?|min(?:imum)?|tops)\b)");
+    Pattern::here(r"(?i)(?:\s?\+(?!\s?[0-9])|-plus\b|,?\s\(?(?:(?:or|and)\s(?:more|less|above|over|below|under|fewer|higher|lower|up|upwards?)|at\s(?:the\s)?(?:most|least)|max(?:imum)?|min(?:imum)?|tops|(?:ou|oder|o|of|eller|lub|tai)\s(?:plus|moins|mehr|weniger|más|menos|più|meno|mais|meer|minder|mere?|mindre|więcej|mniej|enemmän|vähemmän)|a[ul]\s(?:maximum|minimum|plus|moins|massimo|minimo)|(?:como|no)\s(?:máximo|mínimo)|höchstens|mindestens)\b)");
+
+/// "A loss of €5 million", "negative EBITDA of €5 million".
+pub static FIND_LOSS: Pattern =
+    Pattern::search(concat!(r"(?i)(?<![\w-])((?:loss(?:es)?(?:\s(?:per|for|in|from|before|after|attributable|on|during|to|excluding|including)(?:\s[\w.'’-]+){1,6}?)?|deficits?|shortfalls?|lost|los(?:es|ing)|negative(?:\s[\w'’&-]+){1,4}?)(?:[,:]|(?:,?\s(?:of|was|were|is|are|at|totall?(?:ing|ed)|amount(?:ing|ed)\sto|came\s(?:in\sat|to)|(?:widen|narrow)ed\sto|reached)))?|(?:", losses_elsewhere!(), r")(?:\s[^\W\d_]+){0,3})\s{0,3}\(?$"));
+
+/// "€5 million (loss)", "a €5 million net loss", "€5 million in losses", "a €5 million negative impact".
+pub static FIND_LOSS_AFTER: Pattern =
+    Pattern::here(r"(?i)\)?\s{1,3}(?:\(|(?:in|of)\s)?(negative\s[\w'’-]+|(?:(?:net|operating|pre-?tax|after-tax|annual|quarterly|full-year|trading|gross|total)\s){0,2}(?:loss(?:es)?|deficits?|shortfalls?))\b(?![\s-](?:ratio|rate|reserv|provision|allowance|absor|adjust|leader|cover|cap\b|limit|carry|event|severity|making|given))");
 
 pub static FIND_RATE_AFTER: Pattern =
     Pattern::here(r"(?i)\s{0,2}/\s?[^\W\d_]{2,}|\s{1,3}(?:per|a|an|each)\s+(?!cent\b)(?:\w+\s){0,2}?(?:share|unit|year|month|week|day|hour|annum|head|person|user|customer|employee|tonne|ton|kg|km|mile|barrel|litre|liter|piece|item|sq|square)\b");
@@ -310,7 +443,7 @@ pub static FIND_HYPHENED: Pattern =
     Pattern::here(r"(?i)[-‐‑](?:thousand|million|billion|trillion|crore|lakh|millionen|milliarden|mio|mrd|mn|bn|per[- ]?cent|prozent)\b(?:[-‐‑ ](?:(?:US[- ]?)?dollars?|euros?|pounds?|sterling|yen|rupees?)\b)?");
 
 pub static FIND_JOIN: Pattern =
-    Pattern::here(r"([^\S\n]{0,3}\n?[^\S\n]{0,3})(-|–|—|to|and)([^\S\n]{0,3}\n?[^\S\n]{0,3})(?=[-−]?\S)");
+    Pattern::here(concat!(r"(", gap!(), r")(-|–|—|to|and)(", gap!(), r")(?=[-−]?\S)"));
 
 pub static FIND_BETWEEN: Pattern =
     Pattern::search(r"(?i)\b(between|from)\s{1,3}$");
@@ -325,4 +458,13 @@ pub static FIND_RUN_ON: Pattern =
     Pattern::here(r"(?:(?i:thousand|million|billion|trillion|crore|lakh|milliarden?)|Mio|Mrd)[A-Z]");
 
 pub static FIND_IN_WORDS: Pattern =
-    Pattern::search(r"(?i)\b(?:an?\s+)?(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|half|quarter|dozen|hundred|couple\sof)(?:(?:\s+|-)(?:and\s+)?(?:an?\s+)?(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|half|quarter|dozen|hundred|couple\sof)){0,8}(?:\s+an?)?\s+(?:thousand|lakhs?|million|crores?|billion|trillion|per\s?cent|percent)\b(?:\s+(?:US\s+)?(?:dollars|euros?|rupees|pounds|yen))?|\ban?\s+(?:hundred\s+)?(?:thousand|lakh|million|crore|billion|trillion)\b(?:\s+(?:US\s+)?(?:dollars|euros?|rupees|pounds|yen))?");
+    Pattern::search(concat!(r"(?i)\b(?:an?\s+)?", number_words!(), r"(?:(?:\s+|-)(?:and\s+)?(?:an?\s+)?", number_words!(), r"){0,8}(?:\s+an?)?\s+(?:thousand|lakhs?|million|crores?|billion|trillion|per\s?cent|percent)\b(?:\s+(?:US\s+)?(?:dollars|euros?|rupees|pounds|yen))?|\ban?\s+(?:hundred\s+)?(?:thousand|lakh|million|crore|billion|trillion)\b(?:\s+(?:US\s+)?(?:dollars|euros?|rupees|pounds|yen))?"));
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_codes_are_those_of_the_table() {
+        let codes = codes!().trim_start_matches("(?:").trim_end_matches(')');
+        assert!(codes.split('|').eq(crate::vocab::common_codes()));
+    }
+}

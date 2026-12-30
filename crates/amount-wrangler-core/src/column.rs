@@ -8,6 +8,7 @@ use crate::header::detect_scale;
 use crate::note::{Note, NoteCode};
 use crate::numbers::DecimalMark;
 use crate::parse::{Diagnostic, Reader, Status};
+use crate::pattern::certain;
 use crate::rows::{self, ASSUMED_MONEY};
 use crate::text::{is_space, quoted};
 use crate::types::{names, narrow, Amount, Basis, Kind, Scale, Unstated};
@@ -204,6 +205,16 @@ impl Reader {
     /// assert_eq!((column.blank, column.unread()), (1, 0));
     /// ```
     pub fn read_column(
+        &self,
+        name: Option<&str>,
+        cells: &[Cell],
+        rows: &[Option<&str>],
+    ) -> Result<ColumnReading, Error> {
+        certain(|| self.read_cells(name, cells, rows))
+            .unwrap_or_else(|| Err(Error::too_involved(name.unwrap_or("the column"))))
+    }
+
+    fn read_cells(
         &self,
         name: Option<&str>,
         cells: &[Cell],

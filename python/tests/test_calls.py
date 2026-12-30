@@ -1,6 +1,7 @@
 """Calls from the edges of Python: other types, other mappings, and numbers without end."""
 
 import json
+import pickle
 import sys
 import threading
 import time
@@ -14,6 +15,8 @@ from amount_wrangler import (
     Amount,
     Scale,
     check_text,
+    detect_scale,
+    diagnose,
     find_amounts,
     format_amount,
     parse_amount,
@@ -134,3 +137,19 @@ def test_checking_a_long_text_lets_other_threads_run():
     text = "Revenue was \u20ac4.21 million, up 12.4% from \u20ac3.9 million. " * 20_000
     waited, took = longest_wait(lambda: check_text(text, ["\u20ac4.21 million"]))
     assert waited < took / 2
+
+
+def test_a_note_is_shared_and_does_not_change():
+    first, second = (parse_amount(text).notes[0] for text in ("$5", "$6"))
+    assert first is second and first.code == "open_currency"
+    with pytest.raises(AttributeError, match="does not change"):
+        first.code = "other"
+    again = pickle.loads(pickle.dumps(first))
+    assert (again, again.code) == (first, first.code)
+
+
+def test_a_scale_reads_the_same_with_and_without_other_settings():
+    scale = detect_scale("(\u20ac in millions, except per share data)")
+    for text in ("5", "1.234", "$5", "5%"):
+        alone, more = diagnose(text, scale=scale), diagnose(text, scale=scale, cr="crore")
+        assert (alone, alone.notes) == (more, more.notes)

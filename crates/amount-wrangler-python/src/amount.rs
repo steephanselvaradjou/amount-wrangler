@@ -3,6 +3,7 @@
 use std::cmp::Ordering;
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
+use std::sync::{Arc, OnceLock};
 
 use amount_wrangler as aw;
 use pyo3::basic::CompareOp;
@@ -332,11 +333,20 @@ fn replace<'py>(
 #[derive(Clone)]
 pub struct Scale {
     pub inner: aw::Scale,
+    /// The reader for the cells under it, made for the first of them.
+    reader: OnceLock<Arc<aw::Reader>>,
 }
 
 impl From<aw::Scale> for Scale {
     fn from(inner: aw::Scale) -> Scale {
-        Scale { inner }
+        Scale { inner, reader: OnceLock::new() }
+    }
+}
+
+impl Scale {
+    pub fn reader(&self) -> Arc<aw::Reader> {
+        let make = || Arc::new(aw::Reader::new().scale(self.inner.clone()));
+        self.reader.get_or_init(make).clone()
     }
 }
 
@@ -360,15 +370,13 @@ impl Scale {
             let given = multiplier.repr()?;
             return Err(setting(format!("multiplier must be 1, 10, 100, ..., got {given}")));
         };
-        Ok(Scale {
-            inner: aw::Scale {
-                places: zeros.len() as u32,
-                currency,
-                currency_options,
-                exceptions: exceptions.unwrap_or_default(),
-                text: text.map(text_of).transpose()?.unwrap_or_default(),
-            },
-        })
+        Ok(Scale::from(aw::Scale {
+            places: zeros.len() as u32,
+            currency,
+            currency_options,
+            exceptions: exceptions.unwrap_or_default(),
+            text: text.map(text_of).transpose()?.unwrap_or_default(),
+        }))
     }
 
     #[getter]

@@ -10,12 +10,13 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use amount_wrangler as aw;
+use serde::Serialize;
 use serde_json::{json, Map, Value};
 use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::values::{
     amount, amount_from, currency, decimal, notes, one_of, reading, scale, scale_from, style,
-    text_of, tolerance,
+    text_of, tolerance, Amount, Note, Reading, Scale,
 };
 
 /// Why there is no answer: the core's error, or a question that is wrong in itself.
@@ -30,23 +31,16 @@ impl From<aw::Error> for Wrong {
     }
 }
 
-type Answer = Result<Value, Wrong>;
+/// The answer as JSON.
+type Answer = Result<String, Wrong>;
 
 /// Answer `question` about `text`. `given` is JSON, or nothing.
 ///
 /// The answer is JSON too, `{"error": ...}` if there is none.
 #[wasm_bindgen]
 pub fn ask(question: &str, text: &str, given: &str) -> String {
-    let answer = match given {
-        // Most calls say nothing beside their text, and many say the same as the one before.
-        "" => answer(question, text, &Value::Null, given),
-        _ => match serde_json::from_str(given) {
-            Ok(value) => answer(question, text, &value, given),
-            Err(error) => Err(Wrong::Call(error.to_string())),
-        },
-    };
-    match answer {
-        Ok(answer) => answer.to_string(),
+    match answer(question, text, given) {
+        Ok(answer) => answer,
         Err(Wrong::Core(error)) => {
             let mut out = json!({ "code": error.code(), "message": error.to_string() });
             if let aw::Error::Ambiguous { readings, .. } = &error {
@@ -66,16 +60,33 @@ pub fn version() -> String {
     env!("CARGO_PKG_VERSION").into()
 }
 
-fn answer(question: &str, text: &str, given: &Value, written: &str) -> Answer {
+fn json_of(value: impl Serialize) -> String {
+    serde_json::to_string(&value).unwrap_or_default()
+}
+
+fn parsed(written: &str) -> Result<Value, Wrong> {
+    // Most calls say nothing beside their text.
+    if written.is_empty() {
+        return Ok(Value::Null);
+    }
+    serde_json::from_str(written).map_err(|error| Wrong::Call(error.to_string()))
+}
+
+fn answer(question: &str, text: &str, written: &str) -> Answer {
+    // What is asked for every cell of a table, nearly always with the settings of the one before.
+    match question {
+        "parse" => return Ok(json_of(amount(&reader_of(written)?.read(text)?))),
+        "diagnose" => return Ok(json_of(reading(&reader_of(written)?.diagnose(text)))),
+        _ => {}
+    }
+    let given = &parsed(written)?;
     let is = |name: &str| given[name].as_bool() == Some(true);
     let amounts = |name: &str| -> Result<Vec<aw::Amount>, Wrong> {
         given[name].as_array().into_iter().flatten().map(amount_from).collect()
     };
     let unstated = if is("strict") { aw::Unstated::Refuse } else { aw::Unstated::Assume };
     Ok(match question {
-        "parse" => amount(&reader(given, written)?.read(text)?),
-        "diagnose" => reading(&reader(given, written)?.diagnose(text)),
-        "scale" => aw::detect_scale(text)?.as_ref().map_or(Value::Null, scale),
+        "scale" => json_of(aw::detect_scale(text)?.as_ref().map(scale)),
         "find" => {
             let reader = reader(given, written)?;
             let found = if is("plainNumbers") {
@@ -84,7 +95,8 @@ fn answer(question: &str, text: &str, given: &Value, written: &str) -> Answer {
                 reader.find_amounts(text)
             };
             let mut place = in_utf16(text);
-            found?.into_iter().map(|f| found_amount(f, &mut place)).collect()
+            let found = found?;
+            json_of(found.iter().map(|f| found_amount(f, &mut place)).collect::<Vec<_>>())
         }
         "check" => {
             let sources = amounts("sources")?;
@@ -93,27 +105,23 @@ fn answer(question: &str, text: &str, given: &Value, written: &str) -> Answer {
             let reader = reader(&settings, if settings.is_null() { "" } else { &key })?;
             let checked = reader.check_text(text, &sources, &tolerance(given, unstated)?)?;
             let mut place = in_utf16(text);
-            let one = |c: aw::Checked| {
-                json!({
-                    "status": c.status.as_str(), "sources": c.sources, "notes": notes(&c.notes),
-                    "found": found_amount(c.found, &mut place),
-                })
-            };
-            checked.into_iter().map(one).collect()
+            let one = |c| checked_amount(c, &mut place);
+            json_of(checked.iter().map(one).collect::<Vec<_>>())
         }
         // Amounts that are there already.
-        "amount" => amount(&amount_from(given)?),
+        "amount" => json_of(amount(&amount_from(given)?)),
+        "text" => json_of(amount_from(given)?.to_string()),
         "add" | "subtract" | "compare" => {
             let (a, b) = (amount_from(&given["a"])?, amount_from(&given["b"])?);
             match question {
-                "add" => amount(&a.add(&b, unstated)?),
-                "subtract" => amount(&a.subtract(&b, unstated)?),
-                _ => json!(a.compare(&b, unstated)? as i8),
+                "add" => json_of(amount(&a.add(&b, unstated)?)),
+                "subtract" => json_of(amount(&a.subtract(&b, unstated)?)),
+                _ => json_of(a.compare(&b, unstated)? as i8),
             }
         }
-        "total" => amount(&aw::total(&amounts("amounts")?, unstated)?),
-        "equal" => json!(amount_from(&given["a"])? == amount_from(&given["b"])?),
-        "to" => json!(amount_from(&given["amount"])?.to(text)?.to_string()),
+        "total" => json_of(amount(&aw::total(&amounts("amounts")?, unstated)?)),
+        "equal" => json_of(amount_from(&given["a"])? == amount_from(&given["b"])?),
+        "to" => json_of(amount_from(&given["amount"])?.to(text)?.to_string()),
         "agrees" => {
             let written = amount_from(&given["written"])?;
             let tolerance = tolerance(given, unstated)?;
@@ -123,10 +131,10 @@ fn answer(question: &str, text: &str, given: &Value, written: &str) -> Answer {
                 let how = a.how.as_str();
                 json!({ "agrees": a.agrees(), "how": how, "error": error, "notes": notes(&a.notes) })
             };
-            amounts("sources")?.iter().map(one).collect()
+            json_of(amounts("sources")?.iter().map(one).collect::<Vec<_>>())
         }
         // Writing.
-        "format" => json!(format(given)?.write(&amount_from(&given["amount"])?)?),
+        "format" => json_of(format(given)?.write(&amount_from(&given["amount"])?)?),
         "unit" => {
             let one = |value: &Value| match value {
                 Value::Object(_) => amount_from(value),
@@ -137,19 +145,23 @@ fn answer(question: &str, text: &str, given: &Value, written: &str) -> Answer {
             let middle = one_of(given, "by", "middle", "largest")? == Some(true);
             let fit = if middle { aw::Fit::Middle } else { aw::Fit::Largest };
             let full = one_of(given, "names", "full", "short")? == Some(true);
-            json!(aw::choose_unit(&values?, style(given)?, fit, full)?.as_str())
+            json_of(aw::choose_unit(&values?, style(given)?, fit, full)?.as_str())
         }
         "header" => {
             let (currency, symbol) = (currency(given, "currency")?, text_of(given, "symbol")?);
-            json!(aw::format_header(aw::Unit::new(text)?, currency, symbol)?)
+            json_of(aw::format_header(aw::Unit::new(text)?, currency, symbol)?)
         }
         "column" => column(given, unstated)?,
-        "tool" => match aw::tool::call(given) {
-            Ok(answer) => answer,
+        "tool" => match aw::tool::run(text, given) {
+            Ok(answer) => json_of(answer),
             Err(message) => return Err(Wrong::Call(message)),
         },
-        "tool definition" => {
-            json!({ "definition": aw::tool::definition(), "output": aw::tool::output_schema() })
+        "tools" => {
+            let one = |definition: Value| {
+                let output = definition["name"].as_str().and_then(aw::tool::output_schema_of);
+                json!({ "definition": definition, "output": output })
+            };
+            json_of(aw::tool::definitions().into_iter().map(one).collect::<Vec<_>>())
         }
         other => return Err(Wrong::Call(format!("unknown question {other}"))),
     })
@@ -168,11 +180,43 @@ fn in_utf16(text: &str) -> impl FnMut(usize) -> usize + '_ {
     }
 }
 
-fn found_amount(found: aw::Found, place: &mut impl FnMut(usize) -> usize) -> Value {
-    json!({
-        "text": found.text, "start": place(found.start), "end": place(found.end),
-        "limit": found.limit, "reading": reading(&found.reading),
-    })
+#[derive(Serialize)]
+struct Found<'a> {
+    text: &'a str,
+    start: usize,
+    end: usize,
+    limit: &'a str,
+    reading: Reading<'a>,
+}
+
+fn found_amount<'a>(found: &'a aw::Found, place: &mut impl FnMut(usize) -> usize) -> Found<'a> {
+    Found {
+        text: &found.text,
+        start: place(found.start),
+        end: place(found.end),
+        limit: &found.limit,
+        reading: reading(&found.reading),
+    }
+}
+
+#[derive(Serialize)]
+struct Checked<'a> {
+    status: &'static str,
+    sources: &'a [usize],
+    notes: Vec<Note<'a>>,
+    found: Found<'a>,
+}
+
+fn checked_amount<'a>(
+    checked: &'a aw::Checked,
+    place: &mut impl FnMut(usize) -> usize,
+) -> Checked<'a> {
+    Checked {
+        status: checked.status.as_str(),
+        sources: &checked.sources,
+        notes: notes(&checked.notes),
+        found: found_amount(&checked.found, place),
+    }
 }
 
 fn format(given: &Value) -> Result<aw::Format, Wrong> {
@@ -228,15 +272,38 @@ fn column(given: &Value, unstated: aw::Unstated) -> Answer {
         Ok(shared) => json!(shared.iter().map(|c| c.as_str()).collect::<Vec<_>>()),
         Err(error) => json!({ "code": error.code(), "message": error.to_string() }),
     };
-    let issue =
-        |i: &aw::Issue| json!({ "row": i.row, "status": i.kind.as_str(), "reason": i.reason });
-    Ok(json!({
-        "amounts": read.amounts.iter().map(|a| a.as_ref().map(amount)).collect::<Vec<_>>(),
-        "issues": read.issues.iter().map(issue).collect::<Vec<_>>(),
-        "notes": notes(&read.notes), "blank": read.blank, "unread": read.unread(),
-        "scale": read.scale.as_ref().map(scale),
-        "currencies": currencies,
+    Ok(json_of(Column {
+        amounts: read.amounts.iter().map(|a| a.as_ref().map(amount)).collect(),
+        issues: read.issues.iter().map(issue).collect(),
+        notes: notes(&read.notes),
+        blank: read.blank,
+        unread: read.unread(),
+        scale: read.scale.as_ref().map(scale),
+        currencies,
     }))
+}
+
+#[derive(Serialize)]
+struct Issue<'a> {
+    row: usize,
+    status: &'static str,
+    reason: &'a str,
+}
+
+fn issue(issue: &aw::Issue) -> Issue<'_> {
+    Issue { row: issue.row, status: issue.kind.as_str(), reason: &issue.reason }
+}
+
+#[derive(Serialize)]
+struct Column<'a> {
+    amounts: Vec<Option<Amount<'a>>>,
+    issues: Vec<Issue<'a>>,
+    notes: Vec<Note<'a>>,
+    blank: usize,
+    unread: usize,
+    scale: Option<Scale<'a>>,
+    /// Those that the cells share, or why they share none.
+    currencies: Value,
 }
 
 thread_local! {
@@ -248,8 +315,20 @@ const MOST: usize = 4096;
 /// Longer than any header and label that are read, in bytes. What is refused is not kept.
 const LONGEST: usize = 12_000;
 
+fn kept(written: &str) -> Option<Rc<aw::Reader>> {
+    KEPT.with_borrow(|kept| kept.get(written).cloned())
+}
+
+/// The reader for settings that need not be parsed if it is there.
+fn reader_of(written: &str) -> Result<Rc<aw::Reader>, Wrong> {
+    match kept(written) {
+        Some(reader) => Ok(reader),
+        None => reader(&parsed(written)?, written),
+    }
+}
+
 fn reader(given: &Value, written: &str) -> Result<Rc<aw::Reader>, Wrong> {
-    if let Some(reader) = KEPT.with_borrow(|kept| kept.get(written).cloned()) {
+    if let Some(reader) = kept(written) {
         return Ok(reader);
     }
     let reader = Rc::new(new_reader(given)?);

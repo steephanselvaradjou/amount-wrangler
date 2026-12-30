@@ -14,9 +14,9 @@ repository = "https://github.com/steephanselvaradjou/amount-wrangler"
 lto = true
 codegen-units = 1
 
-# For the JavaScript package: small counts for more than fast.
+# For the JavaScript package: as fast as 3, and a smaller download.
 [profile.wasm]
 inherits = "release"
-opt-level = "s"
+opt-level = 2
 panic = "abort"
 strip = "debuginfo"

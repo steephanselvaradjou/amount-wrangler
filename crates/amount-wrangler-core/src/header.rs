@@ -2,7 +2,7 @@
 
 use crate::error::Error;
 use crate::languages::header_in_english;
-use crate::pattern::Pattern;
+use crate::pattern::{certain, gave_up, Pattern};
 use crate::patterns::*;
 use crate::rows::names_money;
 use crate::text::{is_space, one_spaced, quoted};
@@ -329,6 +329,13 @@ fn exceptions(main: String) -> Result<(String, Vec<String>), Error> {
 /// assert_eq!(scale.exceptions, ["per share data"]);
 /// ```
 pub fn detect_scale(text: &str) -> Result<Option<Scale>, Error> {
+    certain(|| read_header(text)).unwrap_or_else(|| {
+        gave_up(); // for a caller that has no use for the error
+        Err(Error::too_involved(text))
+    })
+}
+
+fn read_header(text: &str) -> Result<Option<Scale>, Error> {
     static MARK: Pattern = Pattern::search(r"(?<![a-z0-9])'(?=[A-Za-z])");
     static LEAD: Pattern = Pattern::search(r"(?i)^\W*(?:and\s+)?");
     let length = text.chars().count();

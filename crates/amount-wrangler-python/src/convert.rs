@@ -1,6 +1,8 @@
 //! Between Python's values and the core's.
 
+use std::collections::BTreeMap;
 use std::ffi::CString;
+use std::sync::{Mutex, PoisonError};
 
 use amount_wrangler as aw;
 use pyo3::exceptions::{PyTypeError, PyValueError};
@@ -49,22 +51,39 @@ pub fn text_of(object: &Bound<'_, PyAny>) -> PyResult<String> {
 
 /// Messages name a setting as Python writes it.
 pub fn wording(message: String) -> String {
-    const PYTHONS: [(&str, &str); 7] = [
+    /// Each starts with "pass " or "say ". Of two that start alike, the longer one is first.
+    const PYTHONS: [(&str, &str); 6] = [
         ("pass the row's name to check", "pass label= to check"),
         ("pass it as the header if that covers", "pass scale if that covers"),
         (
             "pass a decimal mark, \".\" or \",\", if it is one",
             "pass decimal_mark=\".\" or \",\" if it is one",
         ),
-        ("so pass a decimal mark, \".\" or \",\"", "so pass decimal_mark=\".\" or \",\""),
         ("pass a decimal mark, \".\" or \",\"", "pass decimal_mark=\".\" or \",\""),
         ("pass \",\" as the decimal mark if", "pass decimal_mark=\",\" if"),
         ("say which it is", "pass cr=\"crore\" or cr=\"credit\""),
     ];
-    if !message.contains("pass ") && !message.contains("say which") {
+    let bytes = message.as_bytes();
+    let mut out = String::new();
+    // Up to where the message is in `out`, and up to where it was looked at.
+    let (mut done, mut at) = (0, 0);
+    while let Some(next) = bytes[at..].iter().position(|b| matches!(b, b'p' | b's')) {
+        at += next;
+        let known = PYTHONS.iter().find(|(core, _)| bytes[at..].starts_with(core.as_bytes()));
+        let Some((core, python)) = known else {
+            at += 1;
+            continue;
+        };
+        out.push_str(&message[done..at]);
+        out.push_str(python);
+        at += core.len();
+        done = at;
+    }
+    if done == 0 {
         return message;
     }
-    PYTHONS.iter().fold(message, |message, (core, python)| message.replace(core, python))
+    out.push_str(&message[done..]);
+    out
 }
 
 /// A note as Python has it: text with a code.
@@ -76,7 +95,17 @@ impl<'py> IntoPyObject<'py> for Note {
     type Error = PyErr;
 
     fn into_pyobject(self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
-        note_class(py)?.call1((wording(self.0.text), self.0.code.as_str()))
+        /// The last note of each kind: the cells of a column nearly all have the same.
+        static LAST: Mutex<BTreeMap<&str, (String, Py<PyAny>)>> = Mutex::new(BTreeMap::new());
+        let last = || LAST.lock().unwrap_or_else(PoisonError::into_inner);
+        let (code, text) = (self.0.code.as_str(), self.0.text);
+        if let Some((_, note)) = last().get(code).filter(|(known, _)| *known == text) {
+            return Ok(note.bind(py).clone());
+        }
+        let note = note_class(py)?.call1((wording(text.clone()), code))?;
+        let before = last().insert(code, (text, note.clone().unbind()));
+        drop(before);
+        Ok(note)
     }
 }
 

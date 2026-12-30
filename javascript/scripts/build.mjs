@@ -27,7 +27,7 @@ run(process.env.WASM_BINDGEN ?? "wasm-bindgen", [
 ]);
 const small = join(wasm, "amount-wrangler.wasm");
 run(process.execPath, [
-  join(here, "node_modules/binaryen/bin/wasm-opt"), "-Oz", "--all-features", "--strip-debug", "--strip-producers",
+  join(here, "node_modules/binaryen/bin/wasm-opt"), "-O2", "--all-features", "--strip-debug", "--strip-producers",
   join(wasm, "amount_wrangler_wasm_bg.wasm"), "-o", small,
 ]);
 

@@ -2,6 +2,8 @@
 
 use std::fmt;
 
+use crate::text::quoted;
+
 /// Every error of this library.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
@@ -47,6 +49,11 @@ impl Error {
 
     pub(crate) fn readings(reason: impl Into<String>, readings: Vec<String>) -> Error {
         Error::Ambiguous { reason: reason.into(), readings }
+    }
+
+    /// An engine gave up, so what was found may be wrong: see `pattern::certain`.
+    pub(crate) fn too_involved(text: &str) -> Error {
+        Error::ambiguous(format!("{} is too involved to be read with certainty", quoted(text)))
     }
 
     pub(crate) fn not(reason: impl Into<String>) -> Error {

@@ -20,6 +20,11 @@ first three:**
   to be money.
 - `find_amounts` reports the limit in `in excess of £5m`, `north of £5m`, `£5m at most` and `£5m maximum`, and marks `c. £5m`, `some £5m` and
   `£5m or so` as approximate. It read them as exact. It finds `c£5m`, and `parse_amount` reads `c. £5m`.
+- `find_amounts` and `check_text` give an amount beside a word such as "loss", as in `a net loss of €5 million`, the new note
+  `loss_in_words` and confidence 0.8. The value is as it was: 5 million, though the source may have it below zero.
+- `find_amounts` knows limits, "about" and losses in French, German, Spanish, Italian, Portuguese, Dutch, Swedish,
+  Norwegian, Danish, Polish and Finnish: `mindestens 5 Mio. €`, `environ 5 M€`. It read most of them as exact, and
+  `ao menos €5 milhões` ("at least") as below zero. The 5 in `zwischen 3 und 5 Mio. €` is a limit too.
 - `find_amounts` reads the dash in `Revenue - €5 million` and `Authorized – 4.6 billion shares` as part of the
   sentence, with the new note `dash_before` and at confidence 0.8. It gave minus 5 million. A minus right before
   its amount, or in front of an amount alone on its line, is still one.
@@ -40,9 +45,10 @@ Refused or left open before:
 
 ### The rules are in Rust now, for Python and JavaScript
 
-- The Python package calls a core written in Rust. Of 171,470 answers, to real reports, the tests and made-up
-  texts, all but the 798 changed above are the same as those of 0.4.0. A finished package comes for Windows, macOS
+- The Python package calls a core written in Rust. Of 171,737 answers, to real reports, the tests and made-up
+  texts, all but the 832 changed above are the same as those of 0.4.0. A finished package comes for Windows, macOS
   and Linux; elsewhere, `pip` needs a Rust compiler.
+- Python is 2 to 35 times faster than 0.4.0. The amounts in 3,000 sentences take 0.12 seconds and not 0.8.
 - Python 3.11 is the oldest supported.
 - `Amount`, `Scale` and the functions stay as they were, and `dataclasses.replace` still works. The modules
   behind them, such as `amount_wrangler.parse`, are gone: import from `amount_wrangler`. A pickle made by
@@ -52,8 +58,16 @@ Refused or left open before:
   the same rules, answers and version.
 - `total` takes a hundredth of a second for 8,000 amounts whose notes all differ. It took over two.
 - `read_column` and `check_text` let other Python threads run while they work, as `find_amounts` does.
+- `find_amounts` and `check_text` take time in proportion to the length of the text. Without a `$` in long lines, it grew
+  much faster than that.
+- A text that is too involved for the patterns is refused with a reason. It was taken to hold nothing.
+- The MCP server has two more tools, `find_amounts` and `check_text`. `tool.definitions()` and `tool.run(name, arguments)`
+  give them without MCP.
+- The command line is the same program in Python and Rust. `amount_wrangler.__main__.main` returns 2 for a wrong option
+  and does not raise `SystemExit`.
+- The packages contain the licences of the crates that are compiled into them.
 - Notes and errors have a `code` for programs, the same in every language, while their words may change. In
-  Python a note is still text: `note.code` is new, and so is the class `Note`.
+  Python a note is still text: `note.code` is new, and so is the class `Note`, which cannot be changed.
 - [How amounts are read](docs/behaviour-specification.md) says what the library promises. Its examples are tests.
 - There are finished packages for Alpine Linux, and for Linux and Windows on ARM.
 - In the repository, the Python package is in the folder `python`, `benchmark` is now `benchmarks`, and `cases` is

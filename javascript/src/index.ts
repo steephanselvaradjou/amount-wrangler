@@ -62,7 +62,8 @@ export interface Found {
   readonly limit: string;
 }
 
-type Raw<T> = Omit<T, "amount" | "reading"> & { amount: ReadAmount | null };
+/** Without its notes if they are those of the amount. */
+type RawDiagnostic = Omit<Diagnostic, "amount" | "notes"> & { amount: ReadAmount | null; notes?: readonly Note[] };
 
 const TEXT = ["scale", "defaultCurrency", "decimalMark", "cr"] as const;
 const READ = [...TEXT, "label", "basis"] as const;
@@ -107,8 +108,10 @@ export function diagnose(amount: string, options?: ReadOptions): Diagnostic {
   return diagnostic(ask("diagnose", text(amount, "diagnose"), settings(options, "diagnose")));
 }
 
-function diagnostic(raw: Raw<Diagnostic>): Diagnostic {
-  return { ...raw, amount: raw.amount && amountRead(raw.amount) };
+function diagnostic(raw: RawDiagnostic): Diagnostic {
+  const { text, status, reason, readings } = raw;
+  const amount = raw.amount && amountRead(raw.amount);
+  return { text, status, amount, reason, readings, notes: raw.notes ?? amount?.notes ?? [] };
 }
 
 /**
@@ -136,7 +139,7 @@ export function findAmounts(longText: string, options?: FindOptions): Found[] {
   return ask<RawFound[]>("find", text(longText, "findAmounts"), some(said)).map(found);
 }
 
-type RawFound = Omit<Found, "amount" | "reading"> & { reading: Raw<Diagnostic> };
+type RawFound = Omit<Found, "amount" | "reading"> & { reading: RawDiagnostic };
 
 function found(raw: RawFound): Found {
   const reading = diagnostic(raw.reading);
@@ -402,17 +405,30 @@ export function readColumn(
   };
 }
 
-/** The tool `parse_amount` for AI agents: its definition, and the schema of its answers. */
-export function toolDefinition(): {
-  definition: { name: string; description: string; input_schema: Record<string, unknown> };
+/** A tool for AI agents: its definition, and the schema of its answers. */
+export interface Tool {
+  definition: { name: ToolName; description: string; input_schema: Record<string, unknown> };
   output: Record<string, unknown>;
-} {
-  return ask("tool definition");
 }
 
-/** Run the tool. A `TypeError` says how to fix a call that was malformed. */
-export function callTool(args: Record<string, unknown>): Record<string, unknown> {
-  return ask("tool", "", args);
+export type ToolName = "parse_amount" | "find_amounts" | "check_text";
+
+/** The tool `parse_amount`. */
+export function toolDefinition(): Tool {
+  return toolDefinitions()[0] as Tool;
+}
+
+/**
+ * All the tools: `parse_amount` reads one amount, `find_amounts` those in a text, and `check_text`
+ * says which figures of a text its sources have.
+ */
+export function toolDefinitions(): Tool[] {
+  return ask("tools");
+}
+
+/** Run a tool. A `TypeError` says how to fix a call that was malformed. */
+export function callTool(args: Record<string, unknown>, name: ToolName = "parse_amount"): Record<string, unknown> {
+  return ask("tool", text(name, "callTool"), args);
 }
 
 /** The version of the package. */

@@ -190,7 +190,13 @@ What changes the meaning is reported beside the amount: `over` as its `limit`, `
 `gross` as its basis, `per share` as a note. What looks like an amount and cannot be read is reported, not
 left out. "Negative" or "minus" beside an amount is its minus, with the note `minus_in_words`. The sign is unclear in
 `plus or minus 5%`, and in `€10 million minus €3 million`, where the word subtracts. "A negative impact of €5 million" and
-"a loss of €5 million" are 5 million. A unit that the text states once is used only if you pass it as the header.
+"a loss of €5 million" are 5 million with the note `loss_in_words`, since the source may have them below zero. A unit that
+the text states once is used only if you pass it as the header.
+
+Limits, "about" and losses are known in English, French, German, Spanish, Italian, Portuguese, Dutch, Swedish, Norwegian,
+Danish, Polish and Finnish. The end of a range written out in one of the others, such as `zwischen 3 und 5 Mio. €`, is a
+limit too. In the rest of the world's languages, and for Polish `do` and German `minimal`, which mean other things as
+well, the amount is read without them.
 
 ## Adding and comparing
 
@@ -234,7 +240,8 @@ Rupees are written in lakh and crore, everything else in thousands, millions, bi
 ## Limits
 
 An amount may have 200 characters, a row's name 500 and a header 2,000. Longer ones are refused, so that no
-text can make reading slow. Texts for `find_amounts` and `check_text` may be of any length.
+text can make reading slow. Texts for `find_amounts` and `check_text` may be of any length, and take time in proportion
+to it. A text that is still too involved for the patterns is refused with a reason, and is not taken to hold nothing.
 
 ## Codes
 
@@ -272,6 +279,7 @@ version.
 | `in_brackets` | it stands in brackets, which may make it negative |
 | `dash_before` | a dash before it was taken as part of the sentence, not as a minus |
 | `minus_in_words` | "minus" or "negative" beside it was taken as its minus |
+| `loss_in_words` | a word such as "loss" may put it below zero; it was read as it is written |
 | `basis_before` | "gross" or "net" before it was taken to be about it |
 | `scale_from_list` | the scale at the end of a list was used |
 | `as_written` | it was read as it stands, and not in the unit of the text |

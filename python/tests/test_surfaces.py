@@ -57,9 +57,7 @@ def test_command_line(capsys):
     assert "litres" in out.err and "500000 INR" in out.out
     assert main(["5%", "--to", "crore"]) == 1
     for wrong in (["5", "--to", "dozen"], ["5", "--currency", "XXX"], []):
-        with pytest.raises(SystemExit) as stop:
-            main(wrong)
-        assert stop.value.code == 2
+        assert main(wrong) == 2
 
 
 def test_every_setting_an_error_names_can_be_given(capsys):
@@ -101,6 +99,27 @@ def test_tool():
         assert set(tool.call({"text": text})) <= set(tool.OUTPUT_SCHEMA["properties"])
 
 
+def test_the_tools_for_texts():
+    text = "Sales were over \u20ac4.2 million, up 9%, or 5L."
+    found = tool.run("find_amounts", {"text": text})["amounts"]
+    assert [one["status"] for one in found] == ["assumed", "ok", "unclear"]
+    assert (found[0]["value"], found[0]["limit"]) == ("4200000", "over")
+    checked = tool.run("check_text", {"text": text, "sources": ("\u20ac4,200,000", "8%")})
+    assert [one["status"] for one in checked["figures"]] == ["assumed", "missing", "unclear"]
+    assert checked["figures"][0]["sources"] == [0]
+    for wrong in ({"text": text}, {"text": text, "sources": "9%"}, {"text": text, "sources": [9]},
+                  {"text": text, "sources": ["5L"]}):
+        with pytest.raises(tool.ToolInputError, match="source"):
+            tool.run("check_text", wrong)
+    with pytest.raises(tool.ToolInputError, match="unknown tool"):
+        tool.run("other", {"text": text})
+    with pytest.raises(tool.ToolInputError, match="unknown tool"):
+        tool.output_schema("other")
+    assert [one["name"] for one in tool.definitions()] == [
+        "parse_amount", "find_amounts", "check_text"
+    ]
+
+
 def test_mcp_server_over_stdio():
     pytest.importorskip("mcp")
     import anyio
@@ -117,9 +136,12 @@ def test_mcp_server_over_stdio():
                 tools = await s.list_tools()
                 good = await s.call_tool("parse_amount", {"text": "5.2", "header": "₹ in crore"})
                 bad = await s.call_tool("parse_amount", {"text": 5})
-                return tools, good, bad
+                draft = {"text": "Sales were \u20ac4.3 million.", "sources": ["\u20ac4.2 million"]}
+                checked = await s.call_tool("check_text", draft)
+                return tools, good, bad, checked
 
-    tools, good, bad = anyio.run(talk)
-    assert [t.name for t in tools.tools] == ["parse_amount"]
+    tools, good, bad, checked = anyio.run(talk)
+    assert [t.name for t in tools.tools] == ["parse_amount", "find_amounts", "check_text"]
+    assert checked.structured_content["figures"][0]["status"] == "missing"
     assert json.loads(good.content[0].text)["value"] == "52000000"
     assert bad.is_error

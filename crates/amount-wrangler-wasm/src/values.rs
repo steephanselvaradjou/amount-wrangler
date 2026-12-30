@@ -1,48 +1,110 @@
 //! Between JSON and the core's values. Numbers are text in it: JavaScript's would lose digits.
 
 use amount_wrangler as aw;
-use serde_json::{json, Value};
+use serde::{Serialize, Serializer};
+use serde_json::Value;
 
 use crate::Wrong;
 
-pub fn notes(notes: &[aw::Note]) -> Value {
-    notes.iter().map(|n| json!({ "code": n.code.as_str(), "text": n.text })).collect()
+/// Written as text, digit for digit.
+pub struct Exact<'a>(&'a aw::Decimal);
+
+impl Serialize for Exact<'_> {
+    fn serialize<S: Serializer>(&self, to: S) -> Result<S::Ok, S::Error> {
+        to.collect_str(self.0)
+    }
+}
+
+#[derive(Serialize)]
+pub struct Note<'a> {
+    code: &'static str,
+    text: &'a str,
+}
+
+pub fn notes(notes: &[aw::Note]) -> Vec<Note<'_>> {
+    notes.iter().map(|n| Note { code: n.code.as_str(), text: &n.text }).collect()
 }
 
 fn codes(codes: &[aw::Currency]) -> Vec<&str> {
     codes.iter().map(|c| c.as_str()).collect()
 }
 
-pub fn amount(a: &aw::Amount) -> Value {
-    json!({
-        "low": a.low.to_string(),
-        "high": a.high.to_string(),
-        "kind": if a.kind == aw::Kind::Percent { "percent" } else { "amount" },
-        "currency": a.currency.as_ref().map(|c| c.as_str()),
-        "currencyOptions": codes(&a.currency_options),
-        "basis": a.basis.as_str(),
-        "approximate": a.approximate,
-        "quantum": a.quantum.as_ref().map(|q| q.to_string()),
-        "confidence": a.confidence,
-        "notes": notes(&a.notes),
-        "text": a.text,
-        "string": a.to_string(),
-        "isRange": a.is_range(),
-    })
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Amount<'a> {
+    low: Exact<'a>,
+    high: Exact<'a>,
+    kind: &'static str,
+    currency: Option<&'a str>,
+    currency_options: Vec<&'a str>,
+    basis: &'static str,
+    approximate: bool,
+    quantum: Option<Exact<'a>>,
+    confidence: f64,
+    notes: Vec<Note<'a>>,
+    text: &'a str,
+    is_range: bool,
 }
 
-pub fn reading(d: &aw::Diagnostic) -> Value {
-    json!({
-        "text": d.text, "status": d.status.as_str(), "amount": d.amount.as_ref().map(amount),
-        "reason": d.reason, "readings": d.readings, "notes": notes(&d.notes),
-    })
+pub fn amount(a: &aw::Amount) -> Amount<'_> {
+    Amount {
+        low: Exact(&a.low),
+        high: Exact(&a.high),
+        kind: if a.kind == aw::Kind::Percent { "percent" } else { "amount" },
+        currency: a.currency.as_ref().map(|c| c.as_str()),
+        currency_options: codes(&a.currency_options),
+        basis: a.basis.as_str(),
+        approximate: a.approximate,
+        quantum: a.quantum.as_ref().map(Exact),
+        confidence: a.confidence,
+        notes: notes(&a.notes),
+        text: &a.text,
+        is_range: a.is_range(),
+    }
 }
 
-pub fn scale(s: &aw::Scale) -> Value {
-    json!({
-        "places": s.places, "currency": s.currency.as_ref().map(|c| c.as_str()),
-        "currencyOptions": codes(&s.currency_options), "exceptions": s.exceptions, "text": s.text,
-    })
+#[derive(Serialize)]
+pub struct Reading<'a> {
+    text: &'a str,
+    status: &'static str,
+    amount: Option<Amount<'a>>,
+    reason: &'a str,
+    readings: &'a [String],
+    /// Left out if they are those of the amount, as they are for nearly all that is read.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    notes: Option<Vec<Note<'a>>>,
+}
+
+pub fn reading(d: &aw::Diagnostic) -> Reading<'_> {
+    let same = d.amount.as_ref().is_some_and(|a| a.notes == d.notes);
+    Reading {
+        text: &d.text,
+        status: d.status.as_str(),
+        amount: d.amount.as_ref().map(amount),
+        reason: &d.reason,
+        readings: &d.readings,
+        notes: (!same).then(|| notes(&d.notes)),
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Scale<'a> {
+    places: u32,
+    currency: Option<&'a str>,
+    currency_options: Vec<&'a str>,
+    exceptions: &'a [String],
+    text: &'a str,
+}
+
+pub fn scale(s: &aw::Scale) -> Scale<'_> {
+    Scale {
+        places: s.places,
+        currency: s.currency.as_ref().map(|c| c.as_str()),
+        currency_options: codes(&s.currency_options),
+        exceptions: &s.exceptions,
+        text: &s.text,
+    }
 }
 
 /// What a setting says, if it is there.

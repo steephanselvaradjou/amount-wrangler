@@ -66,18 +66,27 @@ export class Amount implements Required<AmountData> {
   readonly confidence!: number;
   readonly notes!: readonly Note[];
   readonly text!: string;
-  readonly #string!: string;
   readonly #range!: boolean;
+  /** Worked out when it is first asked for. */
+  #string: string | undefined;
 
   /** An amount from plain data, such as `JSON.parse` gives. It is checked. */
   constructor(data: AmountData) {
-    const { string, isRange, ...fields } = isRead(data) ? data : ask<ReadAmount>("amount", "", data);
-    this.#string = string;
-    this.#range = isRange;
-    fields.notes.forEach(Object.freeze);
-    Object.freeze(fields.notes);
-    Object.freeze(fields.currencyOptions);
-    Object.freeze(Object.assign(this, fields));
+    // What comes from the core needs no check. Nobody else can say so of their data.
+    const read = data === fresh ? fresh : ask<ReadAmount>("amount", "", data);
+    this.low = read.low;
+    this.high = read.high;
+    this.kind = read.kind;
+    this.currency = read.currency;
+    this.currencyOptions = fixed(read.currencyOptions);
+    this.basis = read.basis;
+    this.approximate = read.approximate;
+    this.quantum = read.quantum;
+    this.confidence = read.confidence;
+    this.notes = fixed(read.notes);
+    this.text = read.text;
+    this.#range = read.isRange;
+    Object.freeze(this);
   }
 
   /** An amount from a number you already have. */
@@ -139,7 +148,7 @@ export class Amount implements Required<AmountData> {
 
   /** Text that reads as the same amount: `€5.2 million`. */
   toString(): string {
-    return this.#string;
+    return (this.#string ??= ask<string>("text", "", this));
   }
 
   toJSON(): Required<AmountData> {
@@ -150,19 +159,23 @@ export class Amount implements Required<AmountData> {
 
 /** An amount as the core gives it. */
 export interface ReadAmount extends Required<AmountData> {
-  readonly string: string;
   readonly isRange: boolean;
 }
 
 const STRICT = ["strict"] as const;
-const own = new WeakSet<AmountData>();
+const NONE: readonly never[] = Object.freeze([]);
 
-/** What comes from the core needs no check. Nobody else can say so of their data. */
-function isRead(data: AmountData): data is ReadAmount {
-  return own.has(data);
+/** A list that does not change, nor do the notes in it. */
+function fixed<T>(list: readonly T[]): readonly T[] {
+  if (!list.length) return NONE;
+  for (const item of list) Object.freeze(item);
+  return Object.freeze(list);
 }
 
+/** What the core gave last, which `new Amount` knows by it. */
+let fresh: ReadAmount | undefined;
+
 export function amountRead(data: ReadAmount): Amount {
-  own.add(data);
+  fresh = data;
   return new Amount(data);
 }

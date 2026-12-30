@@ -28,8 +28,9 @@ def settings(
     default_currency: str | None = None, decimal_mark: str | None = None, cr: str | None = None,
 ) -> tuple[Any, ...] | None:
     """What a call says beside its text, as the core takes it. None is quickest."""
-    given = (scale, label, basis, default_currency, decimal_mark, cr)
-    return None if given == (None,) * 6 else given
+    if scale is label is basis is default_currency is decimal_mark is cr is None:
+        return None
+    return scale, label, basis, default_currency, decimal_mark, cr
 
 
 def _text(text: object, function: str, hint: str = "") -> str:

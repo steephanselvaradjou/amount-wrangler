@@ -42,8 +42,11 @@ class Note(str):
 
     def __new__(cls, text: str, code: str = "other") -> Note:
         note = super().__new__(cls, text)
-        note.code = code
+        object.__setattr__(note, "code", code)
         return note
+
+    def __setattr__(self, name: str, value: object) -> None:
+        raise AttributeError("a Note does not change: many amounts can have the same one")
 
     def __reduce__(self) -> tuple[type[Note], tuple[str, str]]:
         return type(self), (str(self), self.code)

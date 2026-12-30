@@ -135,6 +135,8 @@ fn a_long_text_is_searched_to_its_end() {
 fn long_input_takes_no_longer_than_its_length() {
     let start = Instant::now();
     find_amounts(&"five million cost $5. ".repeat(20_000));
+    find_amounts(&"it fell - €5 million - in a line without dollars ".repeat(8_000));
+    find_amounts(&"5 Mio. Euro, ".repeat(20_000));
     let amounts: Vec<Amount> = (0..20_000)
         .map(|i| Amount {
             notes: vec![Note::new(NoteCode::Other, format!("row {i}"))],
@@ -210,14 +212,7 @@ fn a_minus_in_words_is_not_lost() {
     ] {
         assert_eq!(one(text), ("-5000000".into(), vec!["minus_in_words"]), "{text}");
     }
-    for text in [
-        "a negative impact of €5 million",
-        "a €5 million negative impact",
-        "a non-negative €5 million",
-        "a loss of €5 million",
-    ] {
-        assert_eq!(one(text), ("5000000".into(), vec![]), "{text}");
-    }
+    assert_eq!(one("a non-negative €5 million"), ("5000000".into(), vec![]));
     for text in ["plus or minus 5%", "±5%", "+/- 5%", "+/-5%", "minus -5%"] {
         assert_eq!(one(text).0, "unclear", "{text}");
     }
@@ -229,6 +224,39 @@ fn a_minus_in_words_is_not_lost() {
     let checked = check_text("EBITDA was negative €5 million.", &source);
     assert_eq!(checked[0].status, Support::Unclear);
     assert_eq!(checked[0].notes[0].code, NoteCode::OtherSign);
+}
+
+#[test]
+fn a_loss_in_words_gets_a_note() {
+    for text in [
+        "a loss of €5 million",
+        "Net loss for the year was €5 million",
+        "Losses widened to €5 million",
+        "a loss of (€5 million)",
+        "a €5 million operating loss",
+        "€5 million in losses",
+        "€5 million (loss)",
+        "a negative impact of €5 million",
+        "a €5 million negative impact",
+        "a deficit of €5 million",
+        "ein Verlust von 5 Mio. €",
+        "une perte de 5 millions d'euros",
+        "una pérdida de 5 millones de euros",
+        "una perdita di 5 milioni di euro",
+        "een verlies van 5 miljoen euro",
+    ] {
+        assert_eq!(one(text), ("5000000".into(), vec!["loss_in_words"]), "{text}");
+    }
+    for text in [
+        "a profit of €5 million",
+        "€5 million loss allowance",
+        "The loss was covered. Revenue was €5 million",
+        "a glossary for €5 million",
+    ] {
+        assert_eq!(one(text), ("5000000".into(), vec![]), "{text}");
+    }
+    // It has its minus already.
+    assert_eq!(one("a loss of -€5 million"), ("-5000000".into(), vec![]));
 }
 
 #[test]
@@ -246,6 +274,19 @@ fn limits_are_named_wherever_they_stand() {
         ("£5m (minimum)", "minimum"),
         ("£5m and up", "and up"),
         ("£5m-plus", "plus"),
+        ("mindestens £5m", "mindestens"),
+        ("höchstens £5m", "höchstens"),
+        ("plus de £5m", "plus de"),
+        ("más de £5m", "más de"),
+        ("fino a £5m", "fino a"),
+        ("ao menos £5m", "ao menos"),
+        ("ten minste £5m", "ten minste"),
+        ("minst £5m", "minst"),
+        ("co najmniej £5m", "co najmniej"),
+        ("vähintään £5m", "vähintään"),
+        ("£5m oder mehr", "oder mehr"),
+        ("zwischen 3 und £5m", "zwischen 3 und"),
+        ("entre 3 et £5m", "entre 3 et"),
     ] {
         let found = find_amounts(text);
         assert_eq!(found[0].limit, limit, "{text}");
@@ -267,6 +308,14 @@ fn approximations_are_marked() {
         "£5m or thereabouts",
         "£5m, give or take",
         "plus ou moins £5m",
+        "rund £5m",
+        "environ £5m",
+        "alrededor de £5m",
+        "circa £5m",
+        "cerca de £5m",
+        "ongeveer £5m",
+        "około £5m",
+        "noin £5m",
     ] {
         let found = find_amounts(text);
         assert!(found[0].amount().unwrap().approximate, "{text}");

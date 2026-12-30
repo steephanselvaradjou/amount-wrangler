@@ -34,7 +34,7 @@ enum Header {
 
 /// What a call says beside its text. A column says the same for each of its cells.
 #[derive(Clone, PartialEq, Hash, Default)]
-struct Key {
+pub struct Key {
     header: Header,
     label: Option<String>,
     basis: Option<aw::Basis>,
@@ -44,20 +44,31 @@ struct Key {
 }
 
 /// `(scale, label, basis, default_currency, decimal_mark, cr)`, each None if it is not given.
-pub struct Settings(Option<Key>);
+pub enum Settings {
+    None,
+    /// A scale and nothing else, which keeps its reader itself.
+    Scale(Arc<aw::Reader>),
+    Some(Key),
+}
 
 impl<'py> FromPyObject<'_, 'py> for Settings {
     type Error = PyErr;
 
     fn extract(object: Borrowed<'_, 'py, PyAny>) -> PyResult<Settings> {
         if object.is_none() {
-            return Ok(Settings(None));
+            return Ok(Settings::None);
         }
         let given = object.cast::<PyTuple>()?;
         let get = |i: usize| -> PyResult<Option<Bound<'py, PyAny>>> {
             Ok(Some(given.get_item(i)?).filter(|v| !v.is_none()))
         };
-        let header = match get(0)? {
+        let scale = get(0)?;
+        if let Some(Ok(scale)) = scale.as_ref().map(|s| s.cast::<Scale>()) {
+            if given.iter().skip(1).all(|v| v.is_none()) {
+                return Ok(Settings::Scale(scale.get().reader()));
+            }
+        }
+        let header = match scale {
             None => Header::None,
             Some(scale) if scale.is_instance_of::<PyString>() => Header::Text(text_of(&scale)?),
             Some(scale) => match scale.cast::<Scale>() {
@@ -94,7 +105,7 @@ impl<'py> FromPyObject<'_, 'py> for Settings {
         let currency = get(3)?.map(|c| currency(&c)).transpose()?;
         let basis = get(2)?.map(|b| basis(&b)).transpose()?;
         let label = get(1)?.map(|label| text_of(&label)).transpose()?;
-        Ok(Settings(Some(Key { header, label, basis, currency, mark, cr })))
+        Ok(Settings::Some(Key { header, label, basis, currency, mark, cr }))
     }
 }
 
@@ -109,8 +120,10 @@ const LONGEST: usize = 8_000;
 impl Settings {
     pub fn reader(self) -> PyResult<Arc<aw::Reader>> {
         static PLAIN: OnceLock<Arc<aw::Reader>> = OnceLock::new();
-        let Some(key) = self.0 else {
-            return Ok(PLAIN.get_or_init(Default::default).clone());
+        let key = match self {
+            Settings::None => return Ok(PLAIN.get_or_init(Default::default).clone()),
+            Settings::Scale(reader) => return Ok(reader),
+            Settings::Some(key) => key,
         };
         static KEPT: OnceLock<Mutex<Kept>> = OnceLock::new();
         let kept = KEPT.get_or_init(Default::default);

@@ -57,15 +57,17 @@ const FLAGS = new Set(["strict", "plainNumbers", "unitName", "roundedMark", "ste
 export function options<T extends object>(given: T | null | undefined, known: readonly (keyof T)[], name: string): T {
   if (given === null || given === undefined) return {} as T;
   if (typeof given !== "object") throw new TypeError(`${name} takes its options as an object, not ${typeof given}`);
-  const said = Object.entries(given).filter(([key, value]) => {
-    if (value === undefined || value === null) return false;
-    if (!known.includes(key as keyof T)) {
+  const said = {} as T;
+  for (const key of Object.keys(given) as (keyof T & string)[]) {
+    const value = given[key];
+    if (value === undefined || value === null) continue;
+    if (!known.includes(key)) {
       throw new TypeError(`${name} has no option ${JSON.stringify(key)}: it has ${known.join(", ")}`);
     }
     if (FLAGS.has(key) && typeof value !== "boolean") throw new TypeError(`${key} must be true or false`);
-    return true;
-  });
-  return Object.fromEntries(said) as T;
+    said[key] = value;
+  }
+  return said;
 }
 
 export function version(): string {

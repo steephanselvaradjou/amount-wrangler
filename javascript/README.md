@@ -62,11 +62,23 @@ checkText(text, ["US$4,213,870,000", "11.4%"]).map((c) => c.status);    // ["mis
 The folder [examples](https://github.com/steephanselvaradjou/amount-wrangler/tree/main/javascript/examples) has more,
 such as a page without a bundler.
 
+## Tools for AI agents
+
+```ts
+import { callTool, toolDefinitions } from "amount-wrangler";
+
+toolDefinitions().map((tool) => tool.definition.name);    // ["parse_amount", "find_amounts", "check_text"]
+callTool({ text: "Sales were US$4.2 billion." }, "find_amounts");
+```
+
+`toolDefinitions()` gives the name, description and JSON Schemas of each, and `callTool` answers with plain
+data, also when an amount cannot be read.
+
 ## Loading
 
-The core is a WebAssembly file of about 400 KB compressed. In Node.js it is read at the first call, from
+The core is a WebAssembly file of about 450 KB compressed. In Node.js it is read at the first call, from
 beside the script. For browsers it is inside the script, which works with every bundler and without one, and
-makes the script about 550 KB compressed. In both there is nothing to set up.
+makes the script about 630 KB compressed. In both there is nothing to set up.
 
 A program for Node.js that is itself packed into one file, as many serverless functions are, no longer has
 the core beside it. Import `amount-wrangler/inline` there, which is the same with the core inside.
@@ -84,8 +96,8 @@ A page with a content security policy has to allow `'wasm-unsafe-eval'`, whichev
 
 ## Speed
 
-One amount takes about 0.06 ms, and the first call about 25 ms more. A browser does nothing else while it
-reads, so use a Web Worker for 100,000 amounts or more. The
+One amount takes about 0.01 ms, and the first call about 45 ms more. For the cells of a table, `readColumn` is
+twice as fast. A browser does nothing else while it reads, so use a Web Worker for 100,000 amounts or more. The
 [benchmark](https://github.com/steephanselvaradjou/amount-wrangler/tree/main/benchmarks#speed) has more figures.
 
 ## Errors and notes

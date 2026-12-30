@@ -10,8 +10,8 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
 import {
-  agrees, Amount, callTool, chooseUnit, findAgreeing, findAmounts, formatAmount, formatHeader, MismatchError, parseAmount,
-  RangeNotSupported, readColumn, total,
+  agrees, Amount, callTool, chooseUnit, diagnose, findAgreeing, findAmounts, formatAmount, formatHeader, MismatchError,
+  parseAmount, RangeNotSupported, readColumn, total,
 } from "../dist/node.js";
 
 const scale = "(US$ in millions)";
@@ -76,6 +76,25 @@ test("nothing in an amount can be changed, and none is made unchecked", () => {
   assert.throws(() => new Amount({ low: "5", high: "5", string: "x", currency: "zz" }), TypeError);
   assert.equal(Amount.name, "Amount");
   assert.deepEqual(new Amount(JSON.parse(JSON.stringify(dollars))), dollars);
+});
+
+test("an amount is written in the same way each time, however it was made", () => {
+  for (const text of ["€5.2 million", "$5m", "5-7%", "~£3bn", "5"]) {
+    const amount = parseAmount(text);
+    const again = new Amount(JSON.parse(JSON.stringify(amount)));
+    assert.equal(String(again), String(amount));
+    assert.equal(String(amount), String(amount));
+    assert.equal(String(parseAmount(String(amount))), String(amount));
+  }
+});
+
+test("a reading has the notes of its amount, or its own", () => {
+  const read = diagnose("$5m");
+  assert.deepEqual(read.notes, read.amount.notes);
+  assert.equal(read.notes[0].code, "open_currency");
+  assert.deepEqual(diagnose("€5m").notes, []);
+  assert.deepEqual(diagnose("nothing").notes, []);
+  assert.deepEqual(Object.keys(read), ["text", "status", "amount", "reason", "readings", "notes"]);
 });
 
 test("comparing does not assume a currency by itself", () => {

@@ -99,6 +99,11 @@ pub fn is_code(code: &[u8; 3]) -> bool {
     COMMON.binary_search(code).is_ok() || RARE.binary_search(code).is_ok()
 }
 
+#[cfg(test)]
+pub fn common_codes() -> impl Iterator<Item = &'static str> {
+    COMMON.iter().map(|code| std::str::from_utf8(code).unwrap_or(""))
+}
+
 /// Currencies that count in small letters too.
 static COMMON: [[u8; 3]; 45] = [
     *b"AED", *b"AUD", *b"BDT", *b"BHD", *b"BRL", *b"CAD", *b"CHF", *b"CNY", *b"CZK", *b"DKK",
