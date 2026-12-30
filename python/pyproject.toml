@@ -9,7 +9,7 @@ description = "Turns messy business amounts ($2.5M, €1.234,56, figures under a
 readme = "../README.md"
 requires-python = ">=3.11"
 license = "MIT"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "THIRD-PARTY-LICENSES.txt"]
 authors = [{ name = "Steephan Selvaradjou" }]
 keywords = [
     "amount", "money", "currency", "parser", "million", "billion", "scale", "accounting",

@@ -81,6 +81,8 @@ jobs:
           manylinux: ${{ matrix.linux || 'off' }}
           working-directory: python
           args: --release --locked --out ../dist
+      - name: Look for the licences in the wheel
+        run: python -m zipfile -l dist/*.whl | grep licenses/THIRD-PARTY-LICENSES.txt
       # The folder with the source goes first, so that nothing but the wheel can be tested.
       - name: Test the wheel
         if: ${{ !startsWith(matrix.name, 'alpine') }}

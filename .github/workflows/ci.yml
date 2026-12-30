@@ -97,6 +97,8 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --features amount-wrangler/cli -- -D warnings
       - run: cargo test --workspace --features amount-wrangler/cli
+      # The licences of what is compiled into the packages, which go out with them.
+      - run: python3 scripts/licences.py
       # The core alone, without the tool and the command line.
       - run: cargo check -p amount-wrangler
 
@@ -164,9 +166,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: python scripts/compare.py check questions.jsonl javascript/tests/answers.mjs
 
-  # Coverage once, with the MCP extra so the server counts too, uploaded to Codecov for the
-  # README badge. Signed in with GitHub's OIDC token, so no secret is stored here; until the
-  # repository is switched on at codecov.io the upload fails, and is allowed to.
+  # Coverage once, of the Rust core by its own tests and of the Python package with the MCP extra, so
+  # that the server counts too. It is uploaded to Codecov for the README badge. Signed in with GitHub's
+  # OIDC token, so no secret is stored here; until the repository is switched on at codecov.io the
+  # upload fails, and is allowed to.
   coverage:
     runs-on: ubuntu-latest
     permissions:
@@ -184,11 +187,16 @@ jobs:
       - run: pip install -e "./python[dev,mcp,pandas]" pytest-cov
       - run: pytest -q --cov=amount_wrangler --cov-report=xml:../coverage.xml --cov-report=term
         working-directory: python
+      - run: rustup toolchain install stable --profile minimal -c llvm-tools && rustup default stable
+      - uses: taiki-e/install-action@fe39cc19c8f6b1bc171c48a13a5da942d7cdecbd  # v2.91.13
+        with:
+          tool: cargo-llvm-cov
+      - run: cargo llvm-cov --locked -p amount-wrangler --features cli --lcov --output-path rust.lcov
       # Printed, not judged: shared runners differ too much from run to run for a limit.
       - run: python benchmarks/speed.py | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: codecov/codecov-action@0fb7174895f61a3b6b78fc075e0cd60383518dac  # v5.5.5
         with:
-          files: coverage.xml
+          files: coverage.xml,rust.lcov
           use_oidc: true
           fail_ci_if_error: false
 

@@ -1,0 +1,46 @@
+# One pull request a month for each kind, and one at once for a known fault.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # If this changes what is compiled in, run: python scripts/licences.py write
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      crates:
+        patterns: ["*"]
+    ignore:
+      # Has to be the version of the program that the workflows install, so both change by hand.
+      - dependency-name: wasm-bindgen
+
+  - package-ecosystem: npm
+    directory: /javascript
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      npm:
+        patterns: ["*"]
+
+  - package-ecosystem: pip
+    directory: /python
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      python:
+        patterns: ["*"]

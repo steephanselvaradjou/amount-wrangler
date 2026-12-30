@@ -50,7 +50,7 @@ try {
   const [{ filename, files, size }] = JSON.parse(npm(["pack", given === here ? "." : given, "--json", ...(given === here ? ["--pack-destination", windows ? `"${place}"` : place] : ["--dry-run"])], given === here ? here : place));
   console.log(`${filename}: ${(size / 1024).toFixed(0)} KB, ${files.length} files`);
   const names = files.map((f) => f.path);
-  for (const needed of ["README.md", "LICENSE", "dist/amount-wrangler.wasm", "dist/index.d.cts", "dist/slim.d.cts"]) {
+  for (const needed of ["README.md", "LICENSE", "THIRD-PARTY-LICENSES.txt", "dist/amount-wrangler.wasm", "dist/index.d.cts", "dist/slim.d.cts"]) {
     if (!names.includes(needed)) failed.push(`${needed} is not in the package`);
   }
 
