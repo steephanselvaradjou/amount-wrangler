@@ -1,5 +1,52 @@
 # Changelog
 
+## Unreleased
+
+### Changes answers
+
+Wrong without saying so:
+
+- `$5.25 to $185.10 K` is unclear. With a currency on both sides the first number may be written out in full,
+  and it was read as $5,250. Where the ends are within ten times of each other, as in `$5 to $10 million`, the
+  first still shares the scale, now with a note and at confidence 0.8. `$5-10 million` is as it was.
+- `find_amounts` reads `$381` in `$381, $356 and $301 million` as 381 million, with a note. It was 381
+  dollars. In `$434 and $1.2 billion`, whose amounts are more than ten times apart, `$434` is unclear.
+
+- `find_amounts` reads the unit in `Mio. EUR 5`, `EUR 5,1 Mrd.ausgewiesen` and `$5 million.The`, and in
+  `$5 million2` with a footnote. It gave 5 or raised. `5 million EUR 2024` leaves the year alone, and
+  `2025/26 235,5 Mio. €` is 235.5 million, not 26,235.5 million.
+
+- `find_amounts` sets the basis of `$5 million net`, `net $5 million` and `$5 million, net of tax`. The word was
+  ignored. In `a $5 million net loss` it belongs to the loss, and the basis stays unspecified.
+- The header `1 Milliarde Euro` raises. It was read as euros without a scale.
+- `format_amount` never writes an amount as zero that is not: 4,000 euros in millions is `€0.004 M`, with two
+  digits, and was `€0.00 M`. With `rounded_mark=False` nothing showed it. Four cases in `cases/format.json`
+  are new for this and one has changed.
+
+With a note now, and the same value:
+
+- `find_amounts` on an amount without a scale, such as `$510`, in a text that says "in millions".
+
+### Added
+
+- `check_text(text, sources)` looks up every amount and percentage of a text in the data it was written from,
+  and says which are `missing`, or `unclear`, as with another sign, gross against net, or in "over €5 million".
+- `format_header("M", "USD")` is `(US$ M)`, for a column whose cells leave the unit out. `detect_scale` reads
+  it back.
+- A unit before its number, as German reports write it: `TEUR 478`, `T€ 450`, `MSEK 5`, `Mio. EUR 5`,
+  `EUR 5 Mio.` in a sentence, `Euro 1.000,00`. After it: `5 MEUR`, `5 MSEK`. `1 Milliarde Euro` too.
+  `TUSD 5` is still refused, since it may be thousands or trillions.
+- `benchmark/german_reports.jsonl`: 120 rows from 30 German and Austrian reports, with the companies' own values.
+- `find_amounts(text, scale="(US$ in millions)")`, for a text that states its unit once and then writes
+  `$510`. In 40 US annual reports that its rules had not seen, 763 of 773 such amounts were right, and none
+  was wrong without a note. Amounts per share, with cents or written out in full are left as they are.
+
+### Faster
+
+- Texts that differ only in their digits, such as `$12.5M` and `$48.3M`, go through the rules once. 3,000
+  mixed amounts take about 0.05 seconds instead of 0.5, and 3,000 cells under a header 0.02 instead of 1.
+  No answer changes. Ranges, and cells whose row names all differ, gain less.
+
 ## 0.3.0 — 2026-12-29
 
 Corrections from the annual reports (10-K) of 71 US companies. Each number in them is tagged with its

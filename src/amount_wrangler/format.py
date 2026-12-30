@@ -6,12 +6,12 @@ from collections.abc import Iterable
 from decimal import ROUND_HALF_UP, Context, Decimal
 from typing import TYPE_CHECKING
 
-from .vocab import DOLLARS, KRONER, RUPEES, YEN, currency_of
+from .vocab import DOLLARS, KRONER, RUPEES, YEN, currency_code, currency_of
 
 if TYPE_CHECKING:
     from .types import Amount
 
-__all__ = ["choose_unit", "format_amount"]
+__all__ = ["choose_unit", "format_amount", "format_header"]
 
 #: How each currency is written. ``$`` alone would not read back as USD.
 _MARKS = {"INR": "₹", "USD": "US$", "EUR": "€", "GBP": "£"}
@@ -46,7 +46,8 @@ def format_amount(
 
     Without ``style``, only rupees are written the Indian way. Every digit is
     kept unless ``digits`` says how many decimals to show; if that changes the value, the
-    result starts with ``~``. Halves round away from zero.
+    result starts with ``~``. Halves round away from zero. An amount that would be cut to zero
+    keeps two digits instead: ``₹0.004 Cr``, never ``₹0.00 Cr``.
 
     For a column, where every cell needs the same form:
 
@@ -100,6 +101,9 @@ def format_amount(
         if digits is not None:
             precision = max(size.adjusted(), 0) + digits + 2
             cut = size.quantize(Decimal(1).scaleb(-digits), ROUND_HALF_UP, Context(prec=precision))
+            if size and not cut:
+                cut = shift(Context(prec=2, rounding=ROUND_HALF_UP).plus(size), 0)
+                cut = cut.normalize(Context(prec=2))
             rounded = rounded or cut != size
             size = shift(cut, 0) if cut else Decimal(0)
             text = f"{size:f}" if unit is None else f"{cut:f}"
@@ -159,6 +163,45 @@ def choose_unit(
     size = sizes[-1] if by == "largest" else sizes[(len(sizes) - 1) // 2]
     ladder = _LADDERS[style, names]
     return next((unit for unit in ladder if size >= Decimal(10) ** _UNITS[unit]), "one")
+
+
+#: What a header says when a letter alone would not be clear.
+_IN_FULL = {
+    "K": "thousands", "L": "lakhs", "M": "millions", "Cr": "crores", "B": "billions",
+    "T": "trillions",
+}
+
+
+def format_header(
+    unit: str = "one", currency: str | None = None, *, symbol: str | None = None
+) -> str:
+    """``(US$ M)``: the header of a column whose cells leave out the currency and the unit.
+
+    ``unit`` is one that ``format_amount`` and ``choose_unit`` use, ``currency`` an ISO code, and
+    ``symbol`` another mark for it, such as "$" for US dollars. :func:`detect_scale` reads the
+    header back to the same scale and currency, except that "$" is open, and that it does not take
+    the 20 codes that are also words or names, such as ``ALL`` and ``TOP``, for a currency.
+
+    A letter that would not be clear by itself is written out: ``(in millions)``. With no unit
+    and no currency there is nothing to say, and the header is empty.
+    """
+    if unit not in _UNITS:
+        raise ValueError(f"unknown unit {unit!r}: use one of {', '.join(_UNITS)}")
+    if currency is None:
+        if symbol is not None:
+            raise ValueError("a symbol needs its currency")
+        return "" if unit == "one" else f"(in {_IN_FULL.get(unit, unit)})"
+    code = currency_code(currency)
+    mark = _MARKS.get(code, code)
+    if symbol is not None:
+        if code not in currency_of(symbol.strip()):
+            raise ValueError(f"{symbol!r} is not a mark for {code}")
+        mark = symbol.strip()
+    if unit == "one":
+        return f"({mark})"
+    if unit == "T" and code in KRONER:  # thousands in Nordic reports
+        unit = "trillion"
+    return f"({mark} {unit})"
 
 
 def _style_of(unit: str | None, amount: Amount) -> str:

@@ -11,8 +11,9 @@ not mean the same thing.
 """
 
 from .agree import Agreement, agrees, find_agreeing
+from .check import Checked, check_text
 from .find import Found, find_amounts
-from .format import choose_unit, format_amount
+from .format import choose_unit, format_amount, format_header
 from .header import detect_scale
 from .parse import Diagnostic, diagnose, parse_amount
 from .types import (
@@ -42,7 +43,8 @@ format = format_amount
 # ``format`` is left out, so ``import *`` does not replace the built-in.
 __all__ = [
     "parse_amount", "detect_scale", "diagnose", "format_amount", "total", "strict_mode",
-    "agrees", "find_agreeing", "choose_unit", "find_amounts", "Agreement", "Found",
+    "agrees", "find_agreeing", "choose_unit", "format_header", "find_amounts", "check_text",
+    "Agreement", "Checked", "Found",
     "Amount", "Scale", "Diagnostic", "Kind", "Basis",
     "AmountError", "ParseError", "NotAnAmount", "AmbiguousAmount", "MismatchError",
     "CurrencyMismatch", "BasisMismatch", "TypeMismatch", "RangeNotSupported",

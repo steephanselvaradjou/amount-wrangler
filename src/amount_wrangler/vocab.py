@@ -12,13 +12,14 @@ SCALE_WORDS: dict[str, int] = {
     "million": 6, "millions": 6, "mn": 6, "mln": 6, "mio": 6, "millionen": 6,
     "crore": 7, "crores": 7, "cr": 7, "crs": 7,
     "billion": 9, "billions": 9, "bn": 9,
-    "mrd": 9, "mld": 9, "mlrd": 9, "milliard": 9, "milliards": 9, "milliarden": 9,
+    "mrd": 9, "mld": 9, "mlrd": 9, "milliard": 9, "milliards": 9, "milliarde": 9,
+    "milliarden": 9,
     "trillion": 12, "trillions": 12, "tn": 12, "trn": 12,
 }
 #: Scale words of languages that write 1.234,5: next to one, "1.234" is not clearly 1.234.
 CONTINENTAL = frozenset({
     "tsd", "tausend", "mio", "millionen", "mrd", "mld", "mlrd", "milliard", "milliards",
-    "milliarden",
+    "milliarde", "milliarden",
 })
 #: Short forms that differ by language: "mil" is a million in English and a thousand in Portuguese.
 UNSURE = frozenset({
@@ -180,8 +181,62 @@ _RAND = re.compile(
     r"|[0-9]{1,3}[\s,.'][0-9]{2}))"
 )
 #: T€, TEUR and TCHF are thousands in German, not trillions.
-_TAUSEND = re.compile(r"(?<![A-Za-z])T\s?(?=€|(?:EUR|CHF)\b)")
+_TAUSEND = re.compile(r"(?<![A-Za-z])T\s?(?=€|(?:EUR|CHF|[Ee]uro)\b)")
 _NAMED_HINT = re.compile(r"dollar|rupee|sterling|won\b|franc", re.IGNORECASE)
+
+_CODE = "(?:" + "|".join(sorted(_COMMON)) + ")"
+_SHORT = r"(?i:mio|mrd|tsd|mill|mln|mn|mia|bn)\b\.?"
+_FULL = r"(?i:thousand|million|billion|trillion|crores?|lakhs?|lacs?|cr)\b\.?"
+#: A unit before its number: "TEUR 478", "MSEK 5", "Mio. EUR 5", "EURm 5", "US$ million 5".
+#: T is thousands only beside the currencies of those who write it so.
+UNIT_FIRST = (
+    r"(?<![A-Za-z0-9])(?:"
+    rf"(?P<glued>[KkMm])\s?(?P<of>{_CODE}(?![A-Za-z])|€)"
+    r"|(?P<t>[Tt])\s?(?P<oft>(?:EUR|CHF|SEK|NOK|DKK|[Ee]uro)(?![A-Za-z])|€)"
+    r"|(?P<kr>(?:[MmTt]|Mn|mn|Md|md)kr)\b\.?"
+    rf"|(?P<short>(?i:mio|mrd|tsd|mln)\b\.?)\s?(?P<ofshort>{_CODE}(?![A-Za-z])|(?i:euro)\b|{MARKS})"
+    rf"|(?P<full>{_SHORT}|{_FULL})\s(?P<offull>{_CODE}(?![A-Za-z]))"
+    rf"|(?P<cur>{_CODE}|{MARKS}|(?i:rs)\b\.?|(?i:euro)\b)"
+    rf"(?:\s?(?P<scale>{_SHORT}|{_FULL})|(?P<letter>bn|[mkKM])(?![A-Za-z]))"
+    rf"|(?P<code>{_CODE})\s(?P<capital>[MK])(?![A-Za-z])"
+    r")"
+)
+_UNIT_FIRST = re.compile(
+    UNIT_FIRST + r"\s{0,3}(?P<number>[-+(~]?\s?\.?[0-9](?:[0-9.,']|\s(?=[0-9]{3}(?![0-9])))*)"
+)
+#: "5 MEUR" and "5 MSEK". "5 TEUR" is known to tidy and to the rules for other languages.
+_GLUED_AFTER = re.compile(rf"(?<=[0-9])\s?([KkMm])({_CODE})(?![A-Za-z])")
+_OTHER_END = re.compile(r"\s*(?:-|to|and)\s*[0-9][0-9.,']*(?=\)?$)")
+
+
+def unit_after(text: str) -> str:
+    """``TEUR 478`` as ``478 Tsd EUR``: a unit before its number goes behind it."""
+    if len(text) > 4:
+        text = _GLUED_AFTER.sub(
+            lambda m: f" {'Mio' if m[1] in 'Mm' else 'Tsd'} {m[2]}", text
+        )
+    if not re.match(r"[^0-9]*[A-Za-z][^0-9]*[0-9]", text):
+        return text
+    found = list(_UNIT_FIRST.finditer(text))
+    for match in reversed(found):
+        g = match.groupdict()
+        if g["kr"]:
+            unit = g["kr"]
+        elif g["glued"]:
+            unit = ("Mio " if g["glued"] in "Mm" else "Tsd ") + g["of"]
+        elif g["t"]:
+            unit = "Tsd " + g["oft"]
+        else:
+            scale = g["short"] or g["full"] or g["scale"] or g["letter"] or g["capital"]
+            unit = f"{scale} {g['ofshort'] or g['offull'] or g['cur'] or g['code']}"
+        number = g["number"].rstrip(".,")
+        end = match.start("number") + len(number)
+        other = _OTHER_END.match(text, end) if len(found) == 1 else None
+        if other:  # "TEUR 5-7"
+            number, end = number + other.group(), other.end()
+        text = f"{text[:match.start()]}{number} {unit}{text[end:]}"
+    return text
+
 
 #: One spelling for characters that differ only in how they were typed.
 _SAME = str.maketrans({
@@ -193,8 +248,11 @@ _SAME = str.maketrans({
 
 def tidy(text: str) -> str:
     """``text`` with dashes, quotes, invisible characters and currency names made uniform."""
-    text = re.sub(r"\bU\.\s?S\.(?:\s?A\.)?", "US", text.translate(_SAME))
-    text = re.sub(r"\b(US|HK|NZ|NT) \$", r"\1$", text)
+    text = text.translate(_SAME)
+    if "U." in text:
+        text = re.sub(r"\bU\.\s?S\.(?:\s?A\.)?", "US", text)
+    if " $" in text:
+        text = re.sub(r"\b(US|HK|NZ|NT) \$", r"\1$", text)
     if "T" in text:
         text = _TAUSEND.sub("Tsd ", text)
     if "R" in text:

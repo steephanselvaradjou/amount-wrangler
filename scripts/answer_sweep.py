@@ -2,7 +2,8 @@
 
 A release must not change an answer without saying so. This reads every text, header and row name
 in the benchmark, and every short string in the test files, under several settings and with two
-source trees, and prints each one whose value, currency, basis, confidence or refusal differs.
+source trees, and prints each one whose value, currency, basis, confidence or refusal differs. It
+also looks for amounts inside each text, and writes amounts of many sizes in many forms.
 
     # the source of the last release, beside the working tree
     git archive -o old.tar v0.1.0 src && mkdir old && tar -xf old.tar -C old
@@ -26,7 +27,9 @@ ROOT = Path(__file__).resolve().parent.parent
 _CHILD = r"""
 import json, sys
 sys.path.insert(0, sys.argv[1])
-from amount_wrangler import AmountError, detect_scale, parse_amount
+from decimal import Decimal
+import amount_wrangler
+from amount_wrangler import Amount, AmountError, detect_scale, format_amount, parse_amount
 SETTINGS = {
     "": {},
     "in millions": {"scale": "($ in millions, except per share data)"},
@@ -42,6 +45,8 @@ def amount(text, **settings):
         return "refused"
     except Exception as e:  # a crash is an answer too
         return "raised " + type(e).__name__
+    return show(a)
+def show(a):
     ends = f"{a.low:f}" + (f" to {a.high:f}" if a.is_range else "")
     marks = "% " * (a.kind.value == "percent") + "~ " * a.approximate
     return f"{ends} {marks}{a.currency or '/'.join(a.currency_options) or '-'} {a.basis.value}" \
@@ -54,8 +59,35 @@ def header(text):
     except Exception as e:
         return "raised " + type(e).__name__
     return s and f"{s.places} {s.currency or '/'.join(s.currency_options) or '-'} {s.exceptions}"
+def found(text, **settings):
+    try:
+        all_found = amount_wrangler.find_amounts(text, **settings)
+    except Exception as e:
+        return "raised " + type(e).__name__
+    return "; ".join(
+        f"{f.start}-{f.end} {f.limit} " + (show(f.amount) if f.amount else f.reading.status)
+        for f in all_found
+    )
+def written(value, currency, settings):
+    try:
+        return format_amount(Amount.of(Decimal(value), currency), **settings)
+    except Exception as e:
+        return "raised " + type(e).__name__
 cases, texts = json.load(sys.stdin)
 out = {}
+FORMS = [{}, {"digits": 0}, {"digits": 2}, {"style": "indian"}, {"style": "international"}]
+FORMS += [{"unit": u, "digits": 2, **more} for u in ("one", "K", "M", "bn", "L", "Cr")
+          for more in ({}, {"rounded_mark": False, "symbol": False}, {"step_down": True})]
+VALUES = ["0", "-4", "0.004", "0.5", "1.005", "999.995", "1234.5", "40000", "-99999", "250000",
+          "1234567.891", "99995000", "13430567890", "2500000000000"]
+for value in VALUES:
+    for currency in ("USD", "EUR", "INR", None):
+        for form in FORMS:
+            out[f"write {value} {currency} {form}"] = written(value, currency, form)
+if hasattr(amount_wrangler, "find_amounts"):  # since 0.3.0
+    for text in texts:
+        for name in ("", "USD", "comma"):
+            out[f"in the text {text!r} {name}".strip()] = found(text, **SETTINGS[name])
 for text in texts:
     for name, settings in SETTINGS.items():
         out[f"{text!r} {name}".strip()] = amount(text, **settings)
@@ -107,7 +139,7 @@ def main(argv: list[str]) -> int:
     cases, texts = inputs()
     given = json.dumps([cases, texts])
     old, new = (answers(str(Path(a).resolve()), given) for a in argv)
-    changed = [k for k in old if old[k] != new[k]]
+    changed = [k for k in old if k in new and old[k] != new[k]]
     for k in changed:
         print(f"{k}\n  was: {old[k]}\n  now: {new[k]}")
     print(f"{len(texts)} texts and {len(cases)} cases, {len(old)} answers: {len(changed)} differ")

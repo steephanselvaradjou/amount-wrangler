@@ -234,3 +234,29 @@ def test_long_text_is_refused_quickly():
             header.apply("5", label=word * 10_000)
         with pytest.raises(AmbiguousAmount, match="too long"):
             detect_scale(word * 10_000)
+
+
+@pytest.mark.parametrize(("text", "low", "currency"), [
+    ("TEUR 478", 478_000, "EUR"), ("T€ 450", 450_000, "EUR"), ("k€ 5", 5_000, "EUR"),
+    ("TCHF 5", 5_000, "CHF"), ("MEUR 5", 5_000_000, "EUR"), ("Mio. EUR 5,3", 5_300_000, "EUR"),
+    ("EUR Mrd. 5", 5 * 10**9, "EUR"), ("€m 5", 5_000_000, "EUR"), ("USDm 5.2", 5_200_000, "USD"),
+    ("US$ million 5", 5_000_000, "USD"), ("MSEK 5", 5_000_000, "SEK"), ("tkr 5", 5_000, None),
+    ("₹ Cr 5", 5 * 10**7, "INR"), ("TEUR (5)", -5_000, "EUR"), ("TEUR -5", -5_000, "EUR"),
+    ("about TEUR 5", 5_000, "EUR"), ("TEUR 5-7", 5_000, "EUR"), ("5 MEUR", 5_000_000, "EUR"),
+    ("5 MSEK", 5_000_000, "SEK"), ("5 KUSD", 5_000, "USD"),
+])
+def test_a_unit_may_stand_before_its_number(text, low, currency):
+    amount = parse_amount(text)
+    assert (amount.low, amount.currency) == (low, currency)
+
+
+@pytest.mark.parametrize("text", [
+    "TEUR 4.212", "MEUR 1.234", "TUSD 5", "TEUR 5 Mio", "EUR 153,2 MEUR", "million 5", "Cr 5",
+])
+def test_a_unit_before_its_number_that_is_unclear(text):
+    with pytest.raises(AmountError):
+        parse_amount(text)
+
+
+def test_a_german_unit_before_a_german_number():
+    assert parse_amount("TEUR 4.212", decimal_mark=",").value == 4_212_000

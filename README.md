@@ -63,6 +63,7 @@ pip install "amount-wrangler[pandas]"
 | `50-60k`, `$900k to $1.2 million` | a range: `.low` and `.high` |
 | `~$5M`, `approx 5 million` | `.approximate` is true |
 | `12.5%`, `25 bps` | a percentage, which never mixes with amounts |
+| `TEUR 478`, `Mio. EUR 5`, `5 MSEK` | a unit before the number, or joined to the currency |
 | `₹5.2 crore`, `80 lakh`, `1,00,000` | South Asian scales and grouping |
 
 Currencies are read from their symbols (`$`, `€`, `£`, `¥`, `₹`, `₩`, `₦`, `₱`, `₺` and others), marks such
@@ -98,8 +99,16 @@ For a column, choose one unit and use it in every cell:
 >>> unit = choose_unit(column)
 >>> [format_amount(a, unit=unit, digits=2, rounded_mark=False) for a in column]
 ['US$0.25 M', 'US$1.20 M', 'US$35.00 M']
+>>> from amount_wrangler import format_header
+>>> format_header(unit, "USD")
+'(US$ M)'
+>>> [format_amount(a, unit=unit, digits=2, symbol=False, unit_name=False) for a in column]
+['0.25', '1.20', '35.00']
 
 ```
+
+The second list is for a column under that header, which `detect_scale` reads back. An amount that would be
+cut to zero keeps two digits: 4,000 dollars is `US$0.004 M`, never `US$0.00 M`.
 
 `symbol="$"` changes the mark, `symbol=False` and `unit_name=False` leave a bare number for a column whose
 header says the rest, and `step_down=True` writes very small amounts in a smaller unit. The
@@ -122,10 +131,24 @@ same text.
 
 Each one has its place in the text and what `diagnose` says about it. Plain numbers, dates and codes are
 left out. What cannot be read, such as `$5 mil` or `five million`, is reported and not dropped, and so is a
-word that changes the meaning: `over`, `about`, `per share`.
+word that changes the meaning: `over`, `about`, `net`, `per share`.
 
-An amount is read as it stands in the sentence. If a report says elsewhere that its figures are in
-millions, `$510` is still 510 dollars.
+A report often states its unit once and then writes `$510` for 510 million. Pass that unit as `scale`:
+
+```python
+>>> text = "Cash was $510, up from $381 and $402 million. The dividend was $2.75 per share."
+>>> for found in find_amounts(text, scale="(US$ in millions)"):
+...     print(found.text, "=", found.amount.value)
+$510 = 510000000
+$381 = 381000000
+$402 million = 402000000
+$2.75 = 2.75
+
+```
+
+Each amount that takes the unit has a note, since `$25` in such a text can still be 25 dollars. What is
+about one share, has cents or is written out in full stays as it is, and what may be either is unclear.
+Without `scale`, `$510` is 510 dollars, with a note if the text itself says "in millions".
 
 ## Does a figure match its source?
 
@@ -142,6 +165,25 @@ millions, `$510` is still 510 dollars.
 
 The written figure may round its source, and not the other way round. `max_error="0.05"` refuses coarse
 rounding. `find_agreeing(figure, sources)` checks one figure against many.
+
+`check_text` does it for a whole text, such as a summary that a language model wrote from your data:
+
+```python
+>>> from amount_wrangler import check_text
+>>> data = ["US$1,343.1 million", "12.5%", "-US$20 million"]
+>>> summary = "Sales rose 12.5% to US$1.34 billion, and costs fell 8.1%. The loss was US$20 million."
+>>> for figure in check_text(summary, data):
+...     print(figure.found.text, figure.status, *figure.notes, sep=" | ")
+12.5% | ok
+US$1.34 billion | ok
+8.1% | missing | no source has this figure
+US$20 million | unclear | a source has this figure with the other sign
+
+```
+
+`missing` means that no source has the figure: it was made up, worked out or copied wrongly. It does not check that
+the words around a figure are true, or plain numbers such as `1,200 customers`. The sources can also be a
+text: `check_text(summary, find_amounts(report))`.
 
 ## Tables: the scale is in the header
 
@@ -346,11 +388,20 @@ money.
 
 **Reports from 39 European companies** were used the same way: 20 to write the rules for their languages, 19 to
 test them. Of 2,819 amounts of money under a header, 97.6% were right, 2.3% were refused and 1 was wrong.
-The release before refused half of them. There were no German reports among them.
+The release before refused half of them.
+
+**Reports in German** came later: 5 to write the rules, then 31 from Austria that the rules had not seen. Of
+the 7,725 amounts of money in the tables of 26 that have a text with a unit near them, 7,223 were right, 476 were
+refused and 26 were wrong. Most of the refused and wrong ones had a footnote taken for the header, or digits
+that the PDF had split. For sentences, such as `TEUR 9.088 (2024: TEUR 8.473)`, the last 7 of the 31 were
+kept back until the code was finished: of 2,769 amounts, 2,753 were right and 16 were refused. The release
+before did not find 886 of them.
 
 **The sentences of 40 of the US reports** tested `find_amounts` before its rules had seen them. Of 6,019 tagged
 amounts whose unit is in the sentence, 6,013 were right. One was misread, two were not found, and three
-had a tag that does not fit the text. Another 761 were like `$510` above, with the unit said elsewhere.
+had a tag that does not fit the text. Amounts like `$510`, whose unit is said elsewhere, were tested in the
+same way with `scale`: of 773, 763 were right, 5 were unclear and 5 were wrong with a note. Of 400 amounts
+in plain dollars in the same texts, 16 were taken to be in the unit, with a note.
 
 **A review of the code after that found more**, and most of them were wrong without saying so: a scale
 lost after "excluding tax", misspelt units taken as no scale, rows such as `Employees` scaled as

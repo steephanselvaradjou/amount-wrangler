@@ -5,6 +5,7 @@ from decimal import Decimal as D, localcontext
 import pytest
 
 from amount_wrangler import (
+    AmbiguousAmount,
     Amount,
     Basis,
     BasisMismatch,
@@ -165,6 +166,33 @@ def test_signs():
 
 def test_approximate_carries_over():
     assert (parse_amount("~₹5 Cr") + parse_amount("₹1 Cr")).approximate
+
+
+@pytest.mark.parametrize("text, low", [
+    ("₹5 to ₹10 K", 5_000), ("US$250 - US$500 million", 250_000_000), ("US$1 to US$10 bn", 10**9),
+    ("between €2.5 and €2.7 billion", 2_500_000_000),
+])
+def test_a_currency_on_both_sides_leaves_a_note(text, low):
+    r = parse_amount(text)
+    assert (r.low, r.confidence) == (low, 0.8)
+    assert "share the second's scale" in r.notes[0]
+
+
+@pytest.mark.parametrize("text", [
+    "₹5.25 to ₹185.10 K", "US$5.25 - US$185.10 million", "US$1 to US$10.1 bn",
+    "between €5 and €185 million",
+])
+def test_ends_far_apart_with_a_currency_each_are_unclear(text):
+    with pytest.raises(AmbiguousAmount, match="written out in full"):
+        parse_amount(text)
+
+
+@pytest.mark.parametrize("text, low", [
+    ("₹5.25 to 185.10 K", 5_250), ("US$0 to US$2,850 million", 0), ("US$5K to US$185K", 5_000),
+])
+def test_a_range_that_leaves_no_doubt_has_no_note(text, low):
+    r = parse_amount(text)
+    assert (r.low, r.confidence, r.notes) == (low, 1.0, ())
 
 
 def test_a_range_has_no_single_value():
