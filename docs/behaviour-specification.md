@@ -155,6 +155,7 @@ known, or is misspelt, is refused and never dropped.
 | `120` | header: (US$ in millions); row: Bluebirds | `120000000` USD `assumed_money` |
 | `120` | header: (US$ in millions); row: Total stores | `120000000` USD `assumed_money` |
 | `120` | header: (US$ in millions); row: Common stock outstanding | `120000000` USD `assumed_money` |
+| `120` | header: (US$ in millions); row: Sales reps | `120000000` USD `assumed_money` |
 | `120` | header: (US$ in millions); row: Sales (tonnes) | unclear |
 | `$5` | header: (CLP in millions) | `5000000` CLP |
 | `1,234` | header: (Mio. €) | unclear |
@@ -166,7 +167,7 @@ known, or is misspelt, is refused and never dropped.
 
 The header is part of the reading. The row's name says whether an exception applies to it, and whether it is
 money at all. One word that money shares with other things is not enough for that: `Total assets` is money, while
-`Total stores` gets the note. A unit in brackets, as in `Sales (tonnes)`, says that it is not. A cell with its own scale or a percent sign is clear without its header.
+`Total stores` gets the note. So does `Sales reps`: what counts is the noun that the row is named after. A unit in brackets, as in `Sales (tonnes)`, says that it is not. A cell with its own scale or a percent sign is clear without its header.
 
 ## Blank cells and whole columns
 
@@ -190,8 +191,10 @@ What changes the meaning is reported beside the amount: `over` as its `limit`, `
 `gross` as its basis, `per share` as a note. What looks like an amount and cannot be read is reported, not
 left out. "Negative" or "minus" beside an amount is its minus, with the note `minus_in_words`. The sign is unclear in
 `plus or minus 5%`, and in `€10 million minus €3 million`, where the word subtracts. "A negative impact of €5 million" and
-"a loss of €5 million" are 5 million with the note `loss_in_words`, since the source may have them below zero. A unit that
-the text states once is used only if you pass it as the header.
+"a loss of €5 million" are 5 million with the note `loss_in_words`, since the source may have them below zero. So is the
+figure that a loss came from or is compared with: both in "net loss narrowed from €9 million to €5 million" and in "a net
+loss of €5 million, compared with €9 million". The €4 million in "net loss narrowed by €4 million" is a change and no loss.
+A unit that the text states once is used only if you pass it as the header.
 
 Limits, "about" and losses are known in English, French, German, Spanish, Italian, Portuguese, Dutch, Swedish, Norwegian,
 Danish, Polish and Finnish. The end of a range written out in one of the others, such as `zwischen 3 und 5 Mio. €`, is a

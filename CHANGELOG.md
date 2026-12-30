@@ -13,7 +13,7 @@ first three:**
   `±5%` and `€10 million minus €3 million` is unclear.
 - A row is no longer taken for money because of one word that money shares with other things. `Common stock
   outstanding`, `Net leasable area` and `Total stores` are scaled with the note `assumed_money`, at 0.8. They had
-  none. `Sales (tonnes)` and `Exchange rates (USD/EUR)` raise. Of the 922 row names from reports in the benchmark, 49 get the
+  none, and neither had `Sales reps`, `Paid clicks` and others named after something that is no money. `Sales (tonnes)` and `Exchange rates (USD/EUR)` raise. Of the 922 row names from reports in the benchmark, 50 get the
   note that did not.
 - `read_column` with a header raises for a column named `Shares outstanding`, `FY24 %`, `Margin`, `Notes`, `Year` or `Rank`. It
   scaled them. A name that is not known, such as `Europe`, gets the note that rows get, unless the rows are known
@@ -21,7 +21,8 @@ first three:**
 - `find_amounts` reports the limit in `in excess of £5m`, `north of £5m`, `£5m at most` and `£5m maximum`, and marks `c. £5m`, `some £5m` and
   `£5m or so` as approximate. It read them as exact. It finds `c£5m`, and `parse_amount` reads `c. £5m`.
 - `find_amounts` and `check_text` give an amount beside a word such as "loss", as in `a net loss of €5 million`, the new note
-  `loss_in_words` and confidence 0.8. The value is as it was: 5 million, though the source may have it below zero.
+  `loss_in_words` and confidence 0.8. The value is as it was: 5 million, though the source may have it below zero. So do both
+  figures of `net loss narrowed from €9 million to €5 million` and `a net loss of €5 million, compared with €9 million`.
 - `find_amounts` knows limits, "about" and losses in French, German, Spanish, Italian, Portuguese, Dutch, Swedish,
   Norwegian, Danish, Polish and Finnish: `mindestens 5 Mio. €`, `environ 5 M€`. It read most of them as exact, and
   `ao menos €5 milhões` ("at least") as below zero. The 5 in `zwischen 3 und 5 Mio. €` is a limit too.
@@ -46,7 +47,7 @@ Refused or left open before:
 ### The rules are in Rust now, for Python and JavaScript
 
 - The Python package calls a core written in Rust. Of 171,737 answers, to real reports, the tests and made-up
-  texts, all but the 832 changed above are the same as those of 0.4.0. A finished package comes for Windows, macOS
+  texts, all but the 858 changed above are the same as those of 0.4.0. A finished package comes for Windows, macOS
   and Linux; elsewhere, `pip` needs a Rust compiler.
 - Python is 2 to 35 times faster than 0.4.0. The amounts in 3,000 sentences take 0.12 seconds and not 0.8.
 - Python 3.11 is the oldest supported.

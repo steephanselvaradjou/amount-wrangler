@@ -259,6 +259,132 @@ fn a_loss_in_words_gets_a_note() {
     assert_eq!(one("a loss of -€5 million"), ("-5000000".into(), vec![]));
 }
 
+/// Which of the amounts in a sentence are said to be losses, as "1" and "0".
+#[test]
+fn a_loss_that_moves_gets_its_note_too() {
+    for (text, losses) in [
+        ("Our net loss has since risen to $5 million", "1"),
+        ("The group posted a pre-tax loss of £5m, wider than the £4m a year earlier", "11"),
+        ("Net loss (in 2024) was €5 million", "1"),
+        ("The deficit is expected to reach €5 million", "1"),
+        ("Net loss decreased $4 million, or 44%, to $5 million", "001"),
+        ("The company lost a €5 million contract", "0"),
+        ("Consolidated net loss came to $5 million, versus a loss of $9 million", "11"),
+        ("Net loss increased by $4 million, or 80%, to $9 million from $5 million", "0011"),
+        ("Net loss widened 80% year over year to $9 million", "01"),
+        ("GAAP net loss was $5 million, compared to GAAP net loss of $9 million", "11"),
+        ("The quarterly loss shrank to £5m from £9m", "11"),
+        ("Losses are forecast to fall to £5m next year", "1"),
+        ("Segment loss was $5 million for the third quarter, a decrease of $4 million from the prior year", "10"),
+        ("Net loss per share was $0.12, compared with $0.20", "11"),
+        ("The fund lost 5% in March, after losing 3% in February", "11"),
+        ("Loss from operations increased from $5 million for fiscal 2023 to $9 million for fiscal 2024", "11"),
+        ("We expect a net loss of between $5 million and $9 million", "1"),
+        ("Net loss in the first half amounted to €5 million (H1 2023: €9 million)", "11"),
+        ("It booked a €5 million loss on the sale, against a €9 million gain a year ago", "10"),
+        ("Sales grew 5% to €9 million, and the net loss was cut to €5 million", "001"),
+        ("Net loss improved, and gross margin rose to 5%", "0"),
+        ("The loss-making unit was sold for €5 million", "0"),
+        ("Impairment losses were nil and revenue reached €5 million", "0"),
+        ("Bad debts fell to €5 million", "0"),
+        ("Insurance paid €5 million after the loss of a ship", "0"),
+        ("Net loss was flat at €5 million", "1"),
+        ("Net loss stood at €5 million, broadly unchanged from €5.1 million", "11"),
+        ("There was no loss. Cash totalled €5 million", "0"),
+        ("Net loss widened to €5 million", "1"),
+        ("Net loss rose to €5 million", "1"),
+        ("Net loss fell to €5 million", "1"),
+        ("Net loss increased to €5 million", "1"),
+        ("Net loss improved to €5 million", "1"),
+        ("Net loss for the year declined sharply to €5 million", "1"),
+        ("Net loss was reduced to €5 million", "1"),
+        ("Net loss has nearly doubled to €5 million", "1"),
+        ("Net loss more than doubled to €5 million", "1"),
+        ("Net loss increased year-on-year to €5 million", "1"),
+        ("Net loss attributable to ordinary shareholders of the parent increased significantly to €5 million", "1"),
+        ("The company narrowed its net loss to €5 million", "1"),
+        ("It cut losses to about €5 million", "1"),
+        ("A loss of around €5 million", "1"),
+        ("a loss of more than €5 million", "1"),
+        ("Net loss narrowed from €9 million to €5 million", "11"),
+        ("Net loss widened from €5 million in 2023 to €9 million in 2024", "11"),
+        ("Net loss widened to €9 million from €5 million", "11"),
+        ("Net loss of €5 million, compared with €9 million", "11"),
+        ("Net loss of €5 million, compared with a loss of €9 million", "11"),
+        ("Net loss of €5 million for the year ended 31 December 2024, compared with €9 million in 2023", "11"),
+        ("Net loss was €5 million versus €9 million a year earlier", "11"),
+        ("Net loss was €5 million (2023: €9 million)", "11"),
+        ("Net loss was €5 million (prior year: €9 million)", "11"),
+        ("Net loss of €5 million, down from €9 million", "11"),
+        ("Net loss of €5 million against €9 million last year", "11"),
+        ("Net loss narrowed by €4 million to €5 million", "01"),
+        ("Net loss narrowed by 20% to €5 million", "01"),
+        ("Net loss narrowed 20% to €5 million", "01"),
+        ("Net loss widened by 20% from €5 million to €6 million", "011"),
+        ("Net loss of €5 million, up 20% from €4 million", "101"),
+        ("Net loss was up 5% to €5 million", "01"),
+        ("Net losses of €5 million and €9 million in 2024 and 2023, respectively", "11"),
+        ("We incurred net losses of $5 million and $9 million for the years ended 2024 and 2023", "11"),
+        ("Loss of $6 million (€5 million)", "11"),
+        ("Negative EBITDA rose to €5 million", "1"),
+        ("Negative free cash flow of €5 million, compared with €9 million", "11"),
+        ("The deficit shrank to €5 million from €9 million", "11"),
+        ("Operating loss grew to €5 million", "1"),
+        ("EBITDA loss fell to €5 million", "1"),
+        ("Verlust stieg auf 5 Mio. €", "1"),
+        ("Der Verlust sank von 9 Mio. € auf 5 Mio. €", "11"),
+        ("La perte s'est creusée à 5 millions d'euros", "1"),
+        ("Una pérdida de 5 millones de euros, frente a 9 millones de euros", "11"),
+        ("Profit of €5 million, compared with a loss of €9 million", "01"),
+        ("Swung to a profit of €5 million from a loss of €9 million", "01"),
+        ("Losses at the unit reached €5 million", "1"),
+        ("Net loss totalled €5 million", "1"),
+        ("Net loss of €5 million, compared with a profit of €9 million", "10"),
+        ("Net loss of €5 million, compared with €9 million profit", "10"),
+        ("Net loss of €5 million and €9 million in cash", "10"),
+        ("Net loss of €5 million on revenue of €9 million", "10"),
+        ("Net loss of €5 million. Revenue rose from €7 million to €9 million", "100"),
+        ("Net loss of €5 million, or 5% of sales", "10"),
+        ("Net loss of €5 million, while revenue rose to €9 million", "10"),
+        ("Net loss of €5 million due to €9 million in charges", "10"),
+        ("Net loss of €5 million, up 20%", "10"),
+        ("Net loss of €5 million including €9 million of write-downs", "10"),
+        ("Net loss of €5 million after €9 million in charges", "10"),
+        ("After last year's loss, revenue was €5 million", "0"),
+        ("The loss for the year as revenue fell to €5 million", "0"),
+        ("Net loss widened by €5 million", "0"),
+        ("Net loss narrowed €5 million", "0"),
+        ("a profit that rose to €5 million", "0"),
+        ("Loss turned into a profit of €5 million", "0"),
+        ("Net loss of customers. Revenue rose to €5 million", "0"),
+        ("The loss was covered. Revenue increased to €5 million", "0"),
+        ("Revenue fell to €5 million", "0"),
+        ("Despite the loss, cash grew to €5 million", "0"),
+        ("stop-loss orders rose to €5 million", "0"),
+        ("Strata fees of €5 million", "0"),
+        ("The lost contract. Sales fell to €5 million", "0"),
+        ("Loss absorbing capacity rose to €5 million", "0"),
+        ("loss allowance increased to €5 million", "0"),
+        ("Losses narrowed while sales rose to €5 million", "0"),
+        ("Losses fell and revenue rose to €5 million", "0"),
+        ("A negative outlook as sales fell to €5 million", "0"),
+        ("The weight loss drug market grew to €5 million", "0"),
+        ("Loss of market share. Revenue fell from €9 million to €5 million", "00"),
+        ("job losses rose to 5%", "0"),
+    ] {
+        let said: String = find_amounts(text)
+            .iter()
+            .map(|f| f.reading.notes.iter().any(|n| n.code == NoteCode::LossInWords))
+            .map(|loss| if loss { '1' } else { '0' })
+            .collect();
+        assert_eq!(said, losses, "{text}");
+    }
+    let sources = ["€9 million", "€5 million"].map(|s| parse_amount(s).unwrap());
+    for checked in check_text("Net loss narrowed from €9 million to €5 million.", &sources) {
+        assert_eq!(checked.status, Support::Assumed);
+    }
+}
+
 #[test]
 fn limits_are_named_wherever_they_stand() {
     for (text, limit) in [
@@ -274,6 +400,10 @@ fn limits_are_named_wherever_they_stand() {
         ("£5m (minimum)", "minimum"),
         ("£5m and up", "and up"),
         ("£5m-plus", "plus"),
+        ("just shy of £5m", "shy of"),
+        ("fell short of £5m", "short of"),
+        ("a cap of £5m", "a cap of"),
+        ("the annual ceiling of £5m", "the annual ceiling of"),
         ("mindestens £5m", "mindestens"),
         ("höchstens £5m", "höchstens"),
         ("plus de £5m", "plus de"),
@@ -328,7 +458,17 @@ fn approximations_are_marked() {
     for text in ["c5", "C £5m", "c 5"] {
         assert!(parse_amount(text).is_err(), "{text}");
     }
-    assert!(!find_amounts("vitamin c 5%")[0].amount().unwrap().approximate);
+    // "Fast" is "almost" in German, and "ok." is "about" in Polish.
+    for (text, about) in [
+        ("vitamin c 5%", false),
+        ("a fast 5% rise", false),
+        ("fast 5 Mio. €", true),
+        ("It is ok. 5% of sales is enough", false),
+        ("ok. 5 mln zł", true),
+    ] {
+        assert_eq!(find_amounts(text)[0].amount().unwrap().approximate, about, "{text}");
+    }
+    assert_eq!(find_amounts("a market cap of £5m")[0].limit, "");
 }
 
 /// How sure `12.5` in such a row is, under a header in millions of dollars. 0 if it is refused.
@@ -350,11 +490,16 @@ fn a_row_needs_more_than_one_word_of_money() {
         "Lease term",
         "Plant capacity",
         "Bluebirds",
+        "Sales reps",
+        "Paid clicks",
+        "Tax inspectors",
+        "Clicks from paid search",
     ] {
         assert_eq!(row(name), 0.8, "{name}");
     }
     for name in [
         "Sales (tonnes)",
+        "Employee turnover",
         "Opening stock (MT)",
         "Exchange rates (USD/EUR)",
         "Power purchased (MWh)",
@@ -379,6 +524,12 @@ fn a_row_needs_more_than_one_word_of_money() {
         "Purchase of treasury shares",
         "Effect of exchange rate changes on cash",
         "Income taxes (USD)",
+        "Cash dividends declared",
+        "Tax credit carryforwards",
+        "Certificates of deposit",
+        "Available-for-sale securities",
+        "Selling, general and administrative expenses",
+        "Turnover",
     ] {
         assert_eq!(row(name), 1.0, "{name}");
     }

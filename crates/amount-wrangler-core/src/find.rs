@@ -132,7 +132,11 @@ impl Reader {
         let said = if unit.is_none() { everywhere(&FIND_STATED, text).next() } else { None };
         let stated = said.map_or(String::new(), |(start, end)| one_spaced(&text[start..end]));
         let search = Search { text, reader, unit, stated };
-        let mut found: Vec<Found> = pieces.iter().map(|(p, lead)| search.read(p, lead)).collect();
+        let losses = losses(text, &pieces);
+        let mut found: Vec<Found> = Vec::with_capacity(pieces.len());
+        for ((piece, lead), loss) in pieces.iter().zip(&losses) {
+            found.push(search.read(piece, lead, loss));
+        }
         let amounts = found.len();
         let mut next = 0;
         for (start, end) in everywhere(&FIND_IN_WORDS, text) {
@@ -846,7 +850,7 @@ struct Search<'t> {
 }
 
 impl Search<'_> {
-    fn read(&self, piece: &Piece, lead: &str) -> Found {
+    fn read(&self, piece: &Piece, lead: &str, loss: &str) -> Found {
         let text = self.text;
         let written = &text[piece.start..piece.end];
         let mut near = text.part(back(&text, piece.start, 40, 0), piece.start);
@@ -855,7 +859,8 @@ impl Search<'_> {
         let mut minus = String::new();
         // "About minus 5%" and "minus about 5%"
         for _ in 0..2 {
-            if let Some((start, _)) = FIND_APPROXIMATE.find(near, 0) {
+            let said = FIND_APPROXIMATE.find(near, 0);
+            if let Some((start, _)) = said.filter(|_| !FIND_ENGLISH_FAST.is_match(near)) {
                 near = near.part(0, start);
                 about = true;
             }
@@ -958,17 +963,12 @@ impl Search<'_> {
             reading = either_sign(reading, written, "it may be above or below zero");
         } else if !minus.is_empty() {
             reading = in_minus(reading, written, &minus, subtracted, &mut notes);
-        } else if piece.counts() && reading.amount.as_ref().is_some_and(|a| a.high > zero) {
-            let before = text.part(back(&text, piece.start, 80, 0), piece.start);
-            let said = FIND_LOSS.groups(before, 0);
-            let said = said.or_else(|| FIND_LOSS_AFTER.groups(text, piece.end));
-            if let Some(word) = said.as_ref().and_then(|s| s.get(1)) {
-                let word = quoted(&one_spaced(word));
-                notes.push(Note::new(
-                    NoteCode::LossInWords,
-                    format!("{word} may put it below zero: it was read as it is written"),
-                ));
-            }
+        } else if !loss.is_empty() && reading.amount.as_ref().is_some_and(|a| a.high > zero) {
+            let loss = quoted(loss);
+            notes.push(Note::new(
+                NoteCode::LossInWords,
+                format!("{loss} may put it below zero: it was read as it is written"),
+            ));
         }
         Found {
             text: written.into(),
@@ -1120,6 +1120,55 @@ impl Search<'_> {
         let approximate = amount.approximate;
         approximately(scaled, approximate)
     }
+}
+
+/// For each piece the words that make it a loss, or "".
+fn losses(text: Hay, pieces: &[(Piece, &'static str)]) -> Vec<String> {
+    if !FIND_LOSS_WORD.is_match(text) {
+        return vec![String::new(); pieces.len()];
+    }
+    // The amount before, if the sentence spoke of a loss there: where it ends, the words, and
+    // whether it was how much the loss changed.
+    let mut last: Option<(usize, String, bool)> = None;
+    let one = |(piece, _): &(Piece, &'static str)| {
+        if !piece.counts() {
+            return String::new();
+        }
+        let before = text.part(back(&text, piece.start, 120, 0), piece.start);
+        let (mut words, mut is_change) = (String::new(), false);
+        let said = FIND_LOSS_WORD.is_match(before).then(|| FIND_LOSS.groups(before, 0));
+        if let Some(said) = said.flatten() {
+            words = one_spaced(said.get(1).unwrap_or(""));
+            is_change = FIND_LOSS_MOVED_BY.is_match(&words);
+        } else if let Some(said) = FIND_LOSS_AFTER.groups(text, piece.end) {
+            words = one_spaced(said.get(1).unwrap_or(""));
+        } else if let Some((end, loss, changed)) = &last {
+            if *end <= piece.start && text[*end..piece.start].len() <= 240 {
+                let between = text.part(*end, piece.start);
+                let years = || FIND_LOSS_YEARS.find(text, piece.end).is_some();
+                // "Decreased $4 million, or 44%"
+                let again = FIND_LOSS_AGAIN.is_match(between);
+                is_change =
+                    FIND_LOSS_CHANGE.is_match(between) && piece.percent || *changed && again;
+                if is_change
+                    || FIND_LOSS_GOES_ON.is_match(between)
+                    || (!piece.percent && again)
+                    || (FIND_LOSS_AND.is_match(between) && years())
+                {
+                    words.clone_from(loss);
+                }
+            }
+        }
+        if !words.is_empty() && FIND_PROFIT_AFTER.find(text, piece.end).is_some() {
+            words.clear();
+        }
+        last = (!words.is_empty()).then(|| (piece.end, words.clone(), is_change));
+        if is_change {
+            words.clear();
+        }
+        words
+    };
+    pieces.iter().map(one).collect()
 }
 
 /// Whether an amount or a number stands at the end of `text`, but for a year.

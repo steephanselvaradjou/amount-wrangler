@@ -122,8 +122,28 @@ macro_rules! losses_elsewhere {
         concat!(
             r"(?:netto|jahres)?(?:verlust(?:e|en|es|s)?|fehlbeträge?|fehlbetrag(?:s|es)?)|pertes?|déficits?",
             r"|pérdidas?|perdit[ae]|disavanz[oi]|prejuízos?|perdas?|(?:netto)?(?:verlies|verliezen|tekort)",
-            r"|förlust(?:er|en)?|(?:netto)?underskudd?(?:et)?|nettotap|tapet|nettotab|tabet|strat[aęy]|tappio\w*",
+            r"|förlust(?:er|en)?|(?:netto)?underskudd?(?:et)?|nettotap|tapet|nettotab|tabet|strat[aęy](?!\s(?:of|fees?|titles?|lev|manage|corp|plan))|tappio\w*",
         )
+    };
+}
+
+/// Words after "loss for" and the like, up to those that begin to speak of something else.
+macro_rules! still_the_loss {
+    () => {
+        r"\s(?!(?:as|while|when|whereas|but|which|that|revenues?|sales(?!\sof)|turnover|profits?|cash(?!\sflow)|costs?)\b)[\w.'’-]+"
+    };
+}
+
+macro_rules! moved {
+    () => {
+        r"(?:(?:widen|narrow|deepen|increas|decreas|improv|declin|doubl|tripl|quadrupl|halv|reduc|expand|jump|climb|surg|soar|balloon|contract|mount|dropp|slipp|spik|plung|tumbl|swell)\w*|r[io]sen?|rising|f[ae]ll(?:en|ing)?|gr[eo]w(?:n|ing)?|drop|shr[aiu]nk|cut|eas(?:ed|ing)|sank|swung|moved|went|up|down|stood|stayed|remain(?:s|ed)|held|flat|steady|stable|unchanged)(?:\s(?:slightly|further|again|back|\w+ly|year[\s-]o(?:n|ver)[\s-]year|yoy|y-o-y)){0,2}"
+    };
+}
+
+/// "About", "more than" and the like, right before an amount.
+macro_rules! about_so_much {
+    () => {
+        r"(?:\s(?:about|approximately|approx\.?|around|roughly|nearly|almost|over|under|just|only|some|as\smuch\sas|more\sthan|less\sthan|at\sleast|up\sto|between|an?|the|circa|ca\.?|c\.|rund|etwa|environ|mindestens|unos|quasi)){0,3}"
     };
 }
 
@@ -268,7 +288,7 @@ pub static ROWS_SHARE_MONEY: Pattern =
     Pattern::search(r"(?i)\b(?:capital|premium|proceeds|purchases?|repurchases?|buy-?\s?backs?|payments?|value|application|cost|price|equity|based|compensation|expenses?|reserves?|issue of|(?:profits?|loss(?:es)?|income))\b");
 
 pub static ROWS_NOT_MONEY: Pattern =
-    Pattern::search(r"(?i)\bratios?\b|\bpercentages?\b|(?<![0-9])(?<![0-9]\s)%|^\W*[0-9.,\s-]+%\W*$|\b(?:number|no\.|nos\.)\s+of\b|(?<!at )\b(?:face|par|nominal)\s+value\b|\bgrowth\W*$|\bgrowth\s+(?:rate|yoy|y-o-y|\()|\b(?:operating|profit|ebitda?|ebit|net|interest|pat|pbt)\s+margins?\b|\bpay-?\s?out\W*$|(?<!insurance )\bcover\W*$|\bgearing\b|\badequacy\b|\bturns\W*$|\b(?:interest|credit)\s+spreads?\b|\bcost\s+of\s+(?:capital|equity|debt)\W*$|\b(?:share|strike|exercise)\s+price\W*$|\bas\s+a\s+(?:share|proportion|multiple)\s+of\b|\b(?:efficiency|productivity|density|payback)\W*$|\bdays\s+on\s+hand\b|(?:\bx|×|\btimes)\s+ebitda\b|\baverage\b.*\b(?:life|maturity|tenor|tenure|age|duration)\b|\((?:years|months)\)|\((?:in\s+)?(?:(?:thousands?|millions?|mn|k|'?000s?)\s+(?:of\s+)?)?(?:metric\s+)?(?:tonnes?|tons?|mt|kt|mtpa|kgs?|lbs?|ounces|oz|[kmgt]wh?|lit(?:re|er)s|kl|barrels|bbls?|m*boe|mmbtu|[bm]cf|kms?|miles|met(?:re|er)s|sq\.?\s?(?:ft|feet|m|km|miles?)\.?|square\s+\w+|sq(?:m|ft)|m2|acres|hectares|units?|nos?\.?|numbers?|hours|hrs|persons|people|employees|headcount|shares|pieces|pcs|mbps|gb|tb|teus?)\)|\((?-i:[A-Z]{3})\s?/\s?(?-i:[A-Z]{3})\)|\byields?\W*$|\b(?:roe|roce|roi|roa|roic|ronw|irr|cagr|crar|nim)\b|(?<!expected )\breturn\s+on\s+(?!(?:the\s+)?(?:plans?\b|schemes?\b))|\brates?\s+of\s+(?:return|interest|inflation|(?:\w+\s+)?increases?)\b|^\W*prices?\W*$|\b(?:inventory|stock|debtors?|receivables?|creditors?|payables?|assets?|capital)\s+turnover\b|(?<!as )\bper\s+(?:user|customer|subscriber|member|employee|fte|head|capita|store|room|day|month|sq|square|tonne|ton|kg|mt|barrel)\b|\bscore\W*$|^(?!.*\b(?:at|effects?|impact|subject|different)\b).*\brate\W*$|\b(?:rating|leverage|coverage|multiple|multiplier|(?:capacity|asset)\s+utili[sz]ation|attrition|churn)\W*$|\bmarket\s+share\b|\bp/e\b|\bev\s?/|\bin\s+times\b|\((?:x|times|bps|days)\)|\bbps\W*$|^\W*days\b|(?<![0-9])(?<![0-9]\s)\bdays\W*$|\bconversion\s+cycle\b");
+    Pattern::search(r"(?i)\bratios?\b|\bpercentages?\b|(?<![0-9])(?<![0-9]\s)%|^\W*[0-9.,\s-]+%\W*$|\b(?:number|no\.|nos\.)\s+of\b|(?<!at )\b(?:face|par|nominal)\s+value\b|\bgrowth\W*$|\bgrowth\s+(?:rate|yoy|y-o-y|\()|\b(?:operating|profit|ebitda?|ebit|net|interest|pat|pbt)\s+margins?\b|\bpay-?\s?out\W*$|(?<!insurance )\bcover\W*$|\bgearing\b|\badequacy\b|\bturns\W*$|\b(?:interest|credit)\s+spreads?\b|\bcost\s+of\s+(?:capital|equity|debt)\W*$|\b(?:share|strike|exercise)\s+price\W*$|\bas\s+a\s+(?:share|proportion|multiple)\s+of\b|\b(?:efficiency|productivity|density|payback)\W*$|\bdays\s+on\s+hand\b|(?:\bx|×|\btimes)\s+ebitda\b|\baverage\b.*\b(?:life|maturity|tenor|tenure|age|duration)\b|\((?:years|months)\)|\((?:in\s+)?(?:(?:thousands?|millions?|mn|k|'?000s?)\s+(?:of\s+)?)?(?:metric\s+)?(?:tonnes?|tons?|mt|kt|mtpa|kgs?|lbs?|ounces|oz|[kmgt]wh?|lit(?:re|er)s|kl|barrels|bbls?|m*boe|mmbtu|[bm]cf|kms?|miles|met(?:re|er)s|sq\.?\s?(?:ft|feet|m|km|miles?)\.?|square\s+\w+|sq(?:m|ft)|m2|acres|hectares|units?|nos?\.?|numbers?|hours|hrs|persons|people|employees|headcount|shares|pieces|pcs|mbps|gb|tb|teus?)\)|\((?-i:[A-Z]{3})\s?/\s?(?-i:[A-Z]{3})\)|\byields?\W*$|\b(?:roe|roce|roi|roa|roic|ronw|irr|cagr|crar|nim)\b|(?<!expected )\breturn\s+on\s+(?!(?:the\s+)?(?:plans?\b|schemes?\b))|\brates?\s+of\s+(?:return|interest|inflation|(?:\w+\s+)?increases?)\b|^\W*prices?\W*$|\b(?:inventory|stock|debtors?|receivables?|creditors?|payables?|assets?|capital)\s+turnover\b|(?<!as )\bper\s+(?:user|customer|subscriber|member|employee|fte|head|capita|store|room|day|month|sq|square|tonne|ton|kg|mt|barrel)\b|\bscore\W*$|^(?!.*\b(?:at|effects?|impact|subject|different)\b).*\brate\W*$|\b(?:rating|leverage|coverage|multiple|multiplier|(?:capacity|asset)\s+utili[sz]ation|attrition|churn)\W*$|\b(?:employee|staff|personnel|labou?r|workforce|talent)\s+turnover\b|\bmarket\s+share\b|\bp/e\b|\bev\s?/|\bin\s+times\b|\((?:x|times|bps|days)\)|\bbps\W*$|^\W*days\b|(?<![0-9])(?<![0-9]\s)\bdays\W*$|\bconversion\s+cycle\b");
 
 pub static ROWS_RATIO: Pattern =
     Pattern::whole(concat!(r"(?i)\W*(?:", kinds_of_figure!(), r"\s+)*(?P<above>", figures!(), r")\s*(?:/|:|÷|\bover\b|\bto\b|\bvs\.?|\bversus\b|\bdivided\s+by\b)\s*(?:", kinds_of_figure!(), r"\s+)*(?P<below>", figures!(), r")(?:\s+before\s+(?:interest|tax)\b.*)?\W*(?:\([^)]*\)\W*)?"));
@@ -286,7 +306,7 @@ pub static ROWS_PAIR: Pattern =
     Pattern::whole(r"(?i)\W*(?:debt[\s-]+equity|loan[\s-]+deposit|credit[\s-]+deposit|cost-income|price-earnings|price-(?:to-)?book)\W*");
 
 pub static ROWS_DOUBTFUL: Pattern =
-    Pattern::search(r"(?i)\b(?:stocks?|shares?|warrants?|options?|units?|awards?|rsus?|ads|adss|adrs?)\b.*\b(?:outstanding|authori[sz]ed)\b|\b(?:stock|shares?)\b.*\bissued\W*$|^\W*(?:\w+\s+)?shares\b(?!\s+(?:capital|premium))|^\W*(?:(?:total|net|gross|new|active|average|other)\s+)+(?:accounts|transactions|additions)\W*$|(?<!\bpurchase )(?<!\btransaction )\b(?:prices?|terms?)\W*$|^(?!.*\b(?:from|to|of|for|by|with|due|on)\b).*\b(?:areas?|counts?|headcounts?|capacity|tonnage|weights?|hours?|holders?|stores|sites|locations|branches|outlets|index|indices|rank(?:ing)?s?|earners|employees|customers|subscribers|members|units|volumes?|quantity|quantities|points|years?|dates?|codes?)\W*(?:\([^)]*\)\W*)?$|\bmargins?\b(?!\s+(?:money|deposits?|with|accounts?|calls?|loans?))|\bspreads?\W*$|\bcost\s+of\s+(?:funds|borrowings?|deposits)\W*$|\bcover\W*$|\bnp[al]s?\b|\b(?:change|increase|decrease|variance|conversion|yoy|y-o-y|qoq)\W*$|\b(?:yoy|qoq|vs|versus|average|profitability)\b|\beffective\s+interest\W*$|\breturn\s+on\b|\brates?\W*$|\b(?:occupancy|utili[sz]ation)\W*$|\bper\s?cent\b|^\W*(?:balance\s+)?(?:outstanding(?=\W*$|\W+(?:at|as|on|beginning|end)\b)|granted|vested|(?:un|non-?)vested|exercis|forfeited|cancel)|\b(?:mix|burden|incidence|intensity|penetration)\W*$|\b(?:revenue|sales|segment|profit)\s+share\W*$|\b(?:unit|market|selling|issue|share|strike|exercise)\b.*\bprices?\b|(?<!as )\bper\s+(?!the\b|last\b|our\b|books?\b|notes?\b|schedule|annexure|audited|accounts?\b|statement|balance|financial|ind\b|ifrs|gaap|law\b|annum\b)[a-z]");
+    Pattern::search(r"(?i)\b(?:stocks?|shares?|warrants?|options?|units?|awards?|rsus?|ads|adss|adrs?)\b.*\b(?:outstanding|authori[sz]ed)\b|\b(?:stock|shares?)\b.*\bissued\W*$|^\W*(?:\w+\s+)?shares\b(?!\s+(?:capital|premium))|^\W*(?:(?:total|net|gross|new|active|average|other)\s+)+(?:accounts|transactions|additions)\W*$|(?<!\bpurchase )(?<!\btransaction )\b(?:prices?|terms?)\W*$|^(?!.*\b(?:from|to|of|for|by|with|due|on)\b).*\b(?:areas?|counts?|headcounts?|capacity|tonnage|weights?|hours?|holders?|payers|collectors|stores|sites|locations|branches|outlets|index|indices|rank(?:ing)?s?|earners|employees|customers|subscribers|members|units|volumes?|quantity|quantities|points|years?|dates?|codes?)\W*(?:\([^)]*\)\W*)?$|\bmargins?\b(?!\s+(?:money|deposits?|with|accounts?|calls?|loans?))|\bspreads?\W*$|\bcost\s+of\s+(?:funds|borrowings?|deposits)\W*$|\bcover\W*$|\bnp[al]s?\b|\b(?:change|increase|decrease|variance|conversion|yoy|y-o-y|qoq)\W*$|\b(?:yoy|qoq|vs|versus|average|profitability)\b|\beffective\s+interest\W*$|\breturn\s+on\b|\brates?\W*$|\b(?:occupancy|utili[sz]ation)\W*$|\bper\s?cent\b|^\W*(?:balance\s+)?(?:outstanding(?=\W*$|\W+(?:at|as|on|beginning|end)\b)|granted|vested|(?:un|non-?)vested|exercis|forfeited|cancel)|\b(?:mix|burden|incidence|intensity|penetration)\W*$|\b(?:revenue|sales|segment|profit)\s+share\W*$|\b(?:unit|market|selling|issue|share|strike|exercise)\b.*\bprices?\b|(?<!as )\bper\s+(?!the\b|last\b|our\b|books?\b|notes?\b|schedule|annexure|audited|accounts?\b|statement|balance|financial|ind\b|ifrs|gaap|law\b|annum\b)[a-z]");
 
 pub static ROWS_COUNTED: Pattern =
     Pattern::whole(r"(?i)\W*(?:(?:total|average|active|new|permanent|contract|temporary|registered|paying|unique|full|part|time|our|sales|production)[\s-]+)*(?:head\s?counts?|employees|staff|workforce|workers|ftes?|people|customers|clients|users|subscribers|members|patients|students|visitors|passengers|shops|branches|outlets|countries|rooms|beds|orders|shipments|visits|downloads|volumes?|quantity|quantities|units|tonnes|tons|tonnage|barrels|litres|liters|kg|mw|mwh|gwh|kwh|acres|hectares)(?:\s+(?:sold|served|added|produced|shipped|(?:as\s+)?at\b.*|\(.*))?\W*");
@@ -304,6 +324,18 @@ pub static ROWS_LEFT_OUT: Pattern =
 /// only if every word is one of these, as in "Other current" or "Land and buildings".
 pub static ROWS_WEAK: Pattern =
     Pattern::whole(r"(?i)accounts?|acqui\w*|additions?|adjust\w*|associates?|balances?|banks?|block|building\w*|businesse?s?|capital\w*|closing|collect\w*|commitments?|consum\w*|conting\w*|contributions?|conversion|credit\w*|currency|current|delet\w*|derivatives?|discount\w*|disposals?|dispose\w*|disputed|due|dues|elimination\w*|equipment|exceptional|exchange|fixtures|funds?|furniture|goods|gross|hedg\w*|instruments?|insurance|interests?|lease\w*|liquid\w*|machinery|materials?|net|non.current|opening|other|others|outstanding|owners|plant|prices?|products?|property|purchas\w*|real estate|reclass\w*|recogni[sz]\w*|rent\w*|secured|security|segments?|services|spares|stocks?|subsid\w*|total|trade|transactions?|transfer\w*|translation|unallocated|unsecured|value|vehicles|warrants?|write|written");
+
+/// What a row of money can be named after, beside the words above: "Cash dividends declared", "Tax credit
+/// carryforwards". A row named after anything else is not sure to be money: "Sales reps", "Paid clicks".
+pub static ROWS_HEADS: Pattern =
+    Pattern::whole(r"(?i)administrati\w+|advertising|allocat\w+|arrears|bookings|carry-?(?:backs?|forwards?)|certificates?|contingenc\w+|declared|decreases?|development|distribut\w+|earned|engineering|facilit(?:y|ies)|flows?|forfeitures?|freight|fines?|generated|holdings|increases?|incurred|install?ments?|issuances?|leave|legal|maintenance|marketing|maturit(?:y|ies)|consisted|reconciliations?|[mb]illions?|mn|bn|mil|crores?|cr|la(?:kh|c)s?|needs|overruns?|penalt(?:y|ies)|personnel|plans?|portion|positions?|propert(?:y|ies)|raised|reallocations?|recognition|recover\w+|reductions?|reissuances?|repairs?|requirements?|research|restructuring|results?|retained|reversals?|schemes?|selling|shortfalls?|stakes?|subscriptions?|technology|training|travel|trusts?|(?:un-?)?(?:realized|spent)|utilities|waivers?|withh[eo]ld\w*|beteiligungen|commercial[ei]|courant\w*|immobili\w*|rücklagen?|\w*rahavirta");
+
+/// Where the noun of a row's name ends: "Taxes | paid by employees".
+pub static ROWS_HEAD_ENDS: Pattern =
+    Pattern::search(r"(?i)\([^)]*\)?|\[[^\]]*\]?|(?<![\w-])(?:of|on|in|at|to|from|for|by|with|due|as|before|after|related|held|per|under|attributable|using|used|provided|including|excluding|during|over|less|not|that|which|than|upon|through|is|are|was|were|vom|von|vor|aus|de|des|du|d['’]|di|del\w*|da|do|dos|van|voor|av|för|til|fra)\b.*");
+
+/// Between the parts of a name that each have a noun: "Research, development and related expenses".
+pub static ROWS_PARTS: Pattern = Pattern::search(r"(?i)[,:;/&–—]|\s-\s|\b(?:and|or|und|et|y|e|en|och|og|i)\b");
 
 /// Words that say nothing either way.
 pub static ROWS_PLAIN: Pattern =
@@ -389,6 +421,10 @@ pub static FIND_TWO_WORDS: Pattern =
 pub static FIND_APPROXIMATE: Pattern =
     Pattern::search(concat!(r"(?i)(?<!\w)(?:(?:approx\.?|approximately|about|around|roughly|nearly|almost|circa|ca\.?|some|close\sto|more\sor\sless|plus\sou\smoins|m[áa]s\so\smenos|mais\sou\smenos|pi[ùu]\so\smeno|(?:in|of)\sthe\s(?:region|order|neighbou?rhood)\sof|(?:", abouts_elsewhere!(), r")(?:\s(?:i|gli|le|los|las|os|as|les|die|den|de))?)\s{1,3}|(?:approx|ca|(?-i:c))\.\s{0,3}|(?-i:c))$"));
 
+/// "Fast" is "almost" in German and "ok." is "about" in Polish, but not in "a fast 5%" and "that is ok. 5%".
+pub static FIND_ENGLISH_FAST: Pattern =
+    Pattern::search(r"(?i)(?:\b(?:an?|the|this|that|its|very|as|so|too|how)\sfast|(?:\b(?:is|are|was|were|be|all|looks?)|['’]s)\sok\.)\s{0,3}$");
+
 /// "Negative €5 million". In French, Italian, Spanish and Portuguese "at least" ends in the same word.
 pub static FIND_MINUS: Pattern =
     Pattern::search(r"(?i)(?<!\w)(?<!\bnon-)(\(negative\)|minus|negativ\w{0,2}|n[ée]gati(?:f|ve)s?|(?<!\bau )(?<!\bdu )(?<!\bou )moins|(?<!\bal )(?<!\blo )(?<!\bpelo )(?<!\bo )(?<!\bao )meno(?:s)?)\s{1,3}$");
@@ -402,14 +438,45 @@ pub static FIND_EITHER_SIGN: Pattern =
     Pattern::search(r"(?i)(?:\bplus\s?(?:or|/|-|and)?\s?minus|±|\+\s?/?\s?[-−–])\s{0,3}$");
 
 pub static FIND_LIMIT: Pattern =
-    Pattern::search(concat!(r"(?i)(?<!\w)(over|above|under|below|exceed(?:s|ed|ing)?|beyond|up\s?to|at\s(?:least|most)|(?:(?:no|not)\s)?(?:more|less|fewer|greater|higher|lower)\sthan|(?:minimum|maximum|min\.?|max\.?)(?:\sof)?|in\sexcess\sof|(?:north|south|upwards?)\sof|as\s(?:much|little|high|low|many|few)\sas|capped\sat|limited\sto|within|au\smoins|(?:al|por\slo|pelo)\smenos|almeno|[<>≤≥]=?|(?:", limits_elsewhere!(), r")(?:\s(?:i|gli|le|los|las|os|as|les|die|den|de))?)\s{0,3}$"));
+    Pattern::search(concat!(r"(?i)(?<!\w)(over|above|under|below|exceed(?:s|ed|ing)?|beyond|up\s?to|at\s(?:least|most)|(?:(?:no|not)\s)?(?:more|less|fewer|greater|higher|lower)\sthan|(?:minimum|maximum|min\.?|max\.?)(?:\sof)?|in\sexcess\sof|(?:north|south|upwards?|sh(?:y|ort))\sof|(?:an?|the)\s(?:(?:overall|annual|maximum|total|upper|lower|hard)\s)?(?:cap|ceiling|floor|limit)\sof|as\s(?:much|little|high|low|many|few)\sas|capped\sat|limited\sto|within|au\smoins|(?:al|por\slo|pelo)\smenos|almeno|[<>≤≥]=?|(?:", limits_elsewhere!(), r")(?:\s(?:i|gli|le|los|las|os|as|les|die|den|de))?)\s{0,3}$"));
 
 pub static FIND_LIMIT_AFTER: Pattern =
     Pattern::here(r"(?i)(?:\s?\+(?!\s?[0-9])|-plus\b|,?\s\(?(?:(?:or|and)\s(?:more|less|above|over|below|under|fewer|higher|lower|up|upwards?)|at\s(?:the\s)?(?:most|least)|max(?:imum)?|min(?:imum)?|tops|(?:ou|oder|o|of|eller|lub|tai)\s(?:plus|moins|mehr|weniger|más|menos|più|meno|mais|meer|minder|mere?|mindre|więcej|mniej|enemmän|vähemmän)|a[ul]\s(?:maximum|minimum|plus|moins|massimo|minimo)|(?:como|no)\s(?:máximo|mínimo)|höchstens|mindestens)\b)");
 
-/// "A loss of €5 million", "negative EBITDA of €5 million".
+/// A part of each word that the patterns for losses begin with. A quick look for these spares most texts
+/// the rest.
+pub static FIND_LOSS_WORD: Pattern =
+    Pattern::search(r"(?i)loss|lost|loses|losing|deficit|déficit|shortfall|negative|verl[iu]|fehlbetr|pert|pérdid|perdit|disavanz|prejuízo|perda|tekort|förlust|undersk|nettota|tape?t|tabet|strat|tappio");
+
+/// "A loss of €5 million", "negative EBITDA of €5 million", "net loss narrowed sharply to €5 million".
 pub static FIND_LOSS: Pattern =
-    Pattern::search(concat!(r"(?i)(?<![\w-])((?:loss(?:es)?(?:\s(?:per|for|in|from|before|after|attributable|on|during|to|excluding|including)(?:\s[\w.'’-]+){1,6}?)?|deficits?|shortfalls?|lost|los(?:es|ing)|negative(?:\s[\w'’&-]+){1,4}?)(?:[,:]|(?:,?\s(?:of|was|were|is|are|at|totall?(?:ing|ed)|amount(?:ing|ed)\sto|came\s(?:in\sat|to)|(?:widen|narrow)ed\sto|reached)))?|(?:", losses_elsewhere!(), r")(?:\s[^\W\d_]+){0,3})\s{0,3}\(?$"));
+    Pattern::search(concat!(r"(?i)(?<![\w-])(?<!\bjob )(?<!\bweight )(?<!\bheat )((?:loss(?:es)?(?:\s(?:per|for|at|in|from|before|after|attributable|on|during|to|excluding|including)(?:", still_the_loss!(), r"){1,6}?)?|deficits?|shortfalls?|lost|los(?:es|ing)|negative\s[\w'’&-]+(?:", still_the_loss!(), r"){0,3}?)(?:\s\([^()]{1,30}\))?(?:[,:]|(?:,?\s(?:(?:is|are|was|were)\s(?:expected|forecast|projected|likely|set|estimated)\sto\s(?:be|reach|hit)|of|was|were|is|are|at|totall?(?:ing|ed)|amount(?:ing|ed)\sto|came\s(?:in\sat|to)|reached|hit|to|from)|(?:\s(?:also|then|again|since|already|now|expected\sto|forecast\sto|likely\sto|set\sto|has|have|had|was|were|been|is|are|be|will|would|could|further|more\sthan|less\sthan|nearly|almost|\w+ly)){0,4}\s", moved!(), r"(?:\s(?:to|from|by|at))?))?|(?:", losses_elsewhere!(), r")(?:\s[^\W\d_]+(?:['’][^\W\d_]+)?){0,3})", about_so_much!(), r"\s{0,3}\(?$"));
+
+/// Of what `FIND_LOSS` found: "net loss widened by €5 million", which is no loss of €5 million.
+pub static FIND_LOSS_MOVED_BY: Pattern =
+    Pattern::search(concat!(r"(?i)\s(?:by|", moved!(), r")$"));
+
+/// Between two amounts, of which the second is a loss if the first is: "from €9 million to
+/// €5 million", "€5 million, compared with €9 million", "€5 million (2023: €9 million)".
+pub static FIND_LOSS_GOES_ON: Pattern =
+    Pattern::whole(concat!(r"(?i)\)?(?:(?:,?\s(?:in|for|during|at|on|over|a|the|this|last|prior|previous|fiscal|financial|full|year|years|quarter|half|first|second|third|fourth|period|earlier|ago|before|three|six|nine|months?|ended|(?:19|20)[0-9][0-9]|q[1-4]|h[12]|fy\s?[0-9]*|[0-9]{1,2}|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*)){0,9},?\s(?:to|from|auf|à|al?|naar|till?|do)|(?:,?\s(?:[^.;!?()]|[.][^\s.;!?()]){0,90}?)?[\s,(]{1,3}(?:compared\s(?:with|to)|(?:in\scomparison|relative)\s(?:with|to)|versus|vs\.?|v\.|against|(?:up|down|higher|lower|improv\w+|widen\w+|narrow\w+|increas\w+|decreas\w+|reduc\w+)\sfrom|(?:wider|narrower|larger|smaller|bigger|higher|lower|more|less|better|worse)\sthan|unchanged\s(?:from|on|at)|gegenüber|nach|contre|frente\sa|rispetto\sa|contro|tegen|jämfört\smed|mot|mod|sammenlignet\smed|wobec|w\sporównaniu\sz)|\s?[(,]\s?(?:(?:fy|q[1-4]|h[12])?\s?(?:19|20)[0-9][0-9](?:[/-][0-9]{2,4})?\s?:|(?:prior|previous|last)[\s-](?:year|quarter|period)\s?:?|vorjahr\s?:?|n-1\s?:))", about_so_much!(), r"\s{0,3}\(?"));
+
+/// "Net loss of €5 million, up 20% from €9 million": the share is none, and the loss goes on after it.
+pub static FIND_LOSS_CHANGE: Pattern =
+    Pattern::whole(r"(?i)\)?,?\s\(?(?:which\s(?:is|was)\s)?(?:(?:a|an)\s)?(?:up|down|(?:increase|decrease|improvement|reduction|decline|rise|widening|narrowing|change)(?:\sof)?|(?:widen|narrow|increas|decreas|improv|declin|reduc)(?:ed|ing))(?:\sby)?\s{0,3}");
+
+/// The same loss once more: "€5 million, or $6 million", "€5 million ($6 million)".
+pub static FIND_LOSS_AGAIN: Pattern = Pattern::whole(r"(?i),?\s\(?(?:or|i\.e\.)\s|\s\(");
+
+/// "Losses of €5 million and €9 million in 2024 and 2023, respectively".
+pub static FIND_LOSS_AND: Pattern = Pattern::whole(r"(?i),?\sand\s{1,3}");
+
+pub static FIND_LOSS_YEARS: Pattern =
+    Pattern::here(r"(?i)[^.;]{0,90}\brespectively\b|\s(?:in|for|during)\s(?:the\s(?:years?|quarters?|three|six|nine|first|second|third|fourth|prior|previous|same)\b|fiscal\b|fy|q[1-4]\b|(?:[a-z]+\s)?(?:19|20)[0-9][0-9]\b)");
+
+/// "€9 million profit" and "lost a €9 million contract", after which it is no loss, whatever stands before it.
+pub static FIND_PROFIT_AFTER: Pattern =
+    Pattern::here(r"(?i)\)?\s{1,3}\(?(?:(?:net|operating|pre-?tax|gross|annual|quarterly)\s){0,2}(?:profits?|gains?|income|surplus|contracts?|orders?|deals?|customers?|clients?|projects?)\b");
 
 /// "€5 million (loss)", "a €5 million net loss", "€5 million in losses", "a €5 million negative impact".
 pub static FIND_LOSS_AFTER: Pattern =

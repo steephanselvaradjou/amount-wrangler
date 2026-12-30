@@ -221,10 +221,28 @@ fn is_ratio(label: &str) -> bool {
 pub fn names_money(label: &str) -> bool {
     let label = item(label);
     says_money(&label)
+        && is_named_after_money(&label)
         && !(ROWS_DOUBTFUL.is_match(&label)
             || (ROWS_SHARE_COUNT.is_match(&label) && !ROWS_SHARE_MONEY.is_match(&label))
             || ROWS_RATIO.is_match(&label)
             || (ROWS_SPLIT.is_match(&label) && !ROWS_MOVES.is_match(&label)))
+}
+
+/// Whether the noun of the name, or of one of its parts, may be an amount of money. "Sales reps" has a
+/// word of money too, and is a number of people.
+fn is_named_after_money(label: &str) -> bool {
+    let parts = ROWS_PARTS.replace(label, "\n");
+    let mut any = false;
+    for part in parts.split('\n') {
+        let part = ROWS_HEAD_ENDS.replace(part, "");
+        let mut words = part.split(|c: char| !(c.is_alphabetic() || c == '-'));
+        let Some(noun) = words.rfind(|w| w.chars().count() > 1) else { continue };
+        any = true;
+        if ROWS_MONEY.is_match(noun) || ROWS_PLAIN.is_match(noun) || ROWS_HEADS.is_match(noun) {
+            return true;
+        }
+    }
+    !any
 }
 
 /// Whether one word is only used of money, or all of them are at home there.
