@@ -66,25 +66,26 @@ Node.js 22. Compare the columns with each other and not with another computer.
 
 | milliseconds | calls | Python 0.4.0 | Python | JavaScript | Rust |
 |---|--:|--:|--:|--:|--:|
-| amounts, mixed | 3,000 | 15.4 | 7.2 | 28.5 | 3.6 |
-| amounts, ranges | 3,000 | 468.5 | 12.8 | 49.8 | 9.6 |
-| not amounts | 3,000 | 104.8 | 15.4 | 109.5 | 4.2 |
-| cells under a header | 3,000 | 15.3 | 8.2 | 28.4 | 2.7 |
-| cells, 60 row names | 3,000 | 68.5 | 9.1 | 34.3 | 3.7 |
-| cells, all rows different | 3,000 | 1114.4 | 97.3 | 438.6 | 55.3 |
-| headers, all different | 515 | 141.2 | 23.6 | 43.9 | 22.3 |
-| sentences, find | 3,000 | 815.8 | 120.9 | 449.3 | 84.1 |
-| one text of 200 KB, find | 1 | 691.6 | 105.6 | 359.0 | 83.7 |
-| sentences, check | 1,000 | 398.6 | 62.2 | 582.6 | 32.3 |
-| write | 3,000 | 59.5 | 8.7 | 41.7 | 3.7 |
-| compare two amounts | 3,000 | 37.6 | 8.3 | 70.9 | 1.2 |
+| amounts, mixed | 3,000 | 21.6 | 10.2 | 28.1 | 5.5 |
+| amounts, ranges | 3,000 | 533.2 | 14.4 | 37.4 | 10.1 |
+| not amounts | 3,000 | 116.9 | 18.1 | 119.4 | 4.4 |
+| cells under a header | 3,000 | 14.3 | 7.8 | 20.7 | 2.7 |
+| cells, 60 row names | 3,000 | 57.0 | 7.9 | 25.3 | 3.6 |
+| cells, all rows different | 3,000 | 1668.6 | 112.0 | 217.3 | 56.2 |
+| headers, all different | 515 | 217.2 | 38.4 | 38.0 | 27.1 |
+| sentences, find | 3,000 | 899.5 | 115.3 | 176.0 | 73.7 |
+| one text of 200 KB, find | 1 | 711.4 | 104.8 | 151.7 | 77.5 |
+| sentences, check | 1,000 | 457.8 | 61.6 | 99.4 | 27.5 |
+| write | 3,000 | 59.2 | 8.9 | 31.7 | 4.0 |
+| compare two amounts | 3,000 | 46.4 | 8.7 | 51.6 | 1.5 |
 
 - **Python** calls the Rust core, and is 2 to 35 times faster than 0.4.0, which was written in Python. The
   most is gained on ranges, long texts and new row names.
-- **JavaScript** runs the same core as WebAssembly. One amount takes about 0.01 ms, so a table is read at once,
-  but it is 2 to 60 times slower than Rust. Single short amounts, comparing and many short checks also take 1.5 to 2 times
-  as long as in 0.4.0; everything else is faster, ranges 9 times. The core itself is slower as WebAssembly, and every
-  answer passes through JSON. For a table, `readColumn` crosses over once and takes about half as long per cell.
+- **JavaScript** runs the same core as WebAssembly, and takes about 0.01 ms for one amount. On sentences, long texts
+  and headers it takes 1 to 2 times as long as Python, and on single short amounts about 3 times. There most of the
+  time goes into handing text over and back, which Python does without, and `readColumn` does once for a whole table.
+- **A text that is no amount** costs JavaScript most, because `parseAmount` throws, and an error with its stack takes
+  longer than the reading. `diagnose` gives the reason without one, in a third of the time.
 - **The first call** in JavaScript takes about 45 ms more, to load the core.
 - A browser does nothing else while it reads. For 100,000 amounts or more, use a Web Worker.
 

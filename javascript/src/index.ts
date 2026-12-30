@@ -1,7 +1,7 @@
 import {
-  Amount, type AmountData, amountRead, type Note, numeral, type Numeric, type ReadAmount, type StrictOption,
+  Amount, type AmountData, amountRead, given, listed, type Note, numeral, type Numeric, type ReadAmount, type StrictOption,
 } from "./amount.ts";
-import { ask, options as known, text, version as coreVersion } from "./core.ts";
+import { ask, json, options as known, text, version as coreVersion } from "./core.ts";
 import { errorFrom } from "./errors.ts";
 
 export { Amount } from "./amount.ts";
@@ -62,8 +62,17 @@ export interface Found {
   readonly limit: string;
 }
 
-/** Without its notes if they are those of the amount. */
-type RawDiagnostic = Omit<Diagnostic, "amount" | "notes"> & { amount: ReadAmount | null; notes?: readonly Note[] };
+/** What the core gives, in the order of `Reading` in crates/amount-wrangler-wasm/src/values.rs. */
+type RawDiagnostic = readonly [
+  status: Status,
+  amount: ReadAmount | null,
+  reason: string,
+  readings: readonly string[],
+  /** Null if they are those of the amount. */
+  notes: readonly Note[] | null,
+  /** Null if it is that of what was found. */
+  text: string | null,
+];
 
 const TEXT = ["scale", "defaultCurrency", "decimalMark", "cr"] as const;
 const READ = [...TEXT, "label", "basis"] as const;
@@ -73,8 +82,22 @@ function some(options: object): object | undefined {
   return Object.keys(options).length ? options : undefined;
 }
 
-function settings(options: ReadOptions | undefined, name: string): object | undefined {
-  return options ? some(known(options, READ, name)) : undefined;
+/** The options of the last call, and those as JSON: the cells of a table mostly have the same. */
+let last: ReadOptions = {};
+let lastWritten = "";
+/** What `detectScale` gave, which does not change. */
+const scales = new WeakSet<object>();
+
+function settings(options: ReadOptions | undefined, name: string): string {
+  if (!options) return "";
+  const said = known(options, READ, name);
+  const { scale } = said;
+  if (typeof scale === "object" && !scales.has(scale as object)) return json(said);
+  if (!READ.every((key) => said[key] === last[key])) {
+    lastWritten = Object.keys(said).length ? json(said) : "";
+    last = said;
+  }
+  return lastWritten;
 }
 
 /** The items of a list. Text is a list of letters, which nobody means. */
@@ -108,10 +131,11 @@ export function diagnose(amount: string, options?: ReadOptions): Diagnostic {
   return diagnostic(ask("diagnose", text(amount, "diagnose"), settings(options, "diagnose")));
 }
 
-function diagnostic(raw: RawDiagnostic): Diagnostic {
-  const { text, status, reason, readings } = raw;
-  const amount = raw.amount && amountRead(raw.amount);
-  return { text, status, amount, reason, readings, notes: raw.notes ?? amount?.notes ?? [] };
+function diagnostic(raw: RawDiagnostic, around = ""): Diagnostic {
+  const [status, read, reason, readings, notes] = raw;
+  const text = raw[5] ?? around;
+  const amount = read && amountRead(read, text);
+  return { text, status, amount, reason, readings, notes: notes ?? amount?.notes ?? [] };
 }
 
 /**
@@ -120,7 +144,13 @@ function diagnostic(raw: RawDiagnostic): Diagnostic {
  * Throws `AmbiguousAmount` if it states two that disagree, or one that may not be a scale.
  */
 export function detectScale(header: string): Required<Scale> | null {
-  return ask("scale", text(header, "detectScale"));
+  const scale = ask<Required<Scale> | null>("scale", text(header, "detectScale"));
+  if (scale) {
+    Object.freeze(scale.currencyOptions);
+    Object.freeze(scale.exceptions);
+    scales.add(Object.freeze(scale));
+  }
+  return scale;
 }
 
 export interface FindOptions extends Omit<ReadOptions, "label"> {
@@ -142,7 +172,7 @@ export function findAmounts(longText: string, options?: FindOptions): Found[] {
 type RawFound = Omit<Found, "amount" | "reading"> & { reading: RawDiagnostic };
 
 function found(raw: RawFound): Found {
-  const reading = diagnostic(raw.reading);
+  const reading = diagnostic(raw.reading, raw.text);
   return { ...raw, reading, amount: reading.amount };
 }
 
@@ -188,7 +218,8 @@ export function checkText(
     }
     place += 1;
   }
-  const asked = { sources: amounts, settings: some(settings) ?? null, strict, maxError: limit(maxError) };
+  handOver(amounts);
+  const asked = { settings: some(settings) ?? null, strict, maxError: limit(maxError) };
   type RawChecked = Omit<Checked, "found" | "supported"> & { found: RawFound };
   return ask<RawChecked[]>("check", text(longText, "checkText"), asked).map((raw) => ({
     ...raw,
@@ -196,6 +227,16 @@ export function checkText(
     supported: raw.status === "ok" || raw.status === "assumed",
     sources: raw.sources.map((i) => places[i] as number),
   }));
+}
+
+/** The sources that the core has, as JSON. */
+let handed = "[]";
+
+function handOver(sources: readonly Amount[]): void {
+  const written = listed(sources);
+  if (written === handed) return;
+  ask("sources", "", written);
+  handed = written;
 }
 
 function limit(maxError: Numeric | null | undefined): string | undefined {
@@ -238,13 +279,16 @@ function agreements(
   written: Amount | AmountData | string, sources: (Amount | AmountData | string)[], options: AgreeOptions, name: string,
 ): Agreement[] {
   const { strict, maxError } = known(options, ["strict", "maxError"], name);
-  const asked = { written: amountOf(written), sources: sources.map(amountOf), strict, maxError: limit(maxError) };
-  return ask("agrees", "", asked);
+  const [figure, amounts] = [amountOf(written), sources.map(amountOf)];
+  const more = { strict, maxError: limit(maxError) };
+  if (amounts.length < 2) return ask("agrees", "", given({ written: figure, sources: amounts }, more));
+  handOver(amounts);
+  return ask("agrees", "", given({ written: figure }, more));
 }
 
 /** The sum, refusing amounts that do not mean the same thing. */
 export function total(amounts: Iterable<Amount | AmountData>, options: StrictOption = {}): Amount {
-  return amountRead(ask("total", "", { amounts: list(amounts, "amounts"), ...known(options, ["strict"], "total") }));
+  return amountRead(ask("total", "", given({ amounts: list(amounts, "amounts") }, known(options, ["strict"], "total"))));
 }
 
 export type Style = "indian" | "international";
@@ -279,7 +323,7 @@ export function formatAmount(amount: Amount | AmountData, options: FormatOptions
     throw new TypeError(`digits must be a whole number from 0, not ${digits}`);
   }
   if (symbol === "") throw new TypeError("symbol must be a mark, or false for none");
-  return ask("format", "", { ...said, amount });
+  return ask("format", "", given({ amount }, said));
 }
 
 /** `(US$ M)`: the header of a column whose cells leave out the currency and the unit. */

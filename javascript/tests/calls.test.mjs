@@ -10,8 +10,8 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
 import {
-  agrees, Amount, callTool, chooseUnit, diagnose, findAgreeing, findAmounts, formatAmount, formatHeader, MismatchError,
-  parseAmount, RangeNotSupported, readColumn, total,
+  agrees, Amount, callTool, checkText, chooseUnit, detectScale, diagnose, findAgreeing, findAmounts, formatAmount,
+  formatHeader, MismatchError, parseAmount, RangeNotSupported, readColumn, total,
 } from "../dist/node.js";
 
 const scale = "(US$ in millions)";
@@ -95,6 +95,32 @@ test("a reading has the notes of its amount, or its own", () => {
   assert.deepEqual(diagnose("€5m").notes, []);
   assert.deepEqual(diagnose("nothing").notes, []);
   assert.deepEqual(Object.keys(read), ["text", "status", "amount", "reason", "readings", "notes"]);
+});
+
+test("sources are not those of the check before", () => {
+  const text = "Sales were €5 million.";
+  const status = (sources) => checkText(text, sources)[0].status;
+  assert.deepEqual([["€5m"], ["€6m"], [], ["€6m", "€5m"], ["€5m"]].map(status), ["ok", "missing", "missing", "ok", "ok"]);
+  assert.throws(() => checkText(text, [{ low: "9", high: "5" }]), TypeError);
+  assert.equal(status(["€5m"]), "ok");
+  const places = (sources) => findAgreeing("€5m", sources).map((found) => found.index);
+  assert.deepEqual([["€6m", "€5m"], ["€5m", "€6m"], ["€5m"]].map(places), [[1], [0], [0]]);
+  assert.equal(status(["€5m"]), "ok");
+});
+
+test("settings are not those of the call before", () => {
+  const value = (options) => parseAmount("5", options).value;
+  const millions = detectScale("(€ in millions)");
+  assert.equal(value({ scale: millions }), "5000000");
+  assert.equal(value({ scale: millions, label: "Revenue" }), "5000000");
+  assert.equal(value({ scale: "(€ in thousands)" }), "5000");
+  assert.equal(value({}), "5");
+  assert.equal(value({ scale: millions }), "5000000");
+  assert.throws(() => { millions.places = 3; }, TypeError);
+  const own = { places: 3, currency: "EUR" };
+  assert.equal(value({ scale: own }), "5000");
+  own.places = 6;
+  assert.equal(value({ scale: own }), "5000000");
 });
 
 test("comparing does not assume a currency by itself", () => {

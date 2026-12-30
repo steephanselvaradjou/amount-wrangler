@@ -29,62 +29,72 @@ fn codes(codes: &[aw::Currency]) -> Vec<&str> {
     codes.iter().map(|c| c.as_str()).collect()
 }
 
+/// As a list, since every cell of a table is one of these and the names would be most of it. The
+/// order is that of `ReadAmount` in javascript/src/amount.ts.
 #[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Amount<'a> {
-    low: Exact<'a>,
-    high: Exact<'a>,
-    kind: &'static str,
-    currency: Option<&'a str>,
-    currency_options: Vec<&'a str>,
-    basis: &'static str,
-    approximate: bool,
-    quantum: Option<Exact<'a>>,
-    confidence: f64,
-    notes: Vec<Note<'a>>,
-    text: &'a str,
-    is_range: bool,
-}
+pub struct Amount<'a>(
+    /* low */ Exact<'a>,
+    /* high, if it is not written like `low` */ Option<Exact<'a>>,
+    /* kind */ &'static str,
+    /* currency */ Option<&'a str>,
+    /* currency options */ Vec<&'a str>,
+    /* basis */ &'static str,
+    /* approximate */ bool,
+    /* quantum */ Option<Exact<'a>>,
+    /* confidence */ f64,
+    /* notes */ Vec<Note<'a>>,
+    /* text, if it is not that of the reading around it */ Option<&'a str>,
+    /* is it a range */ bool,
+);
 
 pub fn amount(a: &aw::Amount) -> Amount<'_> {
-    Amount {
-        low: Exact(&a.low),
-        high: Exact(&a.high),
-        kind: if a.kind == aw::Kind::Percent { "percent" } else { "amount" },
-        currency: a.currency.as_ref().map(|c| c.as_str()),
-        currency_options: codes(&a.currency_options),
-        basis: a.basis.as_str(),
-        approximate: a.approximate,
-        quantum: a.quantum.as_ref().map(Exact),
-        confidence: a.confidence,
-        notes: notes(&a.notes),
-        text: &a.text,
-        is_range: a.is_range(),
-    }
+    amount_in(a, None)
 }
 
-#[derive(Serialize)]
-pub struct Reading<'a> {
-    text: &'a str,
-    status: &'static str,
-    amount: Option<Amount<'a>>,
-    reason: &'a str,
-    readings: &'a [String],
-    /// Left out if they are those of the amount, as they are for nearly all that is read.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    notes: Option<Vec<Note<'a>>>,
+fn amount_in<'a>(a: &'a aw::Amount, around: Option<&str>) -> Amount<'a> {
+    let alike = a.low == a.high && a.low.exponent() == a.high.exponent();
+    Amount(
+        Exact(&a.low),
+        (!alike).then_some(Exact(&a.high)),
+        if a.kind == aw::Kind::Percent { "percent" } else { "amount" },
+        a.currency.as_ref().map(|c| c.as_str()),
+        codes(&a.currency_options),
+        a.basis.as_str(),
+        a.approximate,
+        a.quantum.as_ref().map(Exact),
+        a.confidence,
+        notes(&a.notes),
+        (around != Some(a.text.as_str())).then_some(&a.text),
+        a.is_range(),
+    )
 }
+
+/// The order is that of `RawDiagnostic` in javascript/src/index.ts.
+#[derive(Serialize)]
+pub struct Reading<'a>(
+    /* status */ &'static str,
+    /* amount */ Option<Amount<'a>>,
+    /* reason */ &'a str,
+    /* readings */ &'a [String],
+    /* notes, if they are not those of the amount, as they are for nearly all that is read */
+    Option<Vec<Note<'a>>>,
+    /* text, if it is not that of what was found */ Option<&'a str>,
+);
 
 pub fn reading(d: &aw::Diagnostic) -> Reading<'_> {
+    reading_in(d, None)
+}
+
+pub fn reading_in<'a>(d: &'a aw::Diagnostic, around: Option<&str>) -> Reading<'a> {
     let same = d.amount.as_ref().is_some_and(|a| a.notes == d.notes);
-    Reading {
-        text: &d.text,
-        status: d.status.as_str(),
-        amount: d.amount.as_ref().map(amount),
-        reason: &d.reason,
-        readings: &d.readings,
-        notes: (!same).then(|| notes(&d.notes)),
-    }
+    Reading(
+        d.status.as_str(),
+        d.amount.as_ref().map(|a| amount_in(a, Some(&d.text))),
+        &d.reason,
+        &d.readings,
+        (!same).then(|| notes(&d.notes)),
+        (around != Some(d.text.as_str())).then_some(&d.text),
+    )
 }
 
 #[derive(Serialize)]
@@ -109,7 +119,11 @@ pub fn scale(s: &aw::Scale) -> Scale<'_> {
 
 /// What a setting says, if it is there.
 pub fn text_of<'v>(given: &'v Value, name: &str) -> Result<Option<&'v str>, Wrong> {
-    match &given[name] {
+    text_in(&given[name], name)
+}
+
+fn text_in<'v>(value: &'v Value, name: &str) -> Result<Option<&'v str>, Wrong> {
+    match value {
         Value::Null => Ok(None),
         Value::String(text) => Ok(Some(text)),
         other => Err(Wrong::Call(format!("{name} must be text, not {other}"))),
@@ -140,7 +154,11 @@ pub fn decimal(value: &Value) -> Result<aw::Decimal, Wrong> {
 }
 
 pub fn currency(given: &Value, name: &str) -> Result<Option<aw::Currency>, Wrong> {
-    Ok(text_of(given, name)?.map(aw::Currency::new).transpose()?)
+    code_of(&given[name], name)
+}
+
+fn code_of(value: &Value, name: &str) -> Result<Option<aw::Currency>, Wrong> {
+    Ok(text_in(value, name)?.map(aw::Currency::new).transpose()?)
 }
 
 fn currencies(value: &Value) -> Result<Vec<aw::Currency>, Wrong> {
@@ -148,37 +166,58 @@ fn currencies(value: &Value) -> Result<Vec<aw::Currency>, Wrong> {
     codes.map(|code| Ok(aw::Currency::new(code)?)).collect()
 }
 
+/// An amount from data with names, or from the list in `{"#": [...]}` that an `Amount` writes.
 pub fn amount_from(value: &Value) -> Result<aw::Amount, Wrong> {
+    const NAMES: [&str; 11] = [
+        "low",
+        "high",
+        "kind",
+        "currency",
+        "currencyOptions",
+        "basis",
+        "approximate",
+        "quantum",
+        "confidence",
+        "notes",
+        "text",
+    ];
     let call = |message: &str| Err(Wrong::Call(message.into()));
     if !value.is_object() {
         return call("this takes an Amount: parseAmount reads one from text");
     }
-    let (low, high) = (decimal(&value["low"])?, decimal(&value["high"])?);
+    let list = value["#"].as_array();
+    let get = |name: &str| match list {
+        Some(list) => {
+            NAMES.iter().position(|n| *n == name).and_then(|i| list.get(i)).unwrap_or(&Value::Null)
+        }
+        None => &value[name],
+    };
+    let (low, high) = (decimal(get("low"))?, decimal(get("high"))?);
     if low > high {
         return Err(Wrong::Call(format!("low {low} is above high {high}")));
     }
-    let kind = match value["kind"].as_str() {
+    let kind = match get("kind").as_str() {
         Some("percent") => aw::Kind::Percent,
         None | Some("amount") => aw::Kind::Amount,
         _ => return call("kind must be \"amount\" or \"percent\""),
     };
-    let basis = match value["basis"].as_str() {
+    let basis = match get("basis").as_str() {
         Some("gross") => aw::Basis::Gross,
         Some("net") => aw::Basis::Net,
         None | Some("unspecified") => aw::Basis::Unspecified,
         _ => return call("basis must be \"gross\", \"net\" or \"unspecified\""),
     };
     let (currency, options) =
-        (currency(value, "currency")?, currencies(&value["currencyOptions"])?);
+        (code_of(get("currency"), "currency")?, currencies(get("currencyOptions"))?);
     if currency.is_some() && !options.is_empty() {
         return call("give a currency or its options, not both");
     }
     if kind == aw::Kind::Percent && (currency.is_some() || !options.is_empty()) {
         return call("a percentage has no currency");
     }
-    let quantum = &value["quantum"];
+    let quantum = get("quantum");
     let quantum = if quantum.is_null() { None } else { Some(decimal(quantum)?) };
-    let notes = value["notes"].as_array().into_iter().flatten();
+    let notes = get("notes").as_array().into_iter().flatten();
     let note = |n: &Value| {
         let code = n["code"].as_str().and_then(aw::NoteCode::new).unwrap_or(aw::NoteCode::Other);
         aw::Note::new(code, n["text"].as_str().unwrap_or(""))
@@ -188,11 +227,11 @@ pub fn amount_from(value: &Value) -> Result<aw::Amount, Wrong> {
         kind,
         currency_options: options,
         basis,
-        approximate: value["approximate"] == true,
+        approximate: *get("approximate") == true,
         quantum,
-        confidence: value["confidence"].as_f64().unwrap_or(1.0),
+        confidence: get("confidence").as_f64().unwrap_or(1.0),
         notes: notes.map(note).collect(),
-        text: value["text"].as_str().unwrap_or("").into(),
+        text: get("text").as_str().unwrap_or("").into(),
         ..aw::Amount::of(low, currency)
     })
 }

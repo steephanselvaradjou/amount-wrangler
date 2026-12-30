@@ -167,9 +167,35 @@ enum Engine {
     LooksAround(fancy_regex::Regex),
 }
 
+/// Whether one of `parts` is in `text`, for the compiler to work out.
+const fn has_any(text: &str, parts: &[&str]) -> bool {
+    let text = text.as_bytes();
+    let mut at = 0;
+    while at < text.len() {
+        let mut which = 0;
+        while which < parts.len() {
+            let part = parts[which].as_bytes();
+            let mut same = 0;
+            while same < part.len() && at + same < text.len() && text[at + same] == part[same] {
+                same += 1;
+            }
+            if same == part.len() {
+                return true;
+            }
+            which += 1;
+        }
+        at += 1;
+    }
+    false
+}
+
 pub struct Pattern {
     source: &'static str,
     how: How,
+    /// What the source says, known before the program runs: to look each time takes longer than
+    /// many a search.
+    looks_around: bool,
+    has_end: bool,
     /// One for each kind of `Words`, and then one each for a text that ends in a line break:
     /// `$` also matches before that one.
     engines: [OnceLock<Engine>; 10],
@@ -227,7 +253,8 @@ impl<'t> Groups<'t> {
 impl Pattern {
     const fn new(source: &'static str, how: How) -> Pattern {
         let engines = [const { OnceLock::new() }; 10];
-        Pattern { source, how, engines, hint: OnceLock::new() }
+        let (looks_around, has_end) = (has_any(source, &AROUND), has_any(source, &["$"]));
+        Pattern { source, how, looks_around, has_end, engines, hint: OnceLock::new() }
     }
 
     pub const fn search(source: &'static str) -> Pattern {
@@ -243,7 +270,7 @@ impl Pattern {
     }
 
     fn engine(&self, hay: Hay) -> &Engine {
-        let ends = hay.text.ends_with('\n') && self.source.contains('$');
+        let ends = self.has_end && hay.text.ends_with('\n');
         let place = hay.words as usize + if ends { 5 } else { 0 };
         self.engines[place].get_or_init(|| self.compile(hay.words, ends))
     }
@@ -270,16 +297,12 @@ impl Pattern {
         }
         // What the hint takes in may begin before `at`, so a search from there on has none.
         if (at > 0 && self.how == How::Search)
-            || !(self.looks_around() || hay.words >= Words::Letters)
+            || !(self.looks_around || hay.words >= Words::Letters)
         {
             return false;
         }
         let hint = self.hint.get_or_init(|| hint(&[self.source], self.how));
         hint.as_ref().is_some_and(|h| !h.is_match(self.input(hay.text, at)))
-    }
-
-    fn looks_around(&self) -> bool {
-        AROUND.iter().any(|a| self.source.contains(a))
     }
 
     /// The first match from `at` on. What stands before `at` is seen by what looks behind.

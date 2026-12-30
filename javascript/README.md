@@ -97,7 +97,8 @@ A page with a content security policy has to allow `'wasm-unsafe-eval'`, whichev
 ## Speed
 
 One amount takes about 0.01 ms, and the first call about 45 ms more. For the cells of a table, `readColumn` is
-twice as fast. A browser does nothing else while it reads, so use a Web Worker for 100,000 amounts or more. The
+faster. If many of your texts are not amounts, `diagnose` takes a third of the time of an error that is thrown and
+caught. A browser does nothing else while it reads, so use a Web Worker for 100,000 amounts or more. The
 [benchmark](https://github.com/steephanselvaradjou/amount-wrangler/tree/main/benchmarks#speed) has more figures.
 
 ## Errors and notes

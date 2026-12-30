@@ -1,4 +1,4 @@
-import { ask, options as known, text } from "./core.ts";
+import { ask, json, options as known, text } from "./core.ts";
 import { RangeNotSupported } from "./errors.ts";
 
 export type Kind = "amount" | "percent";
@@ -49,6 +49,9 @@ export function numeral(value: Numeric, name: string): string {
   return String(value);
 }
 
+/** What an amount is to the core as JSON, from inside the class, where it is kept. */
+let written: (amount: Amount) => string;
+
 /**
  * One amount, one percentage, or a range of either. It does not change.
  *
@@ -67,25 +70,26 @@ export class Amount implements Required<AmountData> {
   readonly notes!: readonly Note[];
   readonly text!: string;
   readonly #range!: boolean;
-  /** Worked out when it is first asked for. */
+  /** Both are worked out when they are first asked for. */
   #string: string | undefined;
+  #sent: string | undefined;
 
   /** An amount from plain data, such as `JSON.parse` gives. It is checked. */
   constructor(data: AmountData) {
     // What comes from the core needs no check. Nobody else can say so of their data.
-    const read = data === fresh ? fresh : ask<ReadAmount>("amount", "", data);
-    this.low = read.low;
-    this.high = read.high;
-    this.kind = read.kind;
-    this.currency = read.currency;
-    this.currencyOptions = fixed(read.currencyOptions);
-    this.basis = read.basis;
-    this.approximate = read.approximate;
-    this.quantum = read.quantum;
-    this.confidence = read.confidence;
-    this.notes = fixed(read.notes);
-    this.text = read.text;
-    this.#range = read.isRange;
+    const read = data === (fresh as unknown) ? fresh : ask<ReadAmount>("amount", "", sent(data));
+    this.low = read[0];
+    this.high = read[1] ?? read[0];
+    this.kind = read[2];
+    this.currency = read[3];
+    this.currencyOptions = fixed(read[4]);
+    this.basis = read[5];
+    this.approximate = read[6];
+    this.quantum = read[7];
+    this.confidence = read[8];
+    this.notes = fixed(read[9]);
+    this.text = read[10] ?? around;
+    this.#range = read[11];
     Object.freeze(this);
   }
 
@@ -116,17 +120,17 @@ export class Amount implements Required<AmountData> {
 
   /** The value counted in a scale: `€1.2bn` to `"million"` is `"1200"`. */
   to(scale: string): string {
-    return ask("to", text(scale, "to"), { amount: this });
+    return ask("to", text(scale, "to"), given({ amount: this }));
   }
 
   /** The sum. It throws if the two do not mean the same thing. */
   add(other: Amount, options: StrictOption = {}): Amount {
-    return amountRead(ask("add", "", { a: this, b: other, ...known(options, STRICT, "add") }));
+    return amountRead(ask("add", "", given({ a: this, b: other }, known(options, STRICT, "add"))));
   }
 
   /** The difference. It throws if the two do not mean the same thing. */
   subtract(other: Amount, options: StrictOption = {}): Amount {
-    return amountRead(ask("subtract", "", { a: this, b: other, ...known(options, STRICT, "subtract") }));
+    return amountRead(ask("subtract", "", given({ a: this, b: other }, known(options, STRICT, "subtract"))));
   }
 
   /**
@@ -135,7 +139,7 @@ export class Amount implements Required<AmountData> {
    * `{ strict: false }` that is taken to hold for both.
    */
   compare(other: Amount, options: StrictOption = {}): -1 | 0 | 1 {
-    return ask("compare", "", { a: this, b: other, strict: true, ...known(options, STRICT, "compare") });
+    return ask("compare", "", given({ a: this, b: other }, { strict: true, ...known(options, STRICT, "compare") }));
   }
 
   /**
@@ -143,24 +147,69 @@ export class Amount implements Required<AmountData> {
    * how sure the readings are does not count.
    */
   equals(other: AmountData): boolean {
-    return ask("equal", "", { a: this, b: other });
+    return ask("equal", "", given({ a: this, b: other }));
   }
 
   /** Text that reads as the same amount: `€5.2 million`. */
   toString(): string {
-    return (this.#string ??= ask<string>("text", "", this));
+    return (this.#string ??= ask<string>("text", "", sent(this)));
   }
 
   toJSON(): Required<AmountData> {
     const { ...data } = this as Required<AmountData>;
     return data;
   }
+
+  static {
+    // An amount does not change, so it is written once. The class is not to be named in here, or
+    // the bundler gives it another name.
+    written = (amount) => (amount.#sent ??= json({
+      "#": [
+        amount.low, amount.high, amount.kind, amount.currency, amount.currencyOptions, amount.basis,
+        amount.approximate, amount.quantum, amount.confidence, amount.notes, amount.text,
+      ],
+    }));
+  }
 }
 
-/** An amount as the core gives it. */
-export interface ReadAmount extends Required<AmountData> {
-  readonly isRange: boolean;
+/** An amount, or data for one, as JSON for the core. */
+export function sent(amount: AmountData): string {
+  return amount instanceof Amount ? written(amount) : (JSON.stringify(amount) === undefined ? "null" : json(amount));
 }
+
+/** What goes with a question, as JSON: amounts, and then the rest. */
+export function given(amounts: Record<string, AmountData | readonly AmountData[]>, rest: object = {}): string {
+  const parts: string[] = [];
+  for (const name in amounts) {
+    const one = amounts[name] as AmountData | readonly AmountData[];
+    parts.push(`"${name}":${Array.isArray(one) ? listed(one) : sent(one as AmountData)}`);
+  }
+  const more = json(rest);
+  if (more !== "{}") parts.push(more.slice(1, -1));
+  return `{${parts.join(",")}}`;
+}
+
+export function listed(amounts: readonly AmountData[]): string {
+  return `[${amounts.map(sent).join(",")}]`;
+}
+
+/** An amount as the core gives it, in the order of `Amount` in crates/amount-wrangler-wasm/src/values.rs. */
+export type ReadAmount = readonly [
+  low: string,
+  /** Null if it is written like `low`. */
+  high: string | null,
+  kind: Kind,
+  currency: string | null,
+  currencyOptions: readonly string[],
+  basis: Basis,
+  approximate: boolean,
+  quantum: string | null,
+  confidence: number,
+  notes: readonly Note[],
+  /** Null if it is that of the reading around it. */
+  text: string | null,
+  isRange: boolean,
+];
 
 const STRICT = ["strict"] as const;
 const NONE: readonly never[] = Object.freeze([]);
@@ -173,9 +222,12 @@ function fixed<T>(list: readonly T[]): readonly T[] {
 }
 
 /** What the core gave last, which `new Amount` knows by it. */
-let fresh: ReadAmount | undefined;
+let fresh = [] as unknown as ReadAmount;
+/** The text of the reading around it. */
+let around = "";
 
-export function amountRead(data: ReadAmount): Amount {
+export function amountRead(data: ReadAmount, text = ""): Amount {
   fresh = data;
-  return new Amount(data);
+  around = text;
+  return new Amount(data as unknown as AmountData);
 }

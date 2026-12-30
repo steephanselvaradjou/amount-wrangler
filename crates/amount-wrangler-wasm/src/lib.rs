@@ -15,8 +15,8 @@ use serde_json::{json, Map, Value};
 use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::values::{
-    amount, amount_from, currency, decimal, notes, one_of, reading, scale, scale_from, style,
-    text_of, tolerance, Amount, Note, Reading, Scale,
+    amount, amount_from, currency, decimal, notes, one_of, reading, reading_in, scale, scale_from,
+    style, text_of, tolerance, Amount, Note, Reading, Scale,
 };
 
 /// Why there is no answer: the core's error, or a question that is wrong in itself.
@@ -98,12 +98,20 @@ fn answer(question: &str, text: &str, written: &str) -> Answer {
             let found = found?;
             json_of(found.iter().map(|f| found_amount(f, &mut place)).collect::<Vec<_>>())
         }
+        // Those of the checks that follow. Many texts are checked with the same ones, so
+        // JavaScript hands them over only when they are others than the last time.
+        "sources" => {
+            let read: Result<Vec<_>, _> =
+                given.as_array().into_iter().flatten().map(amount_from).collect();
+            SOURCES.set(Rc::new(read?));
+            json_of(())
+        }
         "check" => {
-            let sources = amounts("sources")?;
+            let sources = SOURCES.with_borrow(Rc::clone);
             let settings = given["settings"].clone();
             let key = settings.to_string();
             let reader = reader(&settings, if settings.is_null() { "" } else { &key })?;
-            let checked = reader.check_text(text, &sources, &tolerance(given, unstated)?)?;
+            let checked = reader.check_text(text, sources.iter(), &tolerance(given, unstated)?)?;
             let mut place = in_utf16(text);
             let one = |c| checked_amount(c, &mut place);
             json_of(checked.iter().map(one).collect::<Vec<_>>())
@@ -131,7 +139,11 @@ fn answer(question: &str, text: &str, written: &str) -> Answer {
                 let how = a.how.as_str();
                 json!({ "agrees": a.agrees(), "how": how, "error": error, "notes": notes(&a.notes) })
             };
-            json_of(amounts("sources")?.iter().map(one).collect::<Vec<_>>())
+            if given["sources"].is_array() {
+                json_of(amounts("sources")?.iter().map(one).collect::<Vec<_>>())
+            } else {
+                json_of(SOURCES.with_borrow(Rc::clone).iter().map(one).collect::<Vec<_>>())
+            }
         }
         // Writing.
         "format" => json_of(format(given)?.write(&amount_from(&given["amount"])?)?),
@@ -186,6 +198,7 @@ struct Found<'a> {
     start: usize,
     end: usize,
     limit: &'a str,
+    /// Without its text if it is the one above.
     reading: Reading<'a>,
 }
 
@@ -195,7 +208,7 @@ fn found_amount<'a>(found: &'a aw::Found, place: &mut impl FnMut(usize) -> usize
         start: place(found.start),
         end: place(found.end),
         limit: &found.limit,
-        reading: reading(&found.reading),
+        reading: reading_in(&found.reading, Some(&found.text)),
     }
 }
 
@@ -307,6 +320,7 @@ struct Column<'a> {
 }
 
 thread_local! {
+    static SOURCES: RefCell<Rc<Vec<aw::Amount>>> = RefCell::default();
     /// A reader works its header and label out once, so those in use are kept, by their settings
     /// as they were written.
     static KEPT: RefCell<HashMap<String, Rc<aw::Reader>>> = RefCell::default();
