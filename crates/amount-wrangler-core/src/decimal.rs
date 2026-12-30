@@ -104,11 +104,19 @@ impl Decimal {
     ///
     /// If its last digit would be a million places from the point or more.
     pub fn shift(&self, places: i32) -> Decimal {
+        if !self.is_zero() {
+            near(self.exponent, places);
+        }
+        self.by(places)
+    }
+
+    /// [`Decimal::shift`] by the few places of a unit, which may lead a little beyond the limit.
+    pub(crate) fn by(&self, places: i32) -> Decimal {
         if self.is_zero() {
             return Decimal::ZERO;
         }
         let mut new = self.clone();
-        new.exponent = near(new.exponent, places);
+        new.exponent = new.exponent.saturating_add(places);
         if new.exponent > 0 {
             new.digits.resize(new.digits.len() + new.exponent as usize, 0);
             new.exponent = 0;

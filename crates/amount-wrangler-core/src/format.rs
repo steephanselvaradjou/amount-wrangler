@@ -93,7 +93,7 @@ impl Unit {
             .iter()
             .find_map(|l| Some(&l[l.iter().position(|n| *n == self.name)?..]))
             .unwrap_or(&own);
-        let fits = |unit: &Unit| size.shift(1) >= Decimal::ten_to(unit.places);
+        let fits = |unit: &Unit| size.by(1) >= Decimal::ten_to(unit.places);
         ladder.iter().filter_map(|name| Unit::new(name).ok()).find(fits).unwrap_or(Unit::ONE)
     }
 }
@@ -236,16 +236,16 @@ impl Format {
             }
         };
         for value in ends {
-            let mut size = value.abs().shift(-places);
+            let mut size = value.abs().by(-places);
             let mut text = size.to_string();
             if let Some(digits) = self.digits {
                 let mut cut = size.round_to(-(digits.min(1_000) as i32));
                 if cut.is_zero() && !size.is_zero() {
                     // Two digits, without the zeros at their end.
-                    cut = size.round_to(size.adjusted() - 1).shift(1).shift(-1);
+                    cut = size.round_to(size.adjusted() - 1).by(1).by(-1);
                 }
                 rounded |= cut != size;
-                size = cut.shift(0);
+                size = cut.by(0);
                 text = if self.unit.is_none() { size.to_string() } else { cut.to_string() };
             }
             let mut number = group(&text, style);

@@ -114,6 +114,8 @@ known, or is misspelt, is refused and never dropped.
 | `$5` | | `5` open `open_currency` |
 | `¥5` | | `5` open `open_currency` |
 | `$5` | default currency: USD | `5` USD |
+| `$5` | default currency: CLP | `5` CLP |
+| `$5` | default currency: EUR | `5` open `open_currency` |
 | `€5` | default currency: USD | `5` EUR |
 | `5` | default currency: USD | `5` USD `default_currency` |
 | `$5€` | | refused |
@@ -132,9 +134,11 @@ known, or is misspelt, is refused and never dropped.
 | `5%` | | `5` percent |
 | `25 bps` | | `0.25` percent |
 | `~€5` | | `5` EUR approximate |
+| `c. £5m` | | `5000000` GBP approximate |
 | `€5 net` | | `5` EUR net |
 | `€5 net` | basis: gross | refused |
 | `over €5 million` | | refused |
+| `negative €5 million` | | refused |
 | `five million` | | refused |
 
 ## Under a table header
@@ -149,6 +153,10 @@ known, or is misspelt, is refused and never dropped.
 | `6.11` | header: (US$ in millions, except per share data) | `6110000` USD `exceptions_not_checked` |
 | `120` | header: (US$ in millions); row: Employees | unclear |
 | `120` | header: (US$ in millions); row: Bluebirds | `120000000` USD `assumed_money` |
+| `120` | header: (US$ in millions); row: Total stores | `120000000` USD `assumed_money` |
+| `120` | header: (US$ in millions); row: Common stock outstanding | `120000000` USD `assumed_money` |
+| `120` | header: (US$ in millions); row: Sales (tonnes) | unclear |
+| `$5` | header: (CLP in millions) | `5000000` CLP |
 | `1,234` | header: (Mio. €) | unclear |
 | `5` | header: Revenue | unclear |
 | `5` | header: $ Millon | unclear |
@@ -157,7 +165,8 @@ known, or is misspelt, is refused and never dropped.
 | `5` | header: £000m | unclear |
 
 The header is part of the reading. The row's name says whether an exception applies to it, and whether it is
-money at all. A cell with its own scale or a percent sign is clear without its header.
+money at all. One word that money shares with other things is not enough for that: `Total assets` is money, while
+`Total stores` gets the note. A unit in brackets, as in `Sales (tonnes)`, says that it is not. A cell with its own scale or a percent sign is clear without its header.
 
 ## Blank cells and whole columns
 
@@ -166,7 +175,9 @@ empty, never read as 0, because some tables mean "none" by them and some "not kn
 
 Reading a column never stops at a bad cell. The result has an amount or nothing for each cell, a list of the cells
 to look at, and notes that hold for the whole column. It raises only if the header itself is unclear, or if the
-column's name contradicts it: another scale or currency, or a name that is not money, such as `Employees`. Taking plain numbers out of a column raises if the cells do
+column's name contradicts it: another scale or currency, or a name that is not money, such as `Employees`, `Rank` or
+`FY24 %`. A name that says nothing known, such as `Bluebirds`, gives each amount the note `assumed_money`, unless the
+row's name shows that it is money. `2025`, `Q1 2024` or `Amount` do not. Taking plain numbers out of a column raises if the cells do
 not all mean the same kind of thing, since numbers alone have nowhere to say that one of them is in dollars.
 
 ## Amounts in a text
@@ -177,7 +188,9 @@ that a slice of the text gives the amount in each of them.
 
 What changes the meaning is reported beside the amount: `over` as its `limit`, `about` as approximate, `net` and
 `gross` as its basis, `per share` as a note. What looks like an amount and cannot be read is reported, not
-left out. A unit that the text states once is used only if you pass it as the header.
+left out. "Negative" or "minus" beside an amount is its minus, with the note `minus_in_words`. The sign is unclear in
+`plus or minus 5%`, and in `€10 million minus €3 million`, where the word subtracts. "A negative impact of €5 million" and
+"a loss of €5 million" are 5 million. A unit that the text states once is used only if you pass it as the header.
 
 ## Adding and comparing
 
@@ -258,6 +271,7 @@ version.
 | `rate` | what follows makes it a rate, such as "per share" |
 | `in_brackets` | it stands in brackets, which may make it negative |
 | `dash_before` | a dash before it was taken as part of the sentence, not as a minus |
+| `minus_in_words` | "minus" or "negative" beside it was taken as its minus |
 | `basis_before` | "gross" or "net" before it was taken to be about it |
 | `scale_from_list` | the scale at the end of a list was used |
 | `as_written` | it was read as it stands, and not in the unit of the text |

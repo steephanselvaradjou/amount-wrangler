@@ -583,7 +583,8 @@ def ask(_source: str, name: str, step: str = "1", *kinds: str) -> int:
 def accept(name: str, program: str) -> int:
     given = Path(name).read_bytes()
     asked = [json.loads(line) for line in given.decode().splitlines()]
-    since = {k: q for k, q in corrected().items() if k in set(map(key, asked))}
+    known = set(map(key, asked))
+    since = {k: q for k, q in corrected().items() if k in known}
     for q, ours in zip(asked, answers(given, program), strict=True):
         if ours != q["answer"]:
             since[key(q)] = {**q, "answer": ours}

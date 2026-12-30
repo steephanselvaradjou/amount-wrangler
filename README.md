@@ -216,7 +216,7 @@ These raise instead of guessing, unless the cell is clear without its header, as
 - `1.234` or `1,234` under `Mio. €`, `TEUR`, `en millions d'euros` and the like, where the comma may be the
   decimal mark.
 
-A row whose name does not show that it is money, such as `Bluebirds`, is scaled, with a note and a
+A row whose name does not show that it is money, such as `Bluebirds` or `Total stores`, is scaled, with a note and a
 lower `confidence`.
 
 ### Headers in other languages
@@ -261,7 +261,8 @@ print(result)
 dash is left empty, not read as 0. What holds for many rows is in `result.notes`.
 
 Without a header, the column's own name is used, as in `df["Revenue ($ in millions)"]`. If the name
-and the header disagree, it raises. `values` raises too if the column mixes currencies, gross
+and the header disagree, it raises, and so it does if the name is not one of money, such as `Shares outstanding` or `FY24 %`.
+A name that is not known gets a note. `values` raises too if the column mixes currencies, gross
 with net, or percentages with amounts, because plain numbers would hide it; `result.amounts` still
 has every cell.
 
@@ -282,7 +283,7 @@ amount_wrangler.TypeMismatch: cannot add a percentage and an amount
 
 ```
 
-The same goes for `-`, `<`, `sum()` and `total()`. Gross and net are never guessed: pass
+The same goes for `-`, `<`, `sum()` and `total()`, which is the faster one for thousands of amounts. Gross and net are never guessed: pass
 `basis=`, or have it written next to the amount (`€5 million net`).
 
 When only one side states its currency or basis, the other is assumed to match: the result

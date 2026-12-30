@@ -8,7 +8,7 @@ use crate::header::detect_scale;
 use crate::note::{Note, NoteCode};
 use crate::numbers::DecimalMark;
 use crate::parse::{Diagnostic, Reader, Status};
-use crate::rows::{not_money, ASSUMED_MONEY};
+use crate::rows::{self, ASSUMED_MONEY};
 use crate::text::{is_space, quoted};
 use crate::types::{names, narrow, Amount, Basis, Kind, Scale, Unstated};
 use crate::vocab::{tidy, Currency};
@@ -213,7 +213,10 @@ impl Reader {
             return Err(Error::Setting(format!("{} labels for {} cells", rows.len(), cells.len())));
         }
         let scale = self.column_scale(name)?;
-        let plain = self.clone().with_scale(scale.clone());
+        let mut plain = self.clone().with_scale(scale.clone());
+        if let (Some(name), true) = (name, self.has_header()) {
+            plain = plain.under_column(name);
+        }
         let number = plain.clone().decimal_mark(DecimalMark::Dot);
         // Rows and texts repeat themselves, so nothing is worked out twice.
         let mut readers: HashMap<(bool, Option<&str>), Reader> = HashMap::new();
@@ -259,7 +262,7 @@ impl Reader {
                 quoted(&scale.text)
             }
         };
-        if scale.places > 0 && not_money(name) {
+        if scale.places > 0 && rows::column(name) == rows::Column::Other {
             return Err(Error::ambiguous(format!(
                 "the column is named {}, which is not an amount of money: the scale in {} may not \
                  reach it. Read it without the header",

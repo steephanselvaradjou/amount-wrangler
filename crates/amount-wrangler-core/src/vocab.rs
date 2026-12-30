@@ -241,6 +241,35 @@ pub static DOLLARS: [Currency; 8] = [
     code(b"TWD"),
     code(b"MXN"),
 ];
+/// Other currencies that are written "$", with nothing before it. It is taken to be one of these only where the
+/// header or the default currency says so.
+static MORE_DOLLARS: [Currency; 21] = [
+    code(b"ARS"),
+    code(b"BBD"),
+    code(b"BMD"),
+    code(b"BND"),
+    code(b"BSD"),
+    code(b"BZD"),
+    code(b"CLP"),
+    code(b"COP"),
+    code(b"CUP"),
+    code(b"DOP"),
+    code(b"FJD"),
+    code(b"GYD"),
+    code(b"JMD"),
+    code(b"KYD"),
+    code(b"LRD"),
+    code(b"NAD"),
+    code(b"SBD"),
+    code(b"SRD"),
+    code(b"TTD"),
+    code(b"UYU"),
+    code(b"XCD"),
+];
+/// Whether "$" is written for this currency anywhere.
+pub fn is_dollar(currency: &Currency) -> bool {
+    DOLLARS.contains(currency) || MORE_DOLLARS.contains(currency)
+}
 pub static RUPEES: [Currency; 6] =
     [code(b"INR"), code(b"PKR"), code(b"NPR"), code(b"LKR"), code(b"MUR"), code(b"SCR")];
 pub static YEN: [Currency; 2] = [code(b"JPY"), code(b"CNY")];

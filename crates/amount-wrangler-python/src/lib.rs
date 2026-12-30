@@ -8,6 +8,8 @@ mod amount;
 mod convert;
 mod reader;
 
+use std::collections::HashSet;
+
 use amount_wrangler as aw;
 use pyo3::prelude::*;
 use pyo3::types::PyTuple;
@@ -92,7 +94,8 @@ fn check(
 ) -> PyResult<Vec<Checked>> {
     let tolerance = tolerance(py, max_error)?;
     let sources: Vec<&aw::Amount> = sources.iter().map(|s| &s.inner).collect();
-    let all = settings.reader()?.check_text(&text.0, sources, &tolerance).map_err(raise)?;
+    let reader = settings.reader()?;
+    let all = py.detach(|| reader.check_text(&text.0, sources, &tolerance)).map_err(raise)?;
     let mut place = in_characters(&text.0);
     let answer =
         |c: aw::Checked| (found(c.found, &mut place), c.status.as_str(), c.sources, notes(c.notes));
@@ -194,6 +197,7 @@ enum Cell {
 
 #[pyfunction]
 fn read_column(
+    py: Python<'_>,
     name: Option<Text>,
     cells: Vec<Option<Cell>>,
     labels: Vec<Option<Text>>,
@@ -209,7 +213,8 @@ fn read_column(
         .collect();
     let labels: Vec<Option<&str>> = labels.iter().map(|l| l.as_ref().map(|l| &*l.0)).collect();
     let name = name.as_ref().map(|n| &*n.0);
-    let column = settings.reader()?.read_column(name, &cells, &labels).map_err(raise)?;
+    let reader = settings.reader()?;
+    let column = py.detach(|| reader.read_column(name, &cells, &labels)).map_err(raise)?;
     Ok((
         column.amounts.into_iter().map(|a| a.map(Amount::from)).collect(),
         column.issues.into_iter().map(|i| (i.row, i.kind.as_str(), wording(i.reason))).collect(),
@@ -238,10 +243,14 @@ fn total(py: Python<'_>, amounts: Vec<PyRef<'_, Amount>>, stacklevel: i32) -> Py
         return Err(raise(aw::total(&[], aw::Unstated::Assume).unwrap_err()));
     };
     let mut sum = first.inner.clone();
+    // Kept aside: each step would copy and search them all.
+    let mut notes = std::mem::take(&mut sum.notes);
+    let mut known: HashSet<aw::Note> = notes.iter().cloned().collect();
     for amount in rest {
         sum = amount::combine(py, &sum, &amount.inner, true, stacklevel)?;
+        notes.extend(sum.notes.drain(..).filter(|note| known.insert(note.clone())));
     }
-    Ok(sum.into())
+    Ok(aw::Amount { notes, ..sum }.into())
 }
 
 #[pyfunction]

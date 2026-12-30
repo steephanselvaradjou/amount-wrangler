@@ -4,8 +4,22 @@
 
 ### Changes answers
 
-Wrong without saying so. Single amounts read as before; these are about texts and headers:
+Wrong without saying so, in 0.4.0 too. **If you use `find_amounts`, `check_text`, row names or `read_column`, see the
+first three:**
 
+- `find_amounts` and `check_text` read `negative €5 million`, `minus 5%` and `€5 million negative` as below zero, with the new note
+  `minus_in_words` and at confidence 0.8. They gave plus 5 million at confidence 1.0, so a text that said "EBITDA was
+  negative €5 million" passed the check against a source with plus 5 million. The sign of `plus or minus 5%`,
+  `±5%` and `€10 million minus €3 million` is unclear.
+- A row is no longer taken for money because of one word that money shares with other things. `Common stock
+  outstanding`, `Net leasable area` and `Total stores` are scaled with the note `assumed_money`, at 0.8. They had
+  none. `Sales (tonnes)` and `Exchange rates (USD/EUR)` raise. Of the 922 row names from reports in the benchmark, 49 get the
+  note that did not.
+- `read_column` with a header raises for a column named `Shares outstanding`, `FY24 %`, `Margin`, `Notes`, `Year` or `Rank`. It
+  scaled them. A name that is not known, such as `Europe`, gets the note that rows get, unless the rows are known
+  to be money.
+- `find_amounts` reports the limit in `in excess of £5m`, `north of £5m`, `£5m at most` and `£5m maximum`, and marks `c. £5m`, `some £5m` and
+  `£5m or so` as approximate. It read them as exact. It finds `c£5m`, and `parse_amount` reads `c. £5m`.
 - `find_amounts` reads the dash in `Revenue - €5 million` and `Authorized – 4.6 billion shares` as part of the
   sentence, with the new note `dash_before` and at confidence 0.8. It gave minus 5 million. A minus right before
   its amount, or in front of an amount alone on its line, is still one.
@@ -19,10 +33,15 @@ Wrong without saying so. Single amounts read as before; these are about texts an
   texts of 50,000 characters and more it could miss them.
 - `5 million kroner` is written as that. It was written as `5 million`.
 
+Refused or left open before:
+
+- `$` is in Chilean, Colombian or Argentine pesos, or in the dollars of the Caribbean and others, if the header or
+  `default_currency` says so. `default_currency="CLP"` was ignored, and `$5` under `(CLP in millions)` refused.
+
 ### The rules are in Rust now, for Python and JavaScript
 
-- The Python package calls a core written in Rust. Of 171,245 answers, to real reports, the tests and made-up
-  texts, all but the 521 changed above are the same as those of 0.4.0. A finished package comes for Windows, macOS
+- The Python package calls a core written in Rust. Of 171,470 answers, to real reports, the tests and made-up
+  texts, all but the 798 changed above are the same as those of 0.4.0. A finished package comes for Windows, macOS
   and Linux; elsewhere, `pip` needs a Rust compiler.
 - Python 3.11 is the oldest supported.
 - `Amount`, `Scale` and the functions stay as they were, and `dataclasses.replace` still works. The modules
@@ -31,6 +50,8 @@ Wrong without saying so. Single amounts read as before; these are about texts an
   `AttributeError` that is no `FrozenInstanceError`, and settings such as `plain_numbers` take `True` and not `1`.
 - New: a package for JavaScript and TypeScript, `npm install amount-wrangler`, and one for Rust. All three have
   the same rules, answers and version.
+- `total` takes a hundredth of a second for 8,000 amounts whose notes all differ. It took over two.
+- `read_column` and `check_text` let other Python threads run while they work, as `find_amounts` does.
 - Notes and errors have a `code` for programs, the same in every language, while their words may change. In
   Python a note is still text: `note.code` is new, and so is the class `Note`.
 - [How amounts are read](docs/behaviour-specification.md) says what the library promises. Its examples are tests.

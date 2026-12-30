@@ -160,7 +160,7 @@ impl Amount {
         if self.kind == Kind::Percent {
             return match scale.trim().to_lowercase().as_str() {
                 "%" | "percent" => Ok(self.value()?.clone()),
-                "bps" | "bp" | "basis points" => Ok(self.value()?.shift(2)),
+                "bps" | "bp" | "basis points" => Ok(self.value()?.by(2)),
                 _ => Err(Error::KindMismatch(format!(
                     "a percentage cannot be counted in {}",
                     quoted(scale)
@@ -173,7 +173,7 @@ impl Amount {
                 quoted(scale)
             ))
         })?;
-        Ok(self.value()?.shift(-places))
+        Ok(self.value()?.by(-places))
     }
 
     /// What the currency can be; empty if nothing states one.

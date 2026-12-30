@@ -40,6 +40,8 @@ pub enum NoteCode {
     InBrackets,
     /// A dash before it was taken as part of the sentence, not as a minus.
     DashBefore,
+    /// "Minus" or "negative" beside it was taken as its sign.
+    MinusInWords,
     /// "Gross" or "net" before it was taken to be about it.
     BasisBefore,
     /// The scale at the end of a list was used.
@@ -101,6 +103,7 @@ impl NoteCode {
         NoteCode::Rate,
         NoteCode::InBrackets,
         NoteCode::DashBefore,
+        NoteCode::MinusInWords,
         NoteCode::BasisBefore,
         NoteCode::ScaleFromList,
         NoteCode::AsWritten,
@@ -139,6 +142,7 @@ impl NoteCode {
             NoteCode::Rate => "rate",
             NoteCode::InBrackets => "in_brackets",
             NoteCode::DashBefore => "dash_before",
+            NoteCode::MinusInWords => "minus_in_words",
             NoteCode::BasisBefore => "basis_before",
             NoteCode::ScaleFromList => "scale_from_list",
             NoteCode::AsWritten => "as_written",

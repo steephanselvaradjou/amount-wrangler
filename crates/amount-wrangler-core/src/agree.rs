@@ -131,10 +131,10 @@ pub fn agrees(written: &Amount, source: &Amount, tolerance: &Tolerance) -> Agree
     if let (How::Rounded, Some(off)) = (how, &error) {
         match &tolerance.max_error {
             Some(limit) if off > limit => how = How::TooCoarse,
-            None if off.shift(2) > Decimal::from(COARSE) => {
+            None if off.by(2) > Decimal::from(COARSE) => {
                 notes.push(Note::new(
                     NoteCode::Rounding,
-                    format!("rounding moved it by {}%", whole(&off.shift(2))),
+                    format!("rounding moved it by {}%", whole(&off.by(2))),
                 ));
             }
             _ => {}
@@ -160,7 +160,7 @@ pub fn find_agreeing<'a>(
 /// The nearest whole number, halves to the even one.
 fn whole(value: &Decimal) -> Decimal {
     let up = value.round_to(0);
-    let half = up.checked_add(&value.negated()).is_some_and(|gap| gap.shift(1) == 5.into());
+    let half = up.checked_add(&value.negated()).is_some_and(|gap| gap.by(1) == 5.into());
     let odd = up.to_i128().is_some_and(|n| n % 2 != 0);
     if half && odd {
         up.checked_add(&Decimal::from(-1)).unwrap_or(up)

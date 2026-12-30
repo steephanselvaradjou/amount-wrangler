@@ -181,3 +181,243 @@ fn kroner_read_back_as_kroner() {
         assert_eq!(parse_amount(&amount.to_string()).unwrap(), amount, "{amount}");
     }
 }
+
+/// What `find_amounts` reads in a text with one amount: its value, and the codes of its notes.
+fn one(text: &str) -> (String, Vec<&'static str>) {
+    let found = find_amounts(text);
+    assert_eq!(found.len(), 1, "{text}");
+    let Some(amount) = found[0].amount() else {
+        return (found[0].reading.status.as_str().into(), Vec::new());
+    };
+    (amount.low.to_string(), amount.notes.iter().map(|n| n.code.as_str()).collect())
+}
+
+#[test]
+fn a_minus_in_words_is_not_lost() {
+    for text in [
+        "EBITDA was negative €5 million.",
+        "minus €5 million",
+        "EBITDA-minus €5 million",
+        "a negative €5 million impact",
+        "(negative) €5 million",
+        "about minus €5 million",
+        "minus about €5 million",
+        "EBITDA was €5 million negative.",
+        "€5 million (negative)",
+        "moins 5 millions d'euros",
+        "meno 5 milioni di euro",
+        "in 2023 minus €5 million",
+    ] {
+        assert_eq!(one(text), ("-5000000".into(), vec!["minus_in_words"]), "{text}");
+    }
+    for text in [
+        "a negative impact of €5 million",
+        "a €5 million negative impact",
+        "a non-negative €5 million",
+        "a loss of €5 million",
+    ] {
+        assert_eq!(one(text), ("5000000".into(), vec![]), "{text}");
+    }
+    for text in ["plus or minus 5%", "±5%", "+/- 5%", "+/-5%", "minus -5%"] {
+        assert_eq!(one(text).0, "unclear", "{text}");
+    }
+    assert_eq!(one("negative €5 to €7 million").0, "refused");
+    let subtraction = find_amounts("€10 million minus €3 million");
+    assert_eq!(subtraction[1].reading.readings, ["-3000000", "3000000"]);
+
+    let source = [parse_amount("€5 million").unwrap()];
+    let checked = check_text("EBITDA was negative €5 million.", &source);
+    assert_eq!(checked[0].status, Support::Unclear);
+    assert_eq!(checked[0].notes[0].code, NoteCode::OtherSign);
+}
+
+#[test]
+fn limits_are_named_wherever_they_stand() {
+    for (text, limit) in [
+        ("in excess of £5m", "in excess of"),
+        ("north of £5m", "north of"),
+        ("upwards of £5m", "upwards of"),
+        ("as much as £5m", "as much as"),
+        ("capped at £5m", "capped at"),
+        ("au moins £5m", "au moins"),
+        ("£5m at most", "at most"),
+        ("£5m, at the most", "at the most"),
+        ("£5m maximum", "maximum"),
+        ("£5m (minimum)", "minimum"),
+        ("£5m and up", "and up"),
+        ("£5m-plus", "plus"),
+    ] {
+        let found = find_amounts(text);
+        assert_eq!(found[0].limit, limit, "{text}");
+        assert_eq!(one(text), ("5000000".into(), vec!["limit"]), "{text}");
+    }
+}
+
+#[test]
+fn approximations_are_marked() {
+    for text in [
+        "c. £5m",
+        "c.£5m",
+        "c£5m",
+        "ca £5m",
+        "some £5m",
+        "close to £5m",
+        "in the region of £5m",
+        "£5m or so",
+        "£5m or thereabouts",
+        "£5m, give or take",
+        "plus ou moins £5m",
+    ] {
+        let found = find_amounts(text);
+        assert!(found[0].amount().unwrap().approximate, "{text}");
+        assert_eq!(found[0].text, "£5m", "{text}");
+    }
+    for text in ["c. £5m", "c£5m", "c.5%"] {
+        assert!(parse_amount(text).unwrap().approximate, "{text}");
+    }
+    assert_eq!(one("c.5%").0, "5"); // and not 0.5%
+    for text in ["c5", "C £5m", "c 5"] {
+        assert!(parse_amount(text).is_err(), "{text}");
+    }
+    assert!(!find_amounts("vitamin c 5%")[0].amount().unwrap().approximate);
+}
+
+/// How sure `12.5` in such a row is, under a header in millions of dollars. 0 if it is refused.
+fn row(name: &str) -> f64 {
+    let reader = Reader::new().header("(US$ in millions)").row(name);
+    reader.read("12.5").map_or(0.0, |a| a.confidence)
+}
+
+#[test]
+fn a_row_needs_more_than_one_word_of_money() {
+    for name in [
+        "Common stock outstanding",
+        "Shares outstanding",
+        "Net leasable area",
+        "Total stores",
+        "Total accounts",
+        "Stock options outstanding",
+        "Closing price",
+        "Lease term",
+        "Plant capacity",
+        "Bluebirds",
+    ] {
+        assert_eq!(row(name), 0.8, "{name}");
+    }
+    for name in [
+        "Sales (tonnes)",
+        "Opening stock (MT)",
+        "Exchange rates (USD/EUR)",
+        "Power purchased (MWh)",
+        "Land (acres)",
+        "Gross floor area (sq. ft)",
+    ] {
+        assert_eq!(row(name), 0.0, "{name}");
+    }
+    for name in [
+        "Revenue",
+        "Book value",
+        "Total",
+        "Other, net",
+        "Share capital",
+        "Common stock",
+        "Land and buildings",
+        "Loans outstanding",
+        "Advances from customers",
+        "Due to employees",
+        "Balance at December 31, 2024",
+        "3.20% senior notes due 2029",
+        "Purchase of treasury shares",
+        "Effect of exchange rate changes on cash",
+        "Income taxes (USD)",
+    ] {
+        assert_eq!(row(name), 1.0, "{name}");
+    }
+}
+
+#[test]
+fn a_column_is_judged_by_its_name() {
+    let read = |name: &str, rows: &[Option<&str>]| {
+        let cells = [Cell::Text("12.5"), Cell::Text("13")];
+        Reader::new().header("(US$ in millions)").read_column(Some(name), &cells, rows)
+    };
+    for name in [
+        "Shares outstanding",
+        "FY24 %",
+        "2024 %",
+        "Margin",
+        "Notes",
+        "Year",
+        "Rank",
+        "Headcount",
+        "S. No.",
+        "#",
+    ] {
+        assert!(read(name, &[]).is_err(), "{name}");
+    }
+    let sure = |name: &str, rows: &[Option<&str>]| {
+        let column = read(name, rows).unwrap();
+        let noted = column.notes.iter().any(|n| n.code == NoteCode::AssumedMoney);
+        let confidence = column.amounts[0].as_ref().unwrap().confidence;
+        assert_eq!(noted, confidence < 1.0, "{name}");
+        !noted
+    };
+    for name in [
+        "2025",
+        "FY24",
+        "Q1 2024",
+        "Dec 31, 2024",
+        "Three Months Ended June 30",
+        "Current year",
+        "Amount",
+        "Net sales",
+        "Group",
+        "2024 (restated)",
+        "US$m",
+        "in US$ million",
+        "",
+    ] {
+        assert!(sure(name, &[]), "{name}");
+    }
+    for name in ["Bluebirds", "Europe", "Change", "unit_price"] {
+        assert!(!sure(name, &[]), "{name}");
+    }
+    // The rows say what it is.
+    assert!(sure("Europe", &[Some("Revenue"), Some("Net income")]));
+    // Without a header there is no scale to doubt.
+    let cells = [Cell::Text("12.5")];
+    assert!(Reader::new().read_column(Some("Rank"), &cells, &[]).is_ok());
+}
+
+#[test]
+fn the_caller_says_whose_dollars_they_are() {
+    let is = |reader: Reader, text: &str, code: &str| {
+        let amount = reader.read(text).unwrap();
+        assert_eq!(amount.currency, Some(Currency::new(code).unwrap()), "{text}");
+        assert_eq!(amount.confidence, 1.0, "{text}");
+    };
+    let default = |code: &str| Reader::new().default_currency(Currency::new(code).unwrap());
+    for code in ["CLP", "COP", "ARS", "TTD", "CAD"] {
+        is(default(code), "$5", code);
+        is(default(code).header("($ in millions)"), "5", code);
+        is(Reader::new().header(&format!("({code} in millions)")), "$5", code);
+        is(Reader::new().header("($ in millions)"), &format!("{code} 5"), code);
+    }
+    is(default("CLP"), "US$5", "USD");
+    assert_eq!(default("EUR").read("$5").unwrap().currency, None);
+    assert_eq!(default("CLP").read("5 dollars").unwrap().currency, None);
+    for (header, text) in
+        [("(CLP in millions)", "US$5"), ("(EUR in millions)", "$5"), ("($ in millions)", "R$ 5")]
+    {
+        assert!(Reader::new().header(header).read(text).is_err());
+    }
+}
+
+#[test]
+fn a_number_at_the_limit_can_be_written_and_counted() {
+    let tiny = "1".parse::<Decimal>().unwrap().moved(-999_998);
+    let amount = Amount::of(tiny, None);
+    assert_eq!(amount.to("million").unwrap().exponent(), -1_000_004);
+    let unit = Unit::new("million").unwrap();
+    assert!(Format::new().unit(unit).digits(2).write(&amount).is_ok());
+}

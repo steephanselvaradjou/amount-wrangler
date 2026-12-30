@@ -131,3 +131,13 @@ test("a program that is packed for Node.js", async () => {
     rmSync(place, { recursive: true });
   }
 });
+
+test("a sign, a limit and a column that were read wrongly without a word", () => {
+  const [found] = findAmounts("EBITDA was negative €5 million.");
+  assert.equal(found.amount.low, "-5000000");
+  assert.deepEqual(found.amount.notes.map((n) => n.code), ["minus_in_words"]);
+  assert.equal(findAmounts("£5m at most")[0].limit, "at most");
+  assert.throws(() => readColumn(["12.5"], { scale, name: "Shares outstanding" }));
+  assert.equal(readColumn(["12.5"], { scale, name: "Europe" }).amounts[0].confidence, 0.8);
+  assert.equal(parseAmount("$5", { defaultCurrency: "CLP" }).currency, "CLP");
+});

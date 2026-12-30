@@ -8,7 +8,7 @@ use crate::pattern::Pattern;
 use crate::patterns::*;
 use crate::text::{is_space, quoted};
 use crate::types::Scale;
-use crate::vocab::tidy;
+use crate::vocab::{currency_of, scale_letter, scale_word, tidy, unit_letter};
 
 /// The note on a row that no word below places.
 pub const ASSUMED_MONEY: &str = "was taken to be an amount of money, as its header says";
@@ -109,10 +109,46 @@ fn money_row(scale: &Scale, label: &str) -> Result<(bool, bool), Error> {
     Ok((true, true))
 }
 
-/// Whether a row or column is named for a ratio, a rate, a count or a figure per share.
-pub fn not_money(name: &str) -> bool {
-    let name = item(name);
-    is_other_kind(&name) || ROWS_PER_SHARE.is_match(&name)
+/// What a column's name says of the figures in it.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Column {
+    /// They are amounts, or the name only says when or for whom: "2025", "Group".
+    Money,
+    /// Nothing that is known here.
+    Unknown,
+    /// A ratio, a rate, a count, a figure per share, or no figures at all: "Notes", "Year".
+    Other,
+}
+
+pub fn column(name: &str) -> Column {
+    let name = name.replace('_', " ");
+    let name = name.as_str();
+    let named = item(name);
+    let counts = ROWS_SHARE_COUNT.is_match(&named) && !ROWS_SHARE_MONEY.is_match(&named);
+    if is_other_kind(&named)
+        || ROWS_PER_SHARE.is_match(&named)
+        || counts
+        || COLUMN_OTHER.is_match(&tidy(name))
+    {
+        return Column::Other;
+    }
+    let words = || name.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty());
+    let is_plain = |word: &str| {
+        COLUMN_PLAIN.is_match(word)
+            || ROWS_WEAK.is_match(word)
+            || !currency_of(word).is_empty()
+            || scale_word(&word.to_lowercase()).is_some()
+            || scale_letter(word).is_some()
+            || unit_letter(word).is_some()
+    };
+    if names_money(name)
+        || words().all(|word| COLUMN_PLAIN.is_match(word))
+        || (words().all(is_plain) && !ROWS_DOUBTFUL.is_match(&named))
+    {
+        Column::Money
+    } else {
+        Column::Unknown
+    }
 }
 
 fn is_other_kind(label: &str) -> bool {
@@ -184,10 +220,22 @@ fn is_ratio(label: &str) -> bool {
 /// Whether the row's name says that it holds an amount of money, and nothing in it doubts it.
 pub fn names_money(label: &str) -> bool {
     let label = item(label);
-    ROWS_MONEY.is_match(&label)
+    says_money(&label)
         && !(ROWS_DOUBTFUL.is_match(&label)
+            || (ROWS_SHARE_COUNT.is_match(&label) && !ROWS_SHARE_MONEY.is_match(&label))
             || ROWS_RATIO.is_match(&label)
             || (ROWS_SPLIT.is_match(&label) && !ROWS_MOVES.is_match(&label)))
+}
+
+/// Whether one word is only used of money, or all of them are at home there.
+fn says_money(label: &str) -> bool {
+    let all = ROWS_MONEY.all(label);
+    if all.iter().any(|word| !ROWS_WEAK.is_match(word.whole())) {
+        return true;
+    }
+    let rest = ROWS_MONEY.replace(label, " ");
+    let mut words = rest.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty());
+    !all.is_empty() && words.all(|word| ROWS_PLAIN.is_match(word))
 }
 
 /// Whether the exceptions are taxes, as in "excluding GST": that describes every row.

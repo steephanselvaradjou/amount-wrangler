@@ -12,7 +12,7 @@ use crate::error::Error;
 use crate::header::is_slip;
 use crate::note::{Note, NoteCode};
 use crate::parse::{Diagnostic, Reader, Status};
-use crate::pattern::{Groups, Hay, Pattern};
+use crate::pattern::{next_char, Groups, Hay, Pattern};
 use crate::patterns::*;
 use crate::text::{ahead, back, is_letter, is_space, is_word, one_spaced, quoted};
 use crate::types::{Amount, Basis, Scale};
@@ -289,12 +289,23 @@ fn is_range(first: &Piece, second: &Piece, join: &Groups, word: &str) -> bool {
 fn number_from(text: &str, at: usize) -> Option<(usize, usize)> {
     let bytes = text.as_bytes();
     let digit = |i: usize| bytes.get(i).is_some_and(u8::is_ascii_digit);
-    let start = (at..bytes.len()).find(|&i| digit(i) || (bytes[i] == b'.' && digit(i + 1)))?;
+    // The dot of "c.5%" is that of the word.
+    let of_word = |i: usize| i > 0 && is_circa(&text[..=i]);
+    let start = (at..bytes.len())
+        .find(|&i| digit(i) || (bytes[i] == b'.' && digit(i + 1) && !of_word(i)))?;
     if let Some(end) = spaced_number(text, start) {
         return Some((start, end));
     }
     let more = bytes[start + 1..].iter().position(|b| !matches!(b, b'0'..=b'9' | b'.' | b','));
     Some((start, more.map_or(bytes.len(), |n| start + 1 + n)))
+}
+
+/// Whether `text` ends in "c.", "ca." or "approx.".
+fn is_circa(text: &str) -> bool {
+    let Some(text) = text.strip_suffix('.') else { return false };
+    ["c", "ca", "approx"]
+        .iter()
+        .any(|word| text.strip_suffix(word).is_some_and(|before| !before.ends_with(is_word)))
 }
 
 /// Where a number ends whose groups of three stand apart, as in `1 234 567`.
@@ -523,10 +534,13 @@ fn before(text: Hay, at: usize, floor: usize) -> (Option<usize>, bool) {
         start = from + mark;
         window = window.part(0, mark);
     }
-    if start > floor && text[..start].ends_with(is_word) {
+    let of_code = |text: &str| text.ends_with(is_word);
+    // "c£5m"
+    let circa = money && text[..start].strip_suffix('c').is_some_and(|text| !of_code(text));
+    if start > floor && of_code(&text[..start]) && !circa {
         return (None, false);
     }
-    if !money {
+    if !money && !is_circa(&text[..start]) {
         let mut last = text[floor..start].chars().rev();
         let joined = match last.next() {
             Some('-' | '/' | '.') => last.next().is_some_and(is_word),
@@ -826,9 +840,23 @@ impl Search<'_> {
         let written = &text[piece.start..piece.end];
         let mut near = text.part(back(&text, piece.start, 40, 0), piece.start);
         let mut about = false;
-        if let Some((start, _)) = FIND_APPROXIMATE.find(near, 0) {
-            near = near.part(0, start);
-            about = true;
+        let either = FIND_EITHER_SIGN.find(near, 0).is_some();
+        let mut minus = String::new();
+        // "About minus 5%" and "minus about 5%"
+        for _ in 0..2 {
+            if let Some((start, _)) = FIND_APPROXIMATE.find(near, 0) {
+                near = near.part(0, start);
+                about = true;
+            }
+            if let (true, Some(said)) = (minus.is_empty(), FIND_MINUS.groups(near, 0)) {
+                minus = said.get(1).unwrap_or("").into();
+                near = near.part(0, said.start());
+            }
+        }
+        // "€10 million minus €3 million"
+        let subtracted = !minus.is_empty() && ends_in_amount(&near);
+        if let (true, Some(said)) = (minus.is_empty(), FIND_MINUS_AFTER.groups(text, piece.end)) {
+            minus = said.get(1).unwrap_or("").into();
         }
         let limit = FIND_LIMIT.groups(near, 0);
         about = about || FIND_ABOUT_AFTER.find(text, piece.end).is_some();
@@ -886,9 +914,9 @@ impl Search<'_> {
         }
         let word = match limit.as_ref().and_then(|l| l.get(1)) {
             Some(word) => one_spaced(word),
-            None => FIND_LIMIT_AFTER
-                .find(text, piece.end)
-                .map_or(String::new(), |(start, end)| text[start..end].trim().into()),
+            None => FIND_LIMIT_AFTER.find(text, piece.end).map_or(String::new(), |(start, end)| {
+                text[start..end].trim_matches([' ', ',', '(', '-']).into()
+            }),
         };
         if !word.is_empty() {
             notes.push(Note::new(
@@ -914,6 +942,11 @@ impl Search<'_> {
             ));
         }
         reading = self.basis(reading, piece, near, &mut notes);
+        if either {
+            reading = either_sign(reading, written, "it may be above or below zero");
+        } else if !minus.is_empty() {
+            reading = in_minus(reading, written, &minus, subtracted, &mut notes);
+        }
         Found {
             text: written.into(),
             start: piece.start,
@@ -1064,6 +1097,64 @@ impl Search<'_> {
         let approximate = amount.approximate;
         approximately(scaled, approximate)
     }
+}
+
+/// Whether an amount or a number stands at the end of `text`, but for a year.
+fn ends_in_amount(text: &str) -> bool {
+    let text = text.trim_end_matches(is_space);
+    let word = &text[text.rfind(is_space).map_or(0, |at| next_char(text, at))..];
+    let bare = word.trim_end_matches(['.', ',']);
+    let number = bare.starts_with(|c: char| c.is_ascii_digit()) && !FIND_YEAR.is_match(bare);
+    let marked = bare.starts_with(|c| MARKS.contains(c)) || bare.ends_with(|c| MARKS.contains(c));
+    number
+        || marked
+        || bare.ends_with('%')
+        || (!bare.is_empty() && (is_scale(bare) || is_money(bare)))
+}
+
+/// An amount of which the text does not say whether it is above or below zero.
+fn either_sign(reading: Diagnostic, written: &str, why: &str) -> Diagnostic {
+    let Some(amount) = reading.amount.as_ref().filter(|a| !a.high.is_zero()) else {
+        return reading;
+    };
+    let readings = vec![amount.high.negated().to_string(), amount.high.to_string()];
+    Diagnostic::unclear(
+        written,
+        format!("the sign of {} is unclear: {why}", quoted(written)),
+        readings,
+    )
+}
+
+/// The reading of an amount with "minus" or "negative" beside it.
+fn in_minus(
+    reading: Diagnostic,
+    written: &str,
+    word: &str,
+    subtracted: bool,
+    notes: &mut Vec<Note>,
+) -> Diagnostic {
+    let word = quoted(word);
+    let Some(amount) = reading.amount.as_ref().filter(|a| !a.high.is_zero()) else {
+        return reading;
+    };
+    if amount.is_range() {
+        let reason = format!("{}: ranges of negative amounts are not read", quoted(written));
+        return Diagnostic::refused(written, reason);
+    }
+    if amount.low.is_negative() {
+        return either_sign(reading, written, &format!("it has a minus, and {word} beside it"));
+    }
+    if subtracted {
+        let why = format!("{word} may subtract it from the amount before");
+        return either_sign(reading, written, &why);
+    }
+    notes.push(Note::new(
+        NoteCode::MinusInWords,
+        format!("{word} beside it was taken as its minus"),
+    ));
+    let value = amount.low.negated();
+    let amount = Amount { low: value.clone(), high: value, ..amount.clone() };
+    Diagnostic { amount: Some(amount), ..reading }
 }
 
 fn has_cents(amount: &Amount) -> bool {

@@ -16,12 +16,12 @@ use crate::languages::cell_in_english;
 use crate::note::{Note, NoteCode};
 use crate::numbers::{join_groups, read_number, DecimalMark, Number};
 use crate::patterns::PARSE_NORDIC;
-use crate::rows::{covers, names_money, only_taxes, row_scale, ASSUMED_MONEY};
+use crate::rows::{self, covers, names_money, only_taxes, row_scale, ASSUMED_MONEY};
 use crate::text::{is_space, quoted};
-use crate::types::{joined, narrow, one_or_open, Amount, Basis, Scale};
+use crate::types::{joined, narrow, one_or_open, same_set, Amount, Basis, Scale};
 use crate::vocab::{
-    currency_of, is_continental, scale_letter, scale_word, stacked, tidy, unit_after, unit_letter,
-    Currency, MARKS,
+    currency_of, is_continental, is_dollar, scale_letter, scale_word, stacked, tidy, unit_after,
+    unit_letter, Currency, DOLLARS, MARKS,
 };
 
 const MAX_LENGTH: usize = 200;
@@ -149,6 +149,8 @@ enum Header {
 pub struct Reader {
     header: Header,
     label: Option<String>,
+    /// The name of the column, if that does not say what is in it.
+    column: Option<String>,
     basis: Basis,
     currency: Option<Currency>,
     mark: Option<DecimalMark>,
@@ -297,6 +299,12 @@ impl Reader {
                 "the label is too long for one row's name ({length} characters)"
             )));
             return out;
+        }
+        if let (Some(column), true) = (&self.column, scale.is_some()) {
+            // A row that is known to be money is that in any column.
+            if !self.label.as_deref().is_some_and(names_money) {
+                out.row_note = format!("{} {ASSUMED_MONEY}", quoted(column));
+            }
         }
         if let Some(scale) = scale {
             out.continental = continental(&scale.text);
@@ -558,7 +566,12 @@ fn take_approximate(tokens: &mut Tokens) -> bool {
     if length == 0 {
         return false;
     }
-    if is_approximate(word(0)) {
+    let circa = match tokens[0].text {
+        "c." => length > 1,
+        "c" => tokens.get(1).is_some_and(|t| t.kind == Kinds::Currency), // "c£5m", and not "c5"
+        _ => false,
+    };
+    if is_approximate(word(0)) || circa {
         tokens.remove(0);
     } else if length > 1 && word(1) == "~" && tokens[0].kind == Kinds::Currency {
         tokens.remove(1);
@@ -755,6 +768,11 @@ struct Cell<'a> {
     column: &'a Prepared,
     text: &'a str,
     notes: Notes,
+}
+
+/// Whether these are all that "$" can be, and the text has that sign and no word for it.
+fn open_dollars(options: &[Currency], text: &str) -> bool {
+    options.len() == DOLLARS.len() && same_set(options, &DOLLARS) && text.contains(['$', '＄'])
 }
 
 impl Cell<'_> {
@@ -1002,7 +1020,7 @@ impl Cell<'_> {
             return Err(unclear.clone());
         }
         let Some(scale) = &self.column.scale else { return Ok(0) };
-        if !self.column.row_note.is_empty() {
+        if scale.places > 0 && !self.column.row_note.is_empty() {
             self.notes.add(NoteCode::AssumedMoney, &self.column.row_note, LIKELY);
         }
         match i32::try_from(scale.places) {
@@ -1028,9 +1046,20 @@ impl Cell<'_> {
         &mut self,
         mut options: Vec<Currency>,
     ) -> Result<(Option<Currency>, Vec<Currency>), Error> {
+        let mut any = open_dollars(&options, self.text);
         if let Some(header) = &self.column.scale {
             let stated = header.currencies();
-            let shared = narrow(&options, stated);
+            let mut shared = narrow(&options, stated);
+            if shared.is_empty() && !options.is_empty() && !stated.is_empty() {
+                // "$5" under "CLP in millions", or "CLP 5" under "$ in millions"
+                let theirs = open_dollars(stated, &header.text);
+                let own = if any { stated } else { &options };
+                if (any || theirs) && own.iter().all(is_dollar) {
+                    shared = own.to_vec();
+                }
+            } else {
+                any |= options.is_empty() && open_dollars(stated, &header.text);
+            }
             if shared.is_empty() && !options.is_empty() && !stated.is_empty() {
                 let few = |all: &[Currency]| joined(&all[..all.len().min(3)], "/");
                 return Err(Error::CurrencyMismatch(format!(
@@ -1050,7 +1079,9 @@ impl Cell<'_> {
                     LIKELY,
                 );
                 options = vec![default];
-            } else if options.contains(&default) {
+            } else if options.contains(&default)
+                || (any && options.len() > 1 && is_dollar(&default))
+            {
                 options = vec![default];
             }
         }
@@ -1196,6 +1227,18 @@ impl Reader {
                 Error::ambiguous(format!("the header {text} states no scale or currency"))
             }),
         }
+    }
+
+    pub(crate) fn has_header(&self) -> bool {
+        !matches!(self.header, Header::None)
+    }
+
+    /// This reader for a column of this name.
+    pub(crate) fn under_column(self, name: &str) -> Reader {
+        // "HK$'000" says what is in it, in its own way.
+        let states = || matches!(detect_scale(name), Ok(Some(scale)) if scale.places > 0);
+        let unknown = rows::column(name) == rows::Column::Unknown && !states();
+        Reader { column: unknown.then(|| name.into()), prepared: OnceLock::new(), ..self }
     }
 
     /// This reader with another header, or with none.
