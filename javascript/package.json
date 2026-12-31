@@ -47,10 +47,10 @@
     "test:package": "node scripts/try-package.mjs"
   },
   "devDependencies": {
-    "@types/node": "^22.0.0",
+    "@types/node": "^26.6.12",
     "binaryen": "^134.0.0",
-    "esbuild": "^0.25.0",
+    "esbuild": "^0.28.2",
     "fast-check": "^5.0.1",
-    "typescript": "^5.6.0"
+    "typescript": "^7.1.2"
   }
 }
