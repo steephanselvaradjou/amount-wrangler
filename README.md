@@ -21,7 +21,7 @@ Decimal('391035000000')
 ```
 
 <!-- No version of this library anywhere in this file, on purpose: PyPI shows the released one
-     above it, and a copy here would go stale. tests/test_packaging.py checks this. -->
+     above it, and a copy here would go stale. python/tests/test_packaging.py checks this. -->
 > **Status: beta.** The API may still change before 1.0.
 > [What counts as a breaking change](https://github.com/steephanselvaradjou/amount-wrangler#what-counts-as-a-breaking-change) says how, and what that
 > means for the answers themselves.
@@ -34,11 +34,13 @@ can I add it to that?"**
 In a report, `391,035` can mean 391 billion dollars, because the scale is in the table header. So the
 header is part of the reading, and so are the currency and whether the amount is gross or net. If a
 text has two sensible readings, you get a reason and what it could mean, not a guess.
+[How amounts are read](https://github.com/steephanselvaradjou/amount-wrangler/blob/main/docs/behaviour-specification.md)
+has every rule with examples.
 
 **Check it yourself.** On 150 cases written by an author who had seen neither the parser nor its other
 tests, the first run got all 150 right. Then 80 awkward cases from published reports found 13
 mistakes, and a review of the code found more, such as a scale lost after "excluding tax". Those are
-fixed, and every one is now a test. The [benchmark](https://github.com/steephanselvaradjou/amount-wrangler/tree/main/benchmark) lists every case, and
+fixed, and every one is now a test. The [benchmark](https://github.com/steephanselvaradjou/amount-wrangler/tree/main/benchmarks) lists every case, and
 [How well it works](https://github.com/steephanselvaradjou/amount-wrangler#how-well-it-works) says what this does not show.
 
 It still does not read Chinese and Japanese scales (`5億`), the scale words of Eastern Europe outside
@@ -48,7 +50,7 @@ money: a name it does not know is scaled, with a note.
 ## Install
 
 ```bash
-pip install amount-wrangler          # Python 3.10+, no dependencies
+pip install amount-wrangler          # Python 3.11+, no dependencies
 pip install "amount-wrangler[mcp]"   # with the MCP server for AI agents
 pip install "amount-wrangler[pandas]"
 ```
@@ -112,7 +114,7 @@ cut to zero keeps two digits: 4,000 dollars is `US$0.004 M`, never `US$0.00 M`.
 
 `symbol="$"` changes the mark, `symbol=False` and `unit_name=False` leave a bare number for a column whose
 header says the rest, and `step_down=True` writes very small amounts in a smaller unit. The
-[shared cases](https://github.com/steephanselvaradjou/amount-wrangler/tree/main/cases) are plain JSON, for code in another language that has to write the
+[shared cases](https://github.com/steephanselvaradjou/amount-wrangler/tree/main/tests/fixtures) are plain JSON, for code in another language that has to write the
 same text.
 
 ## Amounts inside a text
@@ -214,7 +216,7 @@ These raise instead of guessing, unless the cell is clear without its header, as
 - `1.234` or `1,234` under `Mio. €`, `TEUR`, `en millions d'euros` and the like, where the comma may be the
   decimal mark.
 
-A row whose name does not show that it is money, such as `Bluebirds`, is scaled, with a note and a
+A row whose name does not show that it is money, such as `Bluebirds` or `Total stores`, is scaled, with a note and a
 lower `confidence`.
 
 ### Headers in other languages
@@ -259,7 +261,8 @@ print(result)
 dash is left empty, not read as 0. What holds for many rows is in `result.notes`.
 
 Without a header, the column's own name is used, as in `df["Revenue ($ in millions)"]`. If the name
-and the header disagree, it raises. `values` raises too if the column mixes currencies, gross
+and the header disagree, it raises, and so it does if the name is not one of money, such as `Shares outstanding` or `FY24 %`.
+A name that is not known gets a note. `values` raises too if the column mixes currencies, gross
 with net, or percentages with amounts, because plain numbers would hide it; `result.amounts` still
 has every cell.
 
@@ -270,17 +273,17 @@ has every cell.
 >>> b = parse_amount("€800k", basis="gross")
 >>> a + b
 Traceback (most recent call last):
-amount_wrangler.types.BasisMismatch: cannot add net and gross amounts
+amount_wrangler.BasisMismatch: cannot add net and gross amounts
 >>> parse_amount("€5 million") + parse_amount("£5 million")
 Traceback (most recent call last):
-amount_wrangler.types.CurrencyMismatch: cannot add EUR and GBP amounts
+amount_wrangler.CurrencyMismatch: cannot add EUR and GBP amounts
 >>> parse_amount("€5 million") + parse_amount("12%")
 Traceback (most recent call last):
-amount_wrangler.types.TypeMismatch: cannot add a percentage and an amount
+amount_wrangler.TypeMismatch: cannot add a percentage and an amount
 
 ```
 
-The same goes for `-`, `<`, `sum()` and `total()`. Gross and net are never guessed: pass
+The same goes for `-`, `<`, `sum()` and `total()`, which is the faster one for thousands of amounts. Gross and net are never guessed: pass
 `basis=`, or have it written next to the amount (`€5 million net`).
 
 When only one side states its currency or basis, the other is assumed to match: the result
@@ -292,7 +295,7 @@ it is an error:
 >>> with strict_mode():
 ...     a + parse_amount("€800k")
 Traceback (most recent call last):
-amount_wrangler.types.BasisMismatch: strict mode: one amount does not say gross or net; it was taken as net
+amount_wrangler.BasisMismatch: strict mode: one amount does not say gross or net; it was taken as net
 
 ```
 
@@ -334,6 +337,15 @@ The command line and the MCP tool take the same settings.
 | 0.8 | something was assumed; see `notes` |
 | 0.5 | the currency is open |
 
+A note is text with a `code` for programs, and an error has one too. The codes stay as they are, while the
+words may change:
+
+```python
+>>> parse_amount("$5 million").notes[0].code
+'open_currency'
+
+```
+
 ## Command line and AI agents
 
 ```bash
@@ -342,9 +354,14 @@ amount-wrangler "391,035" --header "(US$ in millions)" --json
 amount-wrangler-mcp                                          # MCP server over stdio
 ```
 
-The command exits with 1 if any amount was not read. The MCP server has one tool,
-`parse_amount`, which takes the table header and row label as well as the text. To use it
-without MCP, `amount_wrangler.tool.definition()` is the schema and `tool.call(arguments)` runs it.
+The command exits with 1 if any amount was not read. The MCP server has three tools:
+
+- `parse_amount` reads one amount, and takes the table header and row label as well.
+- `find_amounts` finds the amounts in a text.
+- `check_text` says which figures of a text its sources do not have.
+
+To use them without MCP, `amount_wrangler.tool.definitions()` gives their schemas and
+`tool.run(name, arguments)` runs one.
 
 ## How well it works
 
@@ -359,7 +376,7 @@ without MCP, `amount_wrangler.tool.definition()` is the schema and `tool.call(ar
 | quantulum3 0.12.0 | 113 | 52 | 5 | 56 |
 | price-parser 0.5.1 | 113 | 14 | 1 | 98 |
 
-The [benchmark](https://github.com/steephanselvaradjou/amount-wrangler/tree/main/benchmark) has
+The [benchmark](https://github.com/steephanselvaradjou/amount-wrangler/tree/main/benchmarks) has
 the cases, the rules behind the answers, and the script. "Wrong" is an answer that is not the
 right one, given without saying so. The other two libraries were not made for refusing. They
 are scored on the value alone, and only on cases without a table header.
@@ -443,7 +460,7 @@ still runs.
 
 No answer changes silently. Before every release, every text, header and row name in the benchmark
 and the tests is read under several settings and compared with the previous release
-(`scripts/answer_sweep.py`). Each difference is reviewed, and each one that ships is listed under
+(`scripts/compare.py`). Each difference is reviewed, and each one that ships is listed under
 **Changes answers** in the [changelog](https://github.com/steephanselvaradjou/amount-wrangler/blob/main/CHANGELOG.md).
 
 Before anything public is removed, using it gives a `DeprecationWarning` that names the replacement,
@@ -453,8 +470,8 @@ To hold your answers fixed, pin the exact version and read the changelog before 
 
 ## Security
 
-The core opens no files or connections and runs no code from what it reads, and the length of every
-text is capped. To report a vulnerability, see [SECURITY.md](https://github.com/steephanselvaradjou/amount-wrangler/blob/main/SECURITY.md).
+The core opens no files or connections and runs no code from what it reads. The length of an amount, a
+header and a row's name is capped; a text to search may be of any length, and takes time in proportion. To report a vulnerability, see [SECURITY.md](https://github.com/steephanselvaradjou/amount-wrangler/blob/main/SECURITY.md).
 
 ## Contributing
 

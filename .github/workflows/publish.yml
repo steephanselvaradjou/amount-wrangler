@@ -1,81 +1,137 @@
 name: Publish
 
-# Tag-driven or manual, never on every push: a PyPI version can be uploaded once and
-# never replaced, so an accidental release is permanent.
+# Only a tag publishes: a version can be published once and never replaced. Everything is built and
+# tested first, then it waits for approval. To rehearse, run the workflow Build.
+# docs/release-process.md says what to do, also if one of the three fails.
 on:
   push:
     tags: ["v*"]
-  workflow_dispatch:
-    inputs:
-      target:
-        description: "Where to publish"
-        required: true
-        default: testpypi
-        type: choice
-        options: [testpypi, pypi]
+
+permissions:
+  contents: read
+
+# With "shell: bash" a step also fails if the first part of a pipe does.
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
 
 jobs:
-  build:
+  # Whether this may be published at all. Each registry trusts an environment of this repository, so
+  # the approval has to be asked for by all three: a job of its own could be left out by a tag on
+  # another version of this file.
+  allowed:
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
-        with:
-          python-version: "3.12"
-      # A version can be uploaded once, so a tag that names another one stops here.
-      - name: Check that the tag is the version
-        if: github.event_name == 'push'
+      - name: Check that a person is asked before each registry
         run: |
-          version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' src/amount_wrangler/__init__.py)
-          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
-            echo "::error::the tag is $GITHUB_REF_NAME and the version is $version"
+          for name in pypi npm crates-io; do
+            rules=$(gh api "repos/$GH_REPO/environments/$name" \
+              --jq '[.protection_rules[] | select(.type == "required_reviewers")] | length' || echo 0)
+            if [ "$rules" != 1 ]; then
+              echo "::error::the environment $name has no required reviewer: see docs/release-process.md"
+              exit 1
+            fi
+          done
+      - name: Check that the commit is on main, and that CI passed on it
+        run: |
+          place=$(gh api "repos/$GH_REPO/compare/main...$GITHUB_SHA" --jq .status)
+          case $place in
+            identical | behind) ;;
+            *) echo "::error::this commit is not on main ($place)"; exit 1 ;;
+          esac
+          passed=$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --status success --json databaseId --jq length)
+          if [ "$passed" = 0 ]; then
+            echo "::error::CI has not passed on this commit: wait for it, then run this again"
             exit 1
           fi
-      # Both extras: mypy checks the server against the SDK, and the MCP and pandas tests run.
-      - run: pip install -e ".[dev,mcp,pandas]"
-      - name: Gate on the full suite
-        run: |
-          ruff check src tests benchmark scripts
-          mypy
-          pytest -q
-      - name: Build
-        run: |
-          pip install build twine
-          python -m build
-          twine check dist/*
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
-        with:
-          name: dist
-          path: dist/
 
-  testpypi:
-    needs: build
-    if: github.event_name == 'workflow_dispatch' && inputs.target == 'testpypi'
-    runs-on: ubuntu-latest
-    environment: testpypi
-    # Trusted Publishing: PyPI verifies this workflow's OIDC identity, so there is no
-    # token to store. `id-token: write` mints that identity.
-    permissions:
-      id-token: write
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
-        with:
-          name: dist
-          path: dist/
-      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3
-        with:
-          repository-url: https://test.pypi.org/legacy/
+  build:
+    needs: allowed
+    uses: ./.github/workflows/build.yml
+    with:
+      tag: ${{ github.ref_name }}
 
+  # Each of the three waits for approval, and none for another. One that failed can be run again: each
+  # passes over what is already published.
   pypi:
     needs: build
-    if: github.event_name == 'push' || inputs.target == 'pypi'
     runs-on: ubuntu-latest
     environment: pypi
+    # Trusted Publishing: the registry verifies this workflow's OIDC identity, so there is no token
+    # to store. `id-token: write` mints that identity.
     permissions:
       id-token: write
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
-          name: dist
-          path: dist/
+          name: release-files
+          path: files
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3
+        with:
+          packages-dir: files/python
+          skip-existing: true
+
+  npm:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: release-files
+          path: files
+      - run: |
+          version=${GITHUB_REF_NAME#v}
+          if [ "$(npm view "amount-wrangler@$version" version 2>/dev/null)" = "$version" ]; then
+            echo "$version is on npm already"
+            exit 0
+          fi
+          # A trial version is for those who ask for it: npm install amount-wrangler@beta
+          case $version in *-*) tag=beta ;; *) tag=latest ;; esac
+          npm publish ./files/npm/*.tgz --access public --tag "$tag"
+
+  crates-io:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: crates-io
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - id: there
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          if curl -sf https://index.crates.io/am/ou/amount-wrangler | grep -F "\"vers\":\"$version\"" > /dev/null; then
+            echo "$version is on crates.io already"
+            echo "yes=1" >> "$GITHUB_OUTPUT"
+          fi
+      - if: ${{ !steps.there.outputs.yes }}
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+      - if: ${{ !steps.there.outputs.yes }}
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9  # v1.0.6
+        id: auth
+      # Not built again: build.yml did that, and here the token would be within reach of every build script.
+      - if: ${{ !steps.there.outputs.yes }}
+        run: cargo publish --locked --no-verify -p amount-wrangler
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}

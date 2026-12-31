@@ -1,0 +1,46 @@
+[package]
+name = "amount-wrangler"
+description = "Turn messy business amounts into exact values, and refuse to combine amounts that don't mean the same thing."
+keywords = ["currency", "money", "parse", "finance", "amount"]
+categories = ["parser-implementations", "text-processing", "finance"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+# The tests read the cases that all languages share, which are not in the package.
+exclude = ["/tests", "/examples"]
+
+[package.metadata.docs.rs]
+all-features = true
+
+[features]
+# The amounts as JSON, and the definition of a tool for AI agents.
+tool = ["dep:serde", "dep:serde_json"]
+# The command line: `cargo install amount-wrangler --features cli`.
+cli = ["tool"]
+
+[dependencies]
+fancy-regex = { version = "0.22", default-features = false, features = ["std", "perf"] }
+# Of Unicode only what the patterns use: the tables are a third of the npm package.
+regex-automata = { version = "0.4", default-features = false, features = ["std", "syntax", "meta", "nfa", "hybrid", "perf", "unicode-case", "unicode-gencat", "unicode-perl", "unicode-word-boundary"] }
+regex-syntax = { version = "0.8", default-features = false, features = ["std", "unicode-case", "unicode-gencat", "unicode-perl"] }
+smallvec = { version = "1", features = ["const_new"] }
+serde = { version = "1", default-features = false, optional = true }
+serde_json = { version = "1", features = ["preserve_order"], optional = true }
+
+[dev-dependencies]
+proptest = { version = "1.12", default-features = false, features = ["std"] }
+serde_json = "1"
+
+[[example]]
+name = "answers"
+required-features = ["cli"]
+
+[[test]]
+name = "answers"
+required-features = ["cli"]
+
+[[bin]]
+name = "amount-wrangler"
+required-features = ["cli"]

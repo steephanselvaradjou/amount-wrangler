@@ -20,10 +20,11 @@ acknowledgement within seven days and a fix or a decision within thirty.
   input is welcome.
 - **The MCP server and the tool definition.** They take input from a model. Anything that makes
   them read a file, open a connection or run code is in scope; they should do none of those.
-- **The release workflow**, which publishes to PyPI.
+- **The release workflow**, which publishes to PyPI, npm and crates.io.
 
 A wrong reading is not a vulnerability: please use the
 [wrong reading form](https://github.com/steephanselvaradjou/amount-wrangler/issues/new?template=wrong_reading.yml).
 
-The core has no runtime dependencies. The `mcp` and `pandas` extras bring in those packages and
-what they need.
+The Python and the npm package need no other package to run. The `mcp` and `pandas` extras bring in
+those packages and what they need. The core inside them is built from a few Rust crates, above all two for
+regular expressions; `Cargo.lock` names each with its version.

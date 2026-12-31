@@ -1,5 +1,82 @@
 # Changelog
 
+## Unreleased
+
+### Changes answers
+
+Wrong without saying so, in 0.4.0 too. **If you use `find_amounts`, `check_text`, row names or `read_column`, see the
+first three:**
+
+- `find_amounts` and `check_text` read `negative €5 million`, `minus 5%` and `€5 million negative` as below zero, with the new note
+  `minus_in_words` and at confidence 0.8. They gave plus 5 million at confidence 1.0, so a text that said "EBITDA was
+  negative €5 million" passed the check against a source with plus 5 million. The sign of `plus or minus 5%`,
+  `±5%` and `€10 million minus €3 million` is unclear.
+- A row is no longer taken for money because of one word that money shares with other things. `Common stock
+  outstanding`, `Net leasable area` and `Total stores` are scaled with the note `assumed_money`, at 0.8. They had
+  none, and neither had `Sales reps`, `Paid clicks` and others named after something that is no money. `Sales (tonnes)` and `Exchange rates (USD/EUR)` raise. Of the 922 row names from reports in the benchmark, 50 get the
+  note that did not.
+- `read_column` with a header raises for a column named `Shares outstanding`, `FY24 %`, `Margin`, `Notes`, `Year` or `Rank`. It
+  scaled them. A name that is not known, such as `Europe`, gets the note that rows get, unless the rows are known
+  to be money.
+- `find_amounts` reports the limit in `in excess of £5m`, `north of £5m`, `£5m at most` and `£5m maximum`, and marks `c. £5m`, `some £5m` and
+  `£5m or so` as approximate. It read them as exact. It finds `c£5m`, and `parse_amount` reads `c. £5m`.
+- `find_amounts` and `check_text` give an amount beside a word such as "loss", as in `a net loss of €5 million`, the new note
+  `loss_in_words` and confidence 0.8. The value is as it was: 5 million, though the source may have it below zero. So do both
+  figures of `net loss narrowed from €9 million to €5 million` and `a net loss of €5 million, compared with €9 million`.
+- `find_amounts` knows limits, "about" and losses in French, German, Spanish, Italian, Portuguese, Dutch, Swedish,
+  Norwegian, Danish, Polish and Finnish: `mindestens 5 Mio. €`, `environ 5 M€`. It read most of them as exact, and
+  `ao menos €5 milhões` ("at least") as below zero. The 5 in `zwischen 3 und 5 Mio. €` is a limit too.
+- `find_amounts` reads the dash in `Revenue - €5 million` and `Authorized – 4.6 billion shares` as part of the
+  sentence, with the new note `dash_before` and at confidence 0.8. It gave minus 5 million. A minus right before
+  its amount, or in front of an amount alone on its line, is still one.
+- `find_amounts` keeps the currency of `5 million US$`, `5 Mio. US$` and `USD$5 million`, which it dropped, and
+  finds `500 US$`. Dollars that it does not know, as in `TT$5 million`, are found and refused.
+- `find_amounts` finds `US$5-million` as a whole and refuses it, as `parse_amount` does. It gave US$5. `10-million-euro`
+  and `5-percent` are found too.
+- The headers `R'000 000` and `US$ 000 000` are millions. They were read as thousands.
+- The headers `₹ in '00`, `US$ (1,000)`, `$ (add 000)` and `£000m` raise. Part of what they say was ignored.
+- `find_amounts` finds an amount in words, and the "in millions" that a text states, however long the text is. In
+  texts of 50,000 characters and more it could miss them.
+- `5 million kroner` is written as that. It was written as `5 million`.
+
+Refused or left open before:
+
+- `$` is in Chilean, Colombian or Argentine pesos, or in the dollars of the Caribbean and others, if the header or
+  `default_currency` says so. `default_currency="CLP"` was ignored, and `$5` under `(CLP in millions)` refused.
+
+### The rules are in Rust now, for Python and JavaScript
+
+- The Python package calls a core written in Rust. Of 171,737 answers, to real reports, the tests and made-up
+  texts, all but the 858 changed above are the same as those of 0.4.0. A finished package comes for Windows, macOS
+  and Linux; elsewhere, `pip` needs a Rust compiler.
+- Python is 2 to 35 times faster than 0.4.0. The amounts in 3,000 sentences take 0.12 seconds and not 0.8.
+- The first header, row name and sentence of a process take 15 to 35 ms each, to set up the patterns. In 0.4.0 that
+  was part of the import, which takes a third of the time now.
+- Python 3.11 is the oldest supported.
+- `Amount`, `Scale` and the functions stay as they were, and `dataclasses.replace` still works. The modules
+  behind them, such as `amount_wrangler.parse`, are gone: import from `amount_wrangler`. A pickle made by
+  an older version cannot be read. The two classes cannot be subclassed any more, setting a field raises an
+  `AttributeError` that is no `FrozenInstanceError`, and settings such as `plain_numbers` take `True` and not `1`.
+- New: a package for JavaScript and TypeScript, `npm install amount-wrangler`, and one for Rust. All three have
+  the same rules, answers and version.
+- `total` takes a hundredth of a second for 8,000 amounts whose notes all differ. It took over two.
+- `read_column` and `check_text` let other Python threads run while they work, as `find_amounts` does.
+- `find_amounts` and `check_text` take time in proportion to the length of the text. Without a `$` in long lines, it grew
+  much faster than that.
+- A text that is too involved for the patterns is refused with a reason. It was taken to hold nothing.
+- The MCP server has two more tools, `find_amounts` and `check_text`. `tool.definitions()` and `tool.run(name, arguments)`
+  give them without MCP.
+- The command line is the same program in Python and Rust. `amount_wrangler.__main__.main` returns 2 for a wrong option
+  and does not raise `SystemExit`.
+- The packages contain the licences of the crates that are compiled into them.
+- Notes and errors have a `code` for programs, the same in every language, while their words may change. In
+  Python a note is still text: `note.code` is new, and so is the class `Note`, which cannot be changed.
+- [How amounts are read](docs/behaviour-specification.md) says what the library promises. Its examples are tests.
+- There are finished packages for Alpine Linux, and for Linux and Windows on ARM.
+- In the repository, the Python package is in the folder `python`, `benchmark` is now `benchmarks`, and `cases` is
+  `tests/fixtures`. To install from GitHub, add the folder:
+  `pip install "git+https://github.com/steephanselvaradjou/amount-wrangler#subdirectory=python"`.
+
 ## 0.4.0 — 2026-12-30
 
 Amounts in longer texts: units that a text states once or at the end of a list, German reports, and

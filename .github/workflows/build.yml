@@ -1,0 +1,270 @@
+name: Build
+
+# Every file of a release, built once and tested as it will be published. publish.yml calls this
+# for a tag; by hand, or on a change to how things are built, it is a rehearsal.
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: "The tag, which has to be the version"
+        required: true
+        type: string
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/build.yml
+      - python/pyproject.toml
+      - crates/*/Cargo.toml
+      - Cargo.toml
+      - Cargo.lock
+      - scripts/version.py
+      - javascript/package.json
+      - javascript/package-lock.json
+      - javascript/scripts/**
+
+permissions:
+  contents: read
+
+# With "shell: bash" a step also fails if the first part of a pipe does.
+defaults:
+  run:
+    shell: bash
+
+env:
+  CARGO_TERM_COLOR: never
+  MATURIN: v1.17.3
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      # A version can be published once, so one that is not the same everywhere stops here.
+      - run: python3 scripts/version.py check ${TAG:+"$TAG"}
+        env:
+          TAG: ${{ inputs.tag }}
+
+  # One wheel for each system serves every Python from 3.11 on. Each is built and tested on a
+  # machine of its own kind, not on an imitated one.
+  wheel:
+    needs: version
+    name: wheel, ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: linux-x86_64, os: ubuntu-latest, target: x86_64-unknown-linux-gnu, linux: "2_17"}
+          - {name: linux-aarch64, os: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu, linux: "2_17"}
+          - {name: alpine-x86_64, os: ubuntu-latest, target: x86_64-unknown-linux-musl, linux: musllinux_1_2}
+          - {name: alpine-aarch64, os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl, linux: musllinux_1_2}
+          - {name: macos-arm64, os: macos-15, target: aarch64-apple-darwin}
+          - {name: macos-x86_64, os: macos-15-intel, target: x86_64-apple-darwin}
+          - {name: windows-x64, os: windows-latest, target: x86_64-pc-windows-msvc}
+          - {name: windows-arm64, os: windows-11-arm, target: aarch64-pc-windows-msvc}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+      - uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b  # v1.51.0
+        with:
+          maturin-version: ${{ env.MATURIN }}
+          target: ${{ matrix.target }}
+          manylinux: ${{ matrix.linux || 'off' }}
+          working-directory: python
+          args: --release --locked --out ../dist
+      - name: Look for the licences in the wheel
+        run: python -m zipfile -l dist/*.whl | grep licenses/THIRD-PARTY-LICENSES.txt
+      # The folder with the source goes first, so that nothing but the wheel can be tested.
+      - name: Test the wheel
+        if: ${{ !startsWith(matrix.name, 'alpine') }}
+        run: |
+          ls dist
+          rm -r python/amount_wrangler
+          python -m pip install --no-index --find-links dist --only-binary :all: amount-wrangler
+          python -m pip install "pytest>=8" "hypothesis>=6"
+          cd python && pytest -q
+      - name: Test the wheel on Alpine
+        if: ${{ startsWith(matrix.name, 'alpine') }}
+        run: |
+          ls dist
+          sudo rm -r python/amount_wrangler
+          docker run --rm -v "$PWD:/io" -w /io/python python:3.13-alpine sh -c '
+            pip install --no-index --find-links ../dist --only-binary :all: amount-wrangler &&
+            pip install "pytest>=8" "hypothesis>=6" &&
+            pytest -q -p no:cacheprovider'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: python-${{ matrix.name }}
+          path: dist/*.whl
+          if-no-files-found: error
+
+  # The oldest and the newest Python, with everything that the package can be used with.
+  integrations:
+    needs: wheel
+    name: wheel with pandas and MCP, Python ${{ matrix.python }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.14"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: python-linux-x86_64
+          path: dist
+      - run: |
+          rm -r python/amount_wrangler
+          pip install "$(ls dist/*.whl)[mcp,pandas]" "pytest>=8" "hypothesis>=6"
+          cd python && pytest -q
+
+  # For systems without a wheel. It has to build with nothing else from the repository.
+  sdist:
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+      - uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b  # v1.51.0
+        with:
+          maturin-version: ${{ env.MATURIN }}
+          command: sdist
+          working-directory: python
+          args: --out ../dist
+      - run: |
+          rm -r python/amount_wrangler crates
+          pip install dist/*.tar.gz "pytest>=8" "hypothesis>=6" twine
+          twine check --strict dist/*
+          cd python && pytest -q
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: python-sdist
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  npm:
+    needs: version
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: javascript
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: "24"
+      - run: rustup toolchain install stable --profile minimal -t wasm32-unknown-unknown && rustup default stable
+      - uses: taiki-e/install-action@fe39cc19c8f6b1bc171c48a13a5da942d7cdecbd  # v2.91.13
+        with:
+          tool: wasm-bindgen-cli@0.2.131
+      - run: npm ci
+      - run: npm run build
+      - run: npm run check
+      - run: npm test
+      - run: npm pack
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: npm
+          path: javascript/*.tgz
+          if-no-files-found: error
+
+  # The packed file, in projects of its own: Node.js, TypeScript, Vite, webpack and a browser.
+  npm-package:
+    needs: npm
+    name: npm package, Node.js ${{ matrix.node }}, ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        node: ["22", "24", "26"]
+        include:
+          - {os: windows-latest, node: "24"}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: npm
+          path: packed
+      - run: node javascript/scripts/try-package.mjs packed/*.tgz
+
+  crate:
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      # Packs it, and builds it from what was packed.
+      - run: cargo package --locked -p amount-wrangler
+      # The command line, as `cargo install` builds it. In a folder of the repository, Cargo would take
+      # the crate for a part of it.
+      - run: |
+          mkdir "$RUNNER_TEMP/unpacked"
+          tar xzf target/package/amount-wrangler-*.crate -C "$RUNNER_TEMP/unpacked"
+          cargo install --locked --features cli --root "$RUNNER_TEMP/installed" \
+            --path "$RUNNER_TEMP"/unpacked/amount-wrangler-*
+          test "$("$RUNNER_TEMP/installed/bin/amount-wrangler" '€5.2 million' --to thousand)" = 5200
+      # The oldest Rust that Cargo.toml promises.
+      - run: |
+          rustup toolchain install 1.85 --profile minimal
+          cargo +1.85 check --locked -p amount-wrangler --features cli
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: crate
+          path: target/package/*.crate
+          if-no-files-found: error
+
+  # All in one place, with a checksum for each: what publish.yml publishes, and what to publish by
+  # hand if it cannot. Only the crate is packed again from the tag, since `cargo publish` takes no file.
+  files:
+    needs: [integrations, sdist, npm-package, crate]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          path: parts
+      - run: |
+          mkdir -p files/python files/npm files/crate
+          mv parts/python-*/* files/python/
+          mv parts/npm/* files/npm/
+          mv parts/crate/* files/crate/
+          cd files
+          test "$(ls python/*.whl | wc -l)" = 8
+          { echo "commit $GITHUB_SHA"; sha256sum */*; } | tee SHA256SUMS
+          { echo '```'; cat SHA256SUMS; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: release-files
+          path: files
+          retention-days: 90
