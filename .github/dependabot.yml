@@ -34,6 +34,10 @@ updates:
     groups:
       npm:
         patterns: ["*"]
+    ignore:
+      # The types of the oldest Node.js that the package supports, so that nothing newer is used.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: pip
     directory: /python
