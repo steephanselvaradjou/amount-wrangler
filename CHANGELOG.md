@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.5.0b1 — 2026-12-31
+
+A trial version, for those who ask for it. JavaScript and Rust call it 0.5.0-beta.1.
 
 ### Changes answers
 

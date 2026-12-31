@@ -1,6 +1,6 @@
 {
   "name": "amount-wrangler",
-  "version": "0.4.0",
+  "version": "0.5.0-beta.1",
   "description": "Turns messy business amounts ($2.5M, €1.234,56, figures under a header 'in millions') into exact values, and refuses to combine amounts that don't mean the same thing.",
   "keywords": ["amount", "money", "currency", "parser", "million", "billion", "finance", "accounting", "decimal", "wasm", "typescript"],
   "license": "MIT",
